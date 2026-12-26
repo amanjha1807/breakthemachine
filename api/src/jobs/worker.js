@@ -46,12 +46,15 @@ async function execute(Model, job, handler) {
   } catch (err) {
     // Log the message only: never the user's text or a model answer.
     console.error(JSON.stringify({ event: 'job_error', kind: Model.modelName, id: job.id, attempt: job.attempts, msg: err.message }));
-    const final = job.attempts >= MAX_ATTEMPTS;
+    // A permanent error (e.g. the model name does not exist) fails at once with
+    // a clear reason. Temporary errors are retried quickly: 5 s, then 15 s.
+    const final = err.permanent || job.attempts >= MAX_ATTEMPTS;
+    const reason = err.userMessage ?? 'A temporary error occurred.';
     await Model.updateOne(
       { _id: job._id, status: 'processing' },
       final
-        ? { $set: { status: 'failed', error: 'Processing failed after 3 attempts. Please try again later.' } }
-        : { $set: { status: 'queued', runAfter: new Date(Date.now() + 30_000 * job.attempts) } }
+        ? { $set: { status: 'failed', error: err.permanent ? reason : `Failed after ${job.attempts} attempts. ${reason} Please try again.` } }
+        : { $set: { status: 'queued', runAfter: new Date(Date.now() + (job.attempts === 1 ? 5_000 : 15_000)) } }
     );
   }
 }

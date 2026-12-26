@@ -66,8 +66,8 @@ export async function analyzeText(text, lang = 'en', { mode = 'wikipedia', kb = 
   let budget = MAX_FACTUAL_CLAIMS;
   const plan = claims.map(c => ({ claim: c, run: c.type === 'factual' && budget-- > 0 }));
 
-  // Two at a time keeps us polite to Wikipedia.
-  const results = await mapLimit(plan, 2, async ({ claim, run }) => {
+  // Four at a time: fast, and still polite to Wikipedia.
+  const results = await mapLimit(plan, 4, async ({ claim, run }) => {
     if (claim.type !== 'factual') {
       return { ...claim, verdict: 'NOT_CHECKABLE', explanation: 'This is an opinion, a prediction or too vague to check.', sources: [] };
     }

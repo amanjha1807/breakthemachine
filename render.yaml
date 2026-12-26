@@ -17,6 +17,8 @@ services:
         value: "1"
       - key: JWT_SECRET
         generateValue: true
+      - key: WIKI_CONTACT         # Wikimedia asks bots to say who runs them
+        value: https://github.com/SujalHammad/breakthemachine
       - key: MONGODB_URI          # MongoDB Atlas connection string
         sync: false
       - key: ALLOWED_ORIGINS      # e.g. https://breakthemachine.onrender.com

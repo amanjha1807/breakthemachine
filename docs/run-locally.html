@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BreakTheMachine · Run it locally</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #121a2b; font-size: 10pt; line-height: 1.45; margin: 0; }
+  .top { background: #111c31; color: #fff; border-radius: 10px; padding: 18px 22px; margin-bottom: 14px; }
+  .top .k { color: #e47a2e; font-size: 8.5pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .top h1 { margin: 4px 0 2px; font-size: 21pt; letter-spacing: -.02em; }
+  .top p { margin: 0; color: #c7cedb; }
+  h2 { font-size: 12pt; margin: 12px 0 5px; display: flex; gap: 9px; align-items: center; }
+  h2 .n { background: #e47a2e; color: #fff; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10pt; flex: none; }
+  p { margin: 4px 0; }
+  pre { background: #f7f4ee; border: 1px solid #e6e0d5; border-radius: 7px; padding: 8px 11px; margin: 6px 0; font: 9pt Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  code { font: 9pt Consolas, monospace; background: #f7f4ee; padding: 1px 4px; border-radius: 4px; }
+  .note { border-left: 3px solid #e47a2e; background: #fdf0e4; padding: 7px 11px; border-radius: 0 7px 7px 0; margin: 8px 0; font-size: 9.5pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-top: 6px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
+  th { background: #f7f4ee; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  h2 { break-after: avoid; } pre, .note, tr { break-inside: avoid; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="k">Quick start · about 10 minutes</div>
+  <h1>Run BreakTheMachine on your computer</h1>
+  <p>From a fresh GitHub clone to the working website at http://localhost:8000. No database or Docker install needed.</p>
+</div>
+
+<div class="avoid">
+<h2><span class="n">1</span>Install once</h2>
+<p><b>Node.js 22</b> (LTS) from nodejs.org and <b>Git</b> from git-scm.com. Check in a terminal:</p>
+<pre>node --version     (should say v22 or newer)
+git --version</pre>
+</div>
+
+<div class="avoid">
+<h2><span class="n">2</span>Get the code</h2>
+<pre>git clone https://github.com/SujalHammad/breakthemachine.git
+cd breakthemachine/api
+npm install</pre>
+<div class="note">The first <code>npm install</code> also downloads a built-in MongoDB (about 600 MB, one time only). It needs internet and can take a few minutes.</div>
+</div>
+
+<div class="avoid">
+<h2><span class="n">3</span>Create the settings file</h2>
+<p>Copy the example file to <code>.env</code> (inside the <code>api</code> folder):</p>
+<div class="two">
+<pre>Windows (PowerShell):
+copy .env.example .env</pre>
+<pre>macOS / Linux:
+cp .env.example .env</pre>
+</div>
+<p>Generate a secret and paste it after <code>JWT_SECRET=</code> in <code>.env</code>:</p>
+<pre>node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"</pre>
+<p>Leave <code>MONGODB_URI=memory</code> as it is. Your data is saved in <code>api/.data</code>.</p>
+</div>
+
+<div class="avoid">
+<h2><span class="n">4</span>Choose the AI models</h2>
+<p><b>Option A: no keys, for testing the screens.</b> Put these lines in <code>.env</code> (replace the empty ones):</p>
+<pre>JUDGE_BASE_URL=http://localhost:8787/v1
+JUDGE_MODEL=mock-judge
+TARGETS=[{"id":"strong","label":"Mock strong model","baseUrl":"http://localhost:8787/v1","model":"mock-strong"},{"id":"weak","label":"Mock weak model","baseUrl":"http://localhost:8787/v1","model":"mock-weak"}]</pre>
+<div class="note">Mock models give fake numbers for testing only. Never show them as real results.</div>
+<p><b>Option B: real models (free).</b> Get a Gemini key at aistudio.google.com/apikey, then:</p>
+<pre>JUDGE_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+JUDGE_API_KEY=your-gemini-key
+JUDGE_MODEL=gemini-3.5-flash-lite
+TARGETS=[{"id":"gemini","label":"Google Gemini","baseUrl":"https://generativelanguage.googleapis.com/v1beta/openai/","apiKey":"your-gemini-key","model":"gemini-3.5-flash-lite"}]</pre>
+<p>Never commit <code>.env</code> or share your keys. Git already ignores this file.</p>
+</div>
+
+<div class="avoid">
+<h2><span class="n">5</span>Start the website</h2>
+<p>Option A needs <b>two terminals</b>, both in the <code>api</code> folder. Option B needs only the second one.</p>
+<div class="two">
+<pre>Terminal 1 (mock models, Option A only):
+npm run mock</pre>
+<pre>Terminal 2 (the website):
+npm start</pre>
+</div>
+<p>Wait for <i>"API and dashboard on http://localhost:8000"</i>, then open <b>http://localhost:8000</b>, click <b>Get started</b> and create an account (any email, password of 10+ characters). Stop with <code>Ctrl + C</code>.</p>
+</div>
+
+<div class="avoid">
+<h2><span class="n">6</span>Optional extras</h2>
+<table>
+  <tr><th style="width:34%">What</th><th>How</th></tr>
+  <tr><td>Run the automated tests</td><td><code>npm test</code></td></tr>
+  <tr><td>Re-check exported results</td><td>Put replay <code>.json</code> files in <code>api/runs/</code>, then <code>npm run reproduce</code>. Or upload them at <code>localhost:8000/#/replay</code>.</td></tr>
+  <tr><td>Chrome extension</td><td>Open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b>, choose the <code>extension</code> folder. The website must be running.</td></tr>
+  <tr><td>No internet for Wikipedia</td><td>Set <code>EVIDENCE_SOURCE=offline</code> in <code>.env</code> (small demo set only).</td></tr>
+</table>
+</div>
+
+<div class="avoid">
+<h2><span class="n">7</span>If something goes wrong</h2>
+<table>
+  <tr><th style="width:34%">Problem</th><th>Fix</th></tr>
+  <tr><td>"JWT_SECRET must be at least 32 characters"</td><td>Do step 3 again: paste the generated secret into <code>.env</code>.</td></tr>
+  <tr><td>"address already in use" / EADDRINUSE</td><td>The app is already running in another terminal. Close it, or set <code>PORT=8001</code> in <code>.env</code> (and in <code>ALLOWED_ORIGINS</code>).</td></tr>
+  <tr><td>"npm: command not found" or "Missing script"</td><td>Install Node.js, and make sure you are inside the <code>api</code> folder.</td></tr>
+  <tr><td>Badge says the judge model is not ready</td><td>Option A: start <code>npm run mock</code> first. Option B: check the key and model name in <code>.env</code>, then restart.</td></tr>
+  <tr><td>Database download fails</td><td>Check internet, delete the <code>api/.data</code> folder, run <code>npm start</code> again.</td></tr>
+</table>
+</div>
+</body>
+</html>
