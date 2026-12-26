@@ -1,0 +1,18 @@
+[hidden] { display: none !important; }
+body { font: 15px/1.5 system-ui, "Segoe UI", "Nirmala UI", sans-serif; margin: 12px; color: #111827; background: #fff; }
+h1 { font-size: 17px; margin: 0 0 12px; }
+form, section { display: grid; gap: 10px; }
+label { display: grid; gap: 4px; font-weight: 600; }
+input, select, button { font: inherit; padding: 9px; border-radius: 6px; border: 1px solid #9ca3af; min-height: 40px; }
+button { background: #0f5c55; color: #fff; border: none; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #0f5c55; outline-offset: 2px; }
+.preview { white-space: pre-wrap; background: #f3f4f6; padding: 8px; border-radius: 6px; max-height: 160px; overflow: auto; margin: 0; }
+.status, .hint { color: #374151; margin: 0; }
+#results { padding-left: 20px; }
+#results li { margin-bottom: 12px; }
+#results p { margin: 4px 0 0; color: #374151; }
+.v-SUPPORTED { color: #065f46; }
+.v-CONTRADICTED { color: #9f1239; }
+.v-INSUFFICIENT_EVIDENCE { color: #78350f; }
+.v-NOT_CHECKABLE { color: #4b5563; }

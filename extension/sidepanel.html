@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BreakTheMachine</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <h1>BreakTheMachine</h1>
+
+  <form id="login-form" hidden>
+    <label>Email <input id="email" type="email" required autocomplete="username"></label>
+    <label>Password <input id="password" type="password" required autocomplete="current-password"></label>
+    <button type="submit">Sign in</button>
+    <p class="hint">No account yet? Create one on the dashboard at http://localhost:8000.</p>
+  </form>
+
+  <section id="main" hidden>
+    <pre id="preview" class="preview" aria-label="Text that will be checked"></pre>
+    <label>Evidence language
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+    </label>
+    <button id="verify" disabled>Verify this text</button>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <ol id="results"></ol>
+  </section>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

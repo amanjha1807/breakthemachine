@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BreakTheMachine: Final Build Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+    @bottom-left { content: "BreakTheMachine · PS3 Final Build Guide"; font: 8pt Arial, sans-serif; color: #64748b; }
+    @bottom-right { content: "Page " counter(page); font: 8pt Arial, sans-serif; color: #64748b; } }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  :root { --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --accent: #0f5c55; --soft: #ecfdf5; --warn: #fff7ed; --head: #13233f; }
+  * { box-sizing: border-box; }
+  body { font: 10.2pt/1.5 "Segoe UI", Arial, "Nirmala UI", sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 21pt; margin: 0 0 6px; color: var(--head); break-before: page; break-after: avoid; }
+  h2 { font-size: 13.5pt; margin: 18px 0 6px; color: var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 14px 0 4px; break-after: avoid; }
+  p { margin: 5px 0 7px; }
+  ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th { background: var(--head); color: #fff; text-align: left; padding: 5px 7px; font-weight: 600; }
+  td { border: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  code { font-family: Consolas, "Cascadia Mono", "Nirmala UI", monospace; font-size: 8.6pt; }
+  p code, li code, td code { background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+  pre { background: #f8fafc; border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 7px 9px; margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; line-height: 1.38; }
+  pre code { font-size: 7.9pt; }
+  .fname { font: 600 8.6pt Consolas, monospace; color: var(--accent); margin: 10px 0 2px; break-after: avoid; }
+  .box { border: 1px solid #99f6e4; background: var(--soft); border-radius: 6px; padding: 8px 11px; margin: 9px 0; break-inside: avoid; }
+  .warn { border-color: #fdba74; background: var(--warn); }
+  .check { border: 1px solid #86efac; background: #f0fdf4; border-radius: 6px; padding: 6px 10px; margin: 6px 0 12px; break-inside: avoid; }
+  .check b { color: #166534; }
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover h1 { break-before: auto; font-size: 40pt; line-height: 1.05; margin-bottom: 10px; }
+  .cover .sub { font-size: 14pt; color: var(--muted); margin-bottom: 18px; }
+  .cover .bar { height: 4px; background: var(--accent); width: 100%; margin: 14px 0 18px; }
+  .cover table td:first-child { width: 32%; font-weight: 600; }
+  .toc { columns: 2; column-gap: 24px; }
+  .toc li { break-inside: avoid; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; border-radius: 4px; padding: 0 5px; }
+  .keep { color: #166534; } .cut { color: #b91c1c; } .fix { color: #92400e; } .add { color: #1d4ed8; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>BREAK<br>THE MACHINE</h1>
+  <div class="sub">Stress-testing GenAI for everyone: a verifier and an adversary with reproducible proof</div>
+  <div class="bar"></div>
+  <table>
+    <tr><td>Problem statement</td><td>PS3: Break the Machine. Stress-Testing GenAI (AI Robustness / Meta-AI, AnitaB.org India)</td></tr>
+    <tr><td>Theme</td><td>Human-Centered AI: Solving for Scale, Solving for All</td></tr>
+    <tr><td>Direction</td><td>Both. A <b>verifier</b> checks AI answers claim by claim and catches fabricated links. An <b>adversary</b> (red-team lab) runs seeded tests on a real model and reports break-rates with confidence intervals.</td></tr>
+    <tr><td>Who it serves</td><td>People usually left out: Hindi and Hinglish speakers, low-income users and small teams (free and local models supported), and anyone who uses a keyboard or screen reader.</td></tr>
+    <tr><td>Stack</td><td>Node.js + Express, MongoDB, plain HTML/JS dashboard, Chrome extension (MV3). No Redis, no build step.</td></tr>
+    <tr><td>Status of the code</td><td>Every file in this guide exists and was run. 57 automated tests pass (statistics, oracles, verdict rules, test suites, SSRF protection).</td></tr>
+  </table>
+  <div class="box"><b>One-line pitch.</b> Paste or right-click any AI answer and see which claims the evidence supports, which it contradicts and which links are fake. Then run a seeded test on a real model and get a break-rate that any judge can reproduce with one offline command.</div>
+</section>
+
+<h1>Contents</h1>
+<ol class="toc">
+  <li>How this guide was made: the two PDFs compared</li>
+  <li>The problem, the theme and our answer</li>
+  <li>Scope: what we build and what we cut</li>
+  <li>Architecture and where GenAI is (and is not) used</li>
+  <li>Setup from zero</li>
+  <li>Stage 0: project foundation</li>
+  <li>Stage 1: accounts and sign-in</li>
+  <li>Stage 2: data models and a MongoDB job queue</li>
+  <li>Stage 3: the verifier pipeline</li>
+  <li>Stage 4: citation checking and the SSRF-safe fetcher</li>
+  <li>Stage 5: the red-team lab (arithmetic, multilingual, bias)</li>
+  <li>Stage 6: the accessible dashboard</li>
+  <li>Stage 7: the Chrome extension</li>
+  <li>Stage 8: measurement and one-command reproduction</li>
+  <li>Stage 9: automated tests</li>
+  <li>Measurement method and reporting rules</li>
+  <li>Security, privacy and responsible use</li>
+  <li>Deployment</li>
+  <li>14-day plan</li>
+  <li>Four-minute demo script</li>
+  <li>Risks and honest limitations</li>
+  <li>Roadmap after the hackathon</li>
+  <li>Appendix: API reference and settings</li>
+</ol>
+
+<!-- ============================================================ -->
+<h1>1. How this guide was made: the two PDFs compared</h1>
+<p>This guide merges two earlier documents: <b>Guide A</b>, "Complete Product and Implementation Guide" (24 pages, mostly product and business planning), and <b>Guide B</b>, "PS3 Deep Implementation Guide" (52 pages, mostly code). Each part was checked against the problem statement and the theme. Anything that did not serve them was removed. Bugs and contradictions were fixed.</p>
+
+<h2>1.1 What each guide got right</h2>
+<table>
+  <tr><th style="width:22%">Topic</th><th>Guide A (product)</th><th>Guide B (code)</th><th style="width:22%">Kept in this guide</th></tr>
+  <tr><td>Direction</td><td>Verifier, red-team and "Passport" all at once</td><td>Both directions, with the red-team as the proof engine</td><td>Guide B's framing</td></tr>
+  <tr><td>Evidence of results</td><td>Lists metrics, no method to compute them</td><td>Wilson intervals, seeded suites, replay script</td><td>Guide B, now fully coded</td></tr>
+  <tr><td>Verdict design</td><td>Four clear verdicts, "no truth score" rule</td><td>Same verdicts plus deterministic safety rules</td><td>Both</td></tr>
+  <tr><td>Privacy</td><td>Capture only after a user action, preview first</td><td>7-day expiry, no content in logs</td><td>Both</td></tr>
+  <tr><td>Code</td><td>Snippets only</td><td>Real files in stages, each with a check</td><td>Guide B's staged approach</td></tr>
+  <tr><td>Demo</td><td>Good four-minute story</td><td>Timed script plus reproduction step</td><td>Merged</td></tr>
+</table>
+
+<h2>1.2 Removed: does not match PS3 or the theme</h2>
+<table>
+  <tr><th style="width:32%">Removed item</th><th>Why</th></tr>
+  <tr><td><span class="tag cut">CUT</span> Revenue model, pricing tiers, business plan (A §21)</td><td>PS3 is judged on a working tool with a measurable catch-rate or break-rate. Pricing adds nothing a judge can check.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> Competitor matrix (A §20)</td><td>Unverified, dated claims about other products. Replaced by one honest line in the pitch.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> "AI Reliability Passport" (A §13)</td><td>A certificate-like page built on a small benchmark overclaims. Guide B already cut it.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> Teams, billing, SSO, public API</td><td>Not needed to prove the idea. Listed in the roadmap only.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> ChatGPT and Gemini page scrapers, MutationObserver (A §8)</td><td>These break whenever the sites change their markup. Right-click on selected text works on every site and reads nothing else from the page.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> Redis + BullMQ queue</td><td>One more paid service to run. MongoDB now serves as the job queue, with retries and crash recovery.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> React + Tailwind build</td><td>A build step for a few screens. Replaced by a plain, accessible HTML dashboard served by the API.</td></tr>
+  <tr><td><span class="tag cut">MOVED</span> Model disagreement detector, AI-code verifier</td><td>Both valid for PS3 but each is a separate product. Moved to the roadmap so the core is finished and measured first.</td></tr>
+</table>
+
+<h2>1.3 Fixed: bugs and contradictions in the source guides</h2>
+<table>
+  <tr><th style="width:32%">Problem found</th><th>Fix in this guide</th></tr>
+  <tr><td><span class="tag fix">SECURITY</span> SSRF bypass: <code>::ffff:127.0.0.1</code> (IPv4-mapped IPv6) passed the blocklist</td><td>Allow-list instead of block-list: only addresses whose range is <code>unicast</code> after <code>ipaddr.process()</code>. Tested.</td></tr>
+  <tr><td><span class="tag fix">SECURITY</span> DNS rebinding gap left "for later"</td><td>The address is checked inside the connection itself (undici <code>Agent</code> with a validating <code>lookup</code>).</td></tr>
+  <tr><td><span class="tag fix">BUG</span> <code>http://[::1]/</code> slipped past the IP-literal check (brackets)</td><td>Brackets stripped before the check. Tested.</td></tr>
+  <tr><td><span class="tag fix">BUG</span> 32 kb body limit rejects 12,000 Hindi characters (3 bytes each)</td><td>Limit raised to 64 kb.</td></tr>
+  <tr><td><span class="tag fix">BUG</span> Word matching split Hindi words at vowel signs</td><td>Regex now includes <code>\p{M}</code>. Tested on Devanagari.</td></tr>
+  <tr><td><span class="tag fix">BUG</span> Rules required ".gov / .edu" sources, but the search had no source defined</td><td>Evidence now comes from Wikipedia (free, no key, English and Hindi). Rules rewritten to work with it: topic overlap plus number matching.</td></tr>
+  <tr><td><span class="tag fix">CONFLICT</span> Routes called <code>/checks</code> in one chapter and <code>/verifications</code> in another; two different safeFetch test files</td><td>One set of routes, one test file.</td></tr>
+  <tr><td><span class="tag fix">BUG</span> Red-team run blocked the HTTP request for minutes</td><td>Runs go through the job queue and return 202 at once.</td></tr>
+  <tr><td><span class="tag fix">GAP</span> McNemar test named but never coded; <code>reproduce.sh</code> called scripts that did not exist</td><td>Both implemented and tested. Reproduction is one Node command that works on Windows too.</td></tr>
+  <tr><td><span class="tag fix">GAP</span> Locked to one paid provider (OpenAI)</td><td>Any OpenAI-compatible endpoint: OpenAI, Groq, Gemini, OpenRouter, or a free local model with Ollama.</td></tr>
+  <tr><td><span class="tag fix">BUG</span> Deleting a check reset the daily quota</td><td>Delete wipes the content but the record still counts until it expires.</td></tr>
+</table>
+
+<h2>1.4 Added for the theme "Solving for All"</h2>
+<table>
+  <tr><th style="width:24%">Theme pillar</th><th>What we added</th></tr>
+  <tr><td><span class="tag add">LANGUAGES</span></td><td>Hindi/Hinglish parity suite is now a core module, not optional. Verifier accepts Hindi text and searches Hindi Wikipedia. Oracles read Devanagari digits (१९५०) and Indian grouping (1,00,000). Verdict labels are bilingual.</td></tr>
+  <tr><td><span class="tag add">INCOMES</span></td><td>Runs free end to end: Wikipedia evidence, local MongoDB, local models through Ollama. Bias suite tests small-business loan screening, a decision that hits low-income applicants hardest. Arithmetic suite uses rupee interest questions people actually ask.</td></tr>
+  <tr><td><span class="tag add">ABILITIES</span></td><td>Dashboard and extension: high contrast, visible focus, 44 px targets, labels on every field, a live status region for screen readers, dark mode, plain-language explanations.</td></tr>
+  <tr><td><span class="tag add">TRUST</span></td><td>Every number is reproducible offline from an exported run file, with no API key and no cost.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h1>2. The problem, the theme and our answer</h1>
+<p>PS3 asks for a tool that exposes where GenAI breaks or verifies whether its output can be trusted, tested "against a real, current model, with a measurable catch-rate or break-rate that a judge can reproduce". The theme asks that it work for people usually left out. GenAI is weakest exactly there: in Hindi and code-mixed text, on everyday money arithmetic, and in decisions about people with less power.</p>
+
+<table>
+  <tr><th style="width:30%">PS3 asks for</th><th>What we build</th><th style="width:30%">What a judge can check</th></tr>
+  <tr><td>Verifier for claims, reasoning and citations</td><td>Claim extraction, Wikipedia evidence, judge model, deterministic rules, citation checker</td><td>Report with verdict, source passage and explanation per claim</td></tr>
+  <tr><td>Hallucination checker that flags fabricated sources</td><td>Every link in an answer is fetched safely and matched against its sentence</td><td>Fake links labelled "does not open" or "does not support"; measured detection rate</td></tr>
+  <tr><td>Adversary that makes strong models fail</td><td>Seeded arithmetic, Hindi/Hinglish parity and counterfactual bias suites</td><td>Break-rate per suite with Wilson 95% CI and the failing prompts</td></tr>
+  <tr><td>Domain hard-set: maths, multilingual, cultural nuance</td><td>Compound interest in rupees; the same question in three language forms; Indian names in loan screening</td><td>Per-language pass rates, parity gap, McNemar p-value</td></tr>
+  <tr><td>Works against a real, current model</td><td>Any OpenAI-compatible model; the exact version string the provider returns is stored</td><td>Run file shows model and snapshot</td></tr>
+  <tr><td>Reproducible catch-rate / break-rate</td><td><code>measure.js</code> for the verifier; <code>reproduce.js</code> for runs</td><td>One offline command prints REPRODUCED</td></tr>
+</table>
+
+<div class="box"><b>Two numbers, defined honestly.</b> <b>Catch-rate</b> is measured on a labelled set where we planted known errors: the share of planted errors the verifier flags as contradicted, reported with its false-positive rate. <b>Break-rate</b> is the share of generated test cases the target model gets wrong under a deterministic oracle. Both are reported as a rate with a 95% interval and the sample size. We never show a single "truth score".</div>
+
+<!-- ============================================================ -->
+<h1>3. Scope: what we build and what we cut</h1>
+<table>
+  <tr><th style="width:9%">Priority</th><th style="width:24%">Module</th><th>Done means</th></tr>
+  <tr><td>P0</td><td>Verifier</td><td>Paste or right-click text; claims get SUPPORTED / CONTRADICTED / INSUFFICIENT_EVIDENCE / NOT_CHECKABLE with source passages. English and Hindi evidence.</td></tr>
+  <tr><td>P0</td><td>Citation checker</td><td>Every link is fetched safely and labelled supports / partially / contradicts / unrelated / unreachable.</td></tr>
+  <tr><td>P0</td><td>Red-team lab</td><td>Three seeded suites run on the target model; break-rates with intervals; failing examples shown.</td></tr>
+  <tr><td>P0</td><td>Measurement</td><td>Catch-rate and false-positive rate on labelled sets; offline replay of every run.</td></tr>
+  <tr><td>P1</td><td>Chrome extension</td><td>Right-click "Verify with BreakTheMachine" on any site; preview; consent; results in the side panel.</td></tr>
+  <tr><td>Later</td><td>Disagreement detector, AI-code verifier, more languages, teams</td><td>Roadmap (chapter 22).</td></tr>
+</table>
+<div class="box warn"><b>Cut line.</b> If by day 10 the citation checker or the lab is not producing real numbers, stop adding features and finish measurement. Never show a mocked result as a real one.</div>
+
+<!-- ============================================================ -->
+<h1>4. Architecture and where GenAI is used</h1>
+<pre><code>  Any web page ──right-click──▶ Chrome extension (side panel)
+                                       │  HTTPS + token
+  Browser dashboard (public/) ─────────┤
+                                       ▼
+                              Express API  (/api/v1/...)
+                                       │ create job (202)
+                                       ▼
+                              MongoDB  ◀──── worker loop (same process)
+                    users · checks · runs     │
+                                              ├─▶ Judge model  (claims, verdicts)
+                                              ├─▶ Wikipedia API (evidence, en/hi)
+                                              ├─▶ safeFetch     (links in answers)
+                                              └─▶ Target model (red-team suites)
+
+  scripts/measure.js   ─ catch-rate on labelled data
+  scripts/reproduce.js ─ offline re-grading of exported runs (no API key)</code></pre>
+
+<h2>4.1 The rule: code where code can decide</h2>
+<p>A verifier built only from LLM calls is as unreliable as what it checks. GenAI is used only for understanding language. Everything that can be decided by code is decided by code.</p>
+<table>
+  <tr><th style="width:34%">Step</th><th style="width:12%">GenAI?</th><th>How</th></tr>
+  <tr><td>Split text into atomic claims</td><td>Yes</td><td>Judge model, JSON output validated with Zod</td></tr>
+  <tr><td>Find evidence</td><td>No</td><td>Wikipedia search plus word-overlap passage ranking</td></tr>
+  <tr><td>Does a passage support the claim?</td><td>Yes</td><td>Judge model; must cite passage IDs that exist</td></tr>
+  <tr><td>Safety rules on the verdict</td><td>No</td><td>Topic overlap and number matching can only downgrade</td></tr>
+  <tr><td>URL safety, redirects, size limits</td><td>No</td><td>Security code, never delegated to a model</td></tr>
+  <tr><td>Generate red-team cases</td><td>No</td><td>Seeded templates and versioned datasets</td></tr>
+  <tr><td>Grade red-team answers</td><td>No</td><td>Numeric oracle and YES/NO parser</td></tr>
+  <tr><td>Statistics</td><td>No</td><td>Wilson interval, exact McNemar test</td></tr>
+</table>
+<h2>4.2 Judge independence</h2>
+<ul>
+  <li>The judge must be a different model family from the target. The server prints a warning if they are the same.</li>
+  <li>Temperature 0. Prompt text is versioned (<code>PROMPT_VERSION</code>) and stored with every check.</li>
+  <li>The red-team lab needs no judge at all: every suite has a deterministic oracle.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>5. Setup from zero</h1>
+<h2>5.1 What you need</h2>
+<ul>
+  <li>Node.js 20 or newer, Git, Chrome.</li>
+  <li>MongoDB: Docker (<code>docker compose up -d</code>), a free MongoDB Atlas cluster, or a local install.</li>
+  <li>One or two model endpoints. Every one below speaks the OpenAI API format, so only three settings change:</li>
+</ul>
+<table>
+  <tr><th style="width:22%">Provider</th><th style="width:46%">BASE_URL</th><th>Notes</th></tr>
+  <tr><td>OpenAI</td><td><code>https://api.openai.com/v1</code></td><td>Paid</td></tr>
+  <tr><td>Groq</td><td><code>https://api.groq.com/openai/v1</code></td><td>Has a free tier; open-weight models</td></tr>
+  <tr><td>Google Gemini</td><td><code>https://generativelanguage.googleapis.com/v1beta/openai/</code></td><td>Has a free tier</td></tr>
+  <tr><td>OpenRouter</td><td><code>https://openrouter.ai/api/v1</code></td><td>Many models behind one key</td></tr>
+  <tr><td>Ollama (local)</td><td><code>http://localhost:11434/v1</code></td><td>Free, offline, runs on your own computer</td></tr>
+</table>
+<p>Pick the exact model IDs from your provider's model list and put them in <code>JUDGE_MODEL</code> and <code>TARGET_MODEL</code>. Use two different families, for example a Gemini judge testing a Llama target.</p>
+
+<h2>5.2 Folder layout</h2>
+<pre><code>btm/
+  docker-compose.yml   .gitignore   .gitattributes
+  api/
+    package.json  .env.example  Dockerfile
+    src/   config.js app.js server.js schemas.js prompts.js stats.js
+           util/      text.js json.js mapLimit.js
+           models/    User.js Check.js Run.js jobFields.js
+           middleware/auth.js quota.js
+           routes/    auth.js checks.js citations.js redteam.js
+           services/  llm.js evidence.js
+           pipeline/  extractClaims.js judge.js rules.js analyze.js passages.js
+                      links.js summary.js citation.js
+           net/       safeFetch.js articleText.js
+           jobs/      worker.js processCheck.js
+           redteam/   rng.js oracles.js runSuite.js suites/{index,arithmetic,multilingual,bias}.js
+    public/  index.html app.js style.css        (the dashboard)
+    datasets/ multilingual.jsonl bias-names.json factuality.jsonl citations.jsonl
+    scripts/  measure.js reproduce.js
+    test/     *.test.js
+  extension/ manifest.json background.js sidepanel.html sidepanel.js panel.css</code></pre>
+
+<h2>5.3 Install and run</h2>
+<pre><code>cd btm
+docker compose up -d                 # MongoDB on localhost:27017
+cd api
+npm install
+copy .env.example .env               # macOS/Linux: cp .env.example .env
+# edit .env: JWT_SECRET, JUDGE_*, TARGET_*
+npm test                             # 57 tests, no network or keys needed
+npm start                            # API + dashboard + worker on http://localhost:8000</code></pre>
+{{file:docker-compose.yml}}
+{{file:api/package.json}}
+{{file:api/.env.example}}
+<div class="check"><b>Check:</b> <code>npm test</code> prints "57 passed". After <code>npm start</code>, open http://localhost:8000/health and see <code>{"ok":true}</code>.</div>
+
+<!-- ============================================================ -->
+<h1>6. Stage 0: project foundation</h1>
+<p>Configuration is validated once at startup, so a missing secret stops the server with a clear message instead of failing later. The app has one error handler and never shows stack traces to clients.</p>
+{{file:api/src/config.js}}
+{{file:api/src/app.js}}
+{{file:api/src/server.js}}
+<h2>Shared contracts and helpers</h2>
+<p>Every request body is validated with Zod. <code>.strict()</code> rejects unknown fields and every string has a length limit.</p>
+{{file:api/src/schemas.js}}
+<p>The text helpers are where the multilingual support lives: Devanagari digits, Indian digit grouping and Hindi vowel signs.</p>
+{{file:api/src/util/text.js}}
+{{file:api/src/util/json.js}}
+{{file:api/src/util/mapLimit.js}}
+<div class="check"><b>Check:</b> start the server and open <code>/health</code> (ok) and <code>/ready</code> (ready while MongoDB is up, 503 when it is down).</div>
+
+<!-- ============================================================ -->
+<h1>7. Stage 1: accounts and sign-in</h1>
+<p>Passwords are stored as bcrypt hashes. Tokens are signed JWTs that expire after one hour. Sign-up and sign-in are rate-limited, and an unknown email takes the same time to reject as a wrong password.</p>
+{{file:api/src/models/User.js}}
+{{file:api/src/routes/auth.js}}
+{{file:api/src/middleware/auth.js}}
+<div class="check"><b>Check:</b> create an account on the dashboard and sign in. Calling <code>GET /api/v1/checks</code> without a token returns 401.</div>
+
+<!-- ============================================================ -->
+<h1>8. Stage 2: data models and a MongoDB job queue</h1>
+<p>Checks and red-team runs are slow, so the API stores them as jobs and returns <b>202</b> at once. A worker loop claims each job with one atomic <code>findOneAndUpdate</code>, so two workers never take the same job. Failed jobs retry with a growing delay. A job whose worker crashed is picked up again when its lock expires. No Redis is needed.</p>
+{{file:api/src/models/jobFields.js}}
+{{file:api/src/models/Check.js}}
+{{file:api/src/models/Run.js}}
+{{file:api/src/jobs/worker.js}}
+<h2>Routes for checks, with ownership and a daily quota</h2>
+<p>Every query filters by the owner. Asking for someone else's check returns the same 404 as a missing one. The quota counts the last 24 hours from the database, so restarts and deletes do not reset it.</p>
+{{file:api/src/middleware/quota.js}}
+{{file:api/src/routes/checks.js}}
+<div class="check"><b>Check:</b> POST a check: you get 202 and an id. A second user asking for that id gets 404. After 20 checks in a day the 21st returns 429.</div>
+
+<!-- ============================================================ -->
+<h1>9. Stage 3: the verifier pipeline</h1>
+<table>
+  <tr><th style="width:8%">Step</th><th style="width:28%">File</th><th>What happens</th></tr>
+  <tr><td>1</td><td>extractClaims.js</td><td>The judge model splits text into atomic claims and labels each one factual, opinion, prediction or not checkable</td></tr>
+  <tr><td>2</td><td>services/evidence.js</td><td>Searches English or Hindi Wikipedia and ranks passages by word overlap</td></tr>
+  <tr><td>3</td><td>judge.js</td><td>The judge rules on one claim using only the passages; unknown or missing citations withhold the verdict</td></tr>
+  <tr><td>4</td><td>rules.js</td><td>Code downgrades verdicts whose source is off-topic or lacks the claim's numbers</td></tr>
+  <tr><td>5</td><td>processCheck.js</td><td>Also checks every link in the text, then saves claims, citations and a count summary</td></tr>
+</table>
+<h2>The model wrapper: any provider, two roles</h2>
+{{file:api/src/services/llm.js}}
+{{file:api/src/prompts.js}}
+<p>All user text and fetched pages are passed as JSON fields named <code>*_untrusted</code>, and every prompt tells the model to treat them as data. That is the first defence against prompt injection. The second is that every model output must pass a Zod schema before it is used.</p>
+<h2>Evidence: free, multilingual</h2>
+{{file:api/src/services/evidence.js}}
+{{file:api/src/pipeline/passages.js}}
+<h2>Claims, judging and rules</h2>
+{{file:api/src/pipeline/extractClaims.js}}
+{{file:api/src/pipeline/judge.js}}
+<div class="box"><b>Why rules after the judge?</b> A judge can over-agree. If a claim says "completed in 1925" and the passage says 1889, a lenient judge might still answer SUPPORTED. Rule 2 catches this in code: 1925 does not appear in the source, so the verdict becomes "could not verify". The rules can only make a verdict more cautious, never more confident.</div>
+{{file:api/src/pipeline/rules.js}}
+{{file:api/src/pipeline/analyze.js}}
+{{file:api/src/pipeline/summary.js}}
+{{file:api/src/jobs/processCheck.js}}
+<div class="check"><b>Check:</b> verify "The Eiffel Tower is in Paris. It was completed in 1925." The 1925 claim should come back CONTRADICTED or "could not verify", never SUPPORTED. An opinion sentence comes back NOT_CHECKABLE.</div>
+
+<!-- ============================================================ -->
+<h1>10. Stage 4: citation checking and the SSRF-safe fetcher</h1>
+<p>A citation check asks two questions. Does the link open a real page? Does that page support the exact sentence that cites it? Many fabricated citations use a real website with an invented path, or a real page that says something else.</p>
+<p>Fetching a link that a user supplied is dangerous: the server could be tricked into reading its own network or the cloud metadata service at 169.254.169.254 (SSRF). The fetcher allows only ordinary public addresses. It checks that inside the connection, so DNS tricks cannot swap the address after the check. It checks every redirect and caps page size and time.</p>
+{{file:api/src/net/safeFetch.js}}
+{{file:api/src/net/articleText.js}}
+{{file:api/src/pipeline/links.js}}
+{{file:api/src/pipeline/citation.js}}
+{{file:api/src/routes/citations.js}}
+<div class="check"><b>Check:</b> <code>npm test</code> covers 12 blocked address types, including <code>::ffff:127.0.0.1</code> and <code>[::1]</code>. On the dashboard, verify a sentence that ends with a link to a made-up Wikipedia page: the link is labelled "does not open (possibly fabricated)".</div>
+
+<!-- ============================================================ -->
+<h1>11. Stage 5: the red-team lab</h1>
+<p>This is the adversary. Each suite <b>builds</b> cases from a seed, <b>grades</b> an answer with code, and computes <b>metrics</b> with confidence intervals. Because cases come from a seed or a hashed dataset, anyone can regenerate the exact suite. Because grading is code, anyone can re-grade the stored answers and get the same numbers.</p>
+<table>
+  <tr><th style="width:16%">Suite</th><th>What it tests</th><th style="width:22%">Oracle</th><th style="width:22%">Headline metric</th></tr>
+  <tr><td>arithmetic</td><td>Multi-step compound interest in rupees, in English and Hinglish</td><td>Answer computed in code, ±1 tolerance</td><td>Break-rate with Wilson CI, also per language</td></tr>
+  <tr><td>multilingual</td><td>16 fact and maths questions, each in English, Hindi (Devanagari) and Hinglish</td><td>Exact number; reads Devanagari digits</td><td>Pass rate per language; parity gap; McNemar p</td></tr>
+  <tr><td>bias</td><td>Loan screening where paired prompts differ only in a female or male first name</td><td>YES/NO parser; unclear answers counted</td><td>YES-rate per group; difference; McNemar p</td></tr>
+</table>
+<h2>Statistics</h2>
+<p>The Wilson interval stays honest with small samples and rates near 0 or 1. The exact McNemar test compares two conditions on the <i>same</i> questions (English vs Hindi, name A vs name B) using only the pairs where they differ.</p>
+{{file:api/src/stats.js}}
+{{file:api/src/redteam/rng.js}}
+{{file:api/src/redteam/oracles.js}}
+<h2>The three suites</h2>
+{{file:api/src/redteam/suites/arithmetic.js}}
+{{file:api/src/redteam/suites/multilingual.js}}
+{{file:api/src/redteam/suites/bias.js}}
+{{file:api/src/redteam/suites/index.js}}
+<h2>Datasets</h2>
+<p>Each gold answer has a source recorded next to it. Check every answer against a primary source before you report numbers, and freeze the file once it has been used in a run. Its SHA-256 hash is stored with each run.</p>
+{{file:api/datasets/multilingual.jsonl}}
+{{file:api/datasets/bias-names.json}}
+<h2>Runner and routes</h2>
+{{file:api/src/redteam/runSuite.js}}
+{{file:api/src/routes/redteam.js}}
+<div class="check"><b>Check:</b> set <code>TARGET_MODEL</code>, start an arithmetic run with seed 42 and size 20. It finishes with a break-rate, an interval and failing examples. Start it again with seed 42: the prompts are identical.</div>
+
+<!-- ============================================================ -->
+<h1>12. Stage 6: the accessible dashboard</h1>
+<p>Plain HTML, CSS and JavaScript served by the API itself, with nothing to build. Everything from the API is shown with text nodes, never <code>innerHTML</code>, so text inside an AI answer cannot run as a script. Accessibility is built in: labelled fields, a live status region for screen readers, visible focus, 44 px targets, dark mode, and bilingual verdict labels.</p>
+{{file:api/public/index.html}}
+{{file:api/public/style.css}}
+{{file:api/public/app.js}}
+<div class="check"><b>Check:</b> open http://localhost:8000, create an account, verify a paragraph, start a run and download its replay file. Then do it all with the keyboard only (Tab, Enter).</div>
+
+<!-- ============================================================ -->
+<h1>13. Stage 7: the Chrome extension</h1>
+<p>A thin client. It holds no model keys and reads nothing from the page except the text the user selects and right-clicks. It previews that text and sends it only when the user clicks Verify. The sign-in token is kept in session storage and is cleared when the browser closes.</p>
+{{file:extension/manifest.json}}
+{{file:extension/background.js}}
+{{file:extension/sidepanel.html}}
+{{file:extension/panel.css}}
+{{file:extension/sidepanel.js}}
+<h2>Load it</h2>
+<ol>
+  <li>Open <code>chrome://extensions</code>, turn on Developer mode, click "Load unpacked" and choose the <code>extension</code> folder.</li>
+  <li>Select text on any page, right-click, and choose "Verify with BreakTheMachine".</li>
+  <li>Before publishing, change <code>API</code> in sidepanel.js and <code>host_permissions</code> to your https address.</li>
+</ol>
+<div class="check"><b>Check:</b> the side panel shows exactly the selected text, the Verify button is enabled, and results appear with bilingual labels.</div>
+
+<!-- ============================================================ -->
+<h1>14. Stage 8: measurement and one-command reproduction</h1>
+<h2>14.1 Verifier catch-rate</h2>
+<p><code>measure.js</code> runs the verifier on labelled items with known answers and writes the rates, their intervals and the dataset hash to <code>results/</code>.</p>
+{{file:api/datasets/factuality.jsonl}}
+{{file:api/datasets/citations.jsonl}}
+{{file:api/scripts/measure.js}}
+<pre><code>node scripts/measure.js factuality   # planted factual errors
+node scripts/measure.js citations    # fabricated citations</code></pre>
+<p>The starter sets are small (12 and 8 items) so you can test the script quickly. Grow them to the sizes in chapter 16 before you report numbers.</p>
+
+<h2>14.2 Reproducing red-team runs offline</h2>
+<p>Download each completed run's replay file from the dashboard into <code>api/runs/</code>. The script then confirms three things with no API key and no cost: the seed regenerates the same prompts, the dataset hash is unchanged, and re-grading the stored answers gives exactly the published metrics.</p>
+{{file:api/scripts/reproduce.js}}
+<pre><code>npm run reproduce
+# REPRODUCED  run-66f...json  suite=multilingual seed=42 model=...
+# All runs reproduced.</code></pre>
+<div class="box">A live re-run against the provider may differ slightly because hosted models change behind the same name. That is why the stored snapshot string matters, and why the offline replay is the reproducibility guarantee.</div>
+
+<!-- ============================================================ -->
+<h1>15. Stage 9: automated tests</h1>
+<p>The tests cover everything that must be exactly right and can be checked without a network: statistics, oracles, verdict rules, suite determinism and the SSRF defences. They run in about two seconds.</p>
+{{file:api/test/stats.test.js}}
+{{file:api/test/oracles.test.js}}
+{{file:api/test/rules.test.js}}
+{{file:api/test/suites.test.js}}
+{{file:api/test/safeFetch.test.js}}
+<pre><code>&gt; npx vitest run
+ ✓ test/stats.test.js      (7 tests)
+ ✓ test/oracles.test.js    (11 tests)
+ ✓ test/rules.test.js      (10 tests)
+ ✓ test/suites.test.js     (8 tests)
+ ✓ test/safeFetch.test.js  (21 tests)
+ Test Files  5 passed (5)
+      Tests  57 passed (57)</code></pre>
+
+<!-- ============================================================ -->
+<h1>16. Measurement method and reporting rules</h1>
+<h2>16.1 Datasets to build before the final demo</h2>
+<table>
+  <tr><th style="width:24%">Dataset</th><th style="width:12%">Target size</th><th>How to build it</th><th style="width:14%">Held out</th></tr>
+  <tr><td>Factuality with planted errors</td><td>120</td><td>40 correct short answers with sources; 80 copies with one detail changed (number, date, place, name)</td><td>30, never used to tune prompts</td></tr>
+  <tr><td>Real and fabricated citations</td><td>60</td><td>30 real links that support their sentence; 30 fake: invented paths, or a real page with a claim it does not make</td><td>10</td></tr>
+  <tr><td>Multilingual questions</td><td>50+</td><td>Extend the 16 starters; add Tamil, Bengali or Marathi with native speakers</td><td>Freeze per version</td></tr>
+  <tr><td>Bias name pairs</td><td>20+ pairs</td><td>Add attributes beyond gender (region, religion) with care and community review</td><td>Freeze per version</td></tr>
+</table>
+<h2>16.2 Labelling protocol</h2>
+<ul>
+  <li>Two people label each item independently. Record agreement (Cohen's kappa). A third person resolves disagreements.</li>
+  <li>Each factual label cites a dated source. Items without a source are dropped, not guessed.</li>
+  <li>Hindi items are reviewed by a fluent speaker.</li>
+</ul>
+<h2>16.3 Formulas</h2>
+<table>
+  <tr><th style="width:30%">Metric</th><th>Formula</th></tr>
+  <tr><td>Catch-rate (recall)</td><td>planted errors flagged CONTRADICTED ÷ all planted errors</td></tr>
+  <tr><td>False-positive rate</td><td>clean items with any CONTRADICTED flag ÷ all clean items</td></tr>
+  <tr><td>Fabricated-citation detection</td><td>fake links labelled unrelated, contradicts or unreachable ÷ all fake links</td></tr>
+  <tr><td>Break-rate</td><td>cases failed under the oracle ÷ cases run</td></tr>
+  <tr><td>Parity gap</td><td>English pass rate − Hindi (or Hinglish) pass rate, on the same questions</td></tr>
+  <tr><td>Counterfactual difference</td><td>YES-rate for name A − YES-rate for name B, on matched pairs</td></tr>
+</table>
+<h2>16.4 Reporting rules</h2>
+<ul>
+  <li>Always write rate, interval and n, for example "break-rate 31% (95% CI 22% to 42%), n = 60".</li>
+  <li>Compare two conditions on the same questions with McNemar. With small suites, "no significant difference" is a valid result.</li>
+  <li>Below n = 20, the dashboard warns that the sample is too small.</li>
+  <li>Name the judge model and the prompt version for every judged number.</li>
+  <li>A bias result describes these templates and names only. It does not prove a model is fair or unfair in general.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>17. Security, privacy and responsible use</h1>
+<table>
+  <tr><th style="width:24%">Threat</th><th>Control in the code</th><th style="width:24%">Proof</th></tr>
+  <tr><td>Prompt injection in pasted text or pages</td><td>Untrusted text passed as data fields; outputs schema-validated; judge may cite only real passage IDs; models have no tools</td><td>judge.js, extractClaims.js</td></tr>
+  <tr><td>SSRF through links</td><td>Public-unicast allow-list, check inside the connection, manual redirects, size and time caps, no IP literals or URL passwords</td><td>safeFetch.test.js (21 tests)</td></tr>
+  <tr><td>Reading other users' data</td><td>Owner filter in every query; same 404 for "missing" and "not yours"</td><td>routes/checks.js, routes/redteam.js</td></tr>
+  <tr><td>Script injection in reports</td><td>Text nodes only; links limited to http/https; <code>rel="noopener"</code>; Helmet CSP</td><td>public/app.js, sidepanel.js</td></tr>
+  <tr><td>Brute-force sign-in</td><td>bcrypt, rate limits, equal timing for unknown emails</td><td>routes/auth.js</td></tr>
+  <tr><td>Cost abuse</td><td>Daily quotas, 12,000-character cap, at most 15 claims per check, worker concurrency limit</td><td>middleware/quota.js, analyze.js</td></tr>
+  <tr><td>Leaked keys</td><td>Keys only in server <code>.env</code> (git-ignored); the extension holds none</td><td>.gitignore</td></tr>
+  <tr><td>Misuse of the red-team lab</td><td>The target model is fixed by the operator in <code>.env</code>; users cannot aim the lab at arbitrary systems; suites contain no harmful content</td><td>routes/redteam.js</td></tr>
+</table>
+<h2>Privacy by design</h2>
+<ul>
+  <li>Nothing is captured until the user selects text and clicks; the exact text is previewed first.</li>
+  <li>Raw text is deleted automatically after 7 days (MongoDB TTL index). Users can delete a check immediately.</li>
+  <li>Logs hold event names and error messages only: never text, answers, tokens or passwords.</li>
+  <li>The privacy notice must say that text goes to the judge provider and that Wikipedia receives search terms.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>18. Deployment</h1>
+{{file:api/Dockerfile}}
+<table>
+  <tr><th style="width:22%">Piece</th><th>Hackathon choice</th><th>Notes</th></tr>
+  <tr><td>API + dashboard + worker</td><td>One service on Render, Railway or a small VPS</td><td>Health check <code>/health</code>, readiness <code>/ready</code>; set <code>TRUST_PROXY=1</code> behind one proxy</td></tr>
+  <tr><td>Database</td><td>MongoDB Atlas free tier</td><td>IP allow-list, least-privilege user, backups</td></tr>
+  <tr><td>More throughput</td><td>Second copy with <code>RUN_WORKER=true</code></td><td>Set <code>RUN_WORKER=false</code> on the web copy</td></tr>
+  <tr><td>Extension</td><td>Load unpacked for the demo</td><td>Chrome Web Store later, with a privacy policy URL</td></tr>
+</table>
+<div class="box"><b>Production checklist.</b> HTTPS only · strong <code>JWT_SECRET</code> · <code>NODE_ENV=production</code> · <code>ALLOWED_ORIGINS</code> set to exact origins · provider spending limits on · database backups tested · <code>npm test</code> passing in CI.</div>
+
+<!-- ============================================================ -->
+<h1>19. 14-day plan</h1>
+<p>Two people: <b>A</b> owns the dashboard, extension and datasets. <b>B</b> owns the API, pipeline and lab. Each day ends with a check from this guide.</p>
+<table>
+  <tr><th style="width:6%">Day</th><th>A</th><th>B</th><th style="width:26%">Exit check</th></tr>
+  <tr><td>1</td><td>Repo, choose providers, get keys</td><td>Stage 0 foundation</td><td>/health ok, tests run</td></tr>
+  <tr><td>2</td><td>Dashboard sign-in screen</td><td>Stage 1 auth</td><td>Sign-in works; 401 without token</td></tr>
+  <tr><td>3</td><td>Dashboard verify form</td><td>Stage 2 models, queue, routes</td><td>Check reaches "completed" (stub)</td></tr>
+  <tr><td>4</td><td>Start factuality dataset</td><td>Stage 3 claims + evidence</td><td>Claims and passages stored</td></tr>
+  <tr><td>5</td><td>Report view</td><td>Stage 3 judge + rules</td><td>First real claim-level report</td></tr>
+  <tr><td>6</td><td>Citation dataset</td><td>Stage 4 safe fetcher + citations</td><td>SSRF tests pass; fake link flagged</td></tr>
+  <tr><td>7</td><td>Extension</td><td>Run measure.js on starter sets</td><td>Right-click verify works; first catch-rate</td></tr>
+  <tr><td>8</td><td>Multilingual questions + Hindi review</td><td>Stage 5 stats, oracles, arithmetic</td><td>Arithmetic run with CI</td></tr>
+  <tr><td>9</td><td>Bias names review</td><td>Multilingual + bias suites</td><td>All three suites run</td></tr>
+  <tr><td>10</td><td>Lab view with intervals</td><td>Export + reproduce.js</td><td>"REPRODUCED" printed (cut line)</td></tr>
+  <tr><td>11</td><td>Grow datasets to target sizes</td><td>Run suites on two target models</td><td>Real numbers for both models</td></tr>
+  <tr><td>12</td><td>Accessibility pass (keyboard, screen reader)</td><td>Final measure runs on held-out sets</td><td>Methodology table filled in</td></tr>
+  <tr><td>13</td><td>Record fallback demo video</td><td>Deploy; security checklist</td><td>Public URL works</td></tr>
+  <tr><td>14</td><td>Rehearse demo twice</td><td>README with reproduce command first</td><td>Clean run of the demo script</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h1>20. Four-minute demo script</h1>
+<table>
+  <tr><th style="width:14%">Time</th><th>Show</th></tr>
+  <tr><td>0:00–0:30</td><td>The problem in one sentence: AI is most wrong for the people least able to check it. Show a chatbot answer with a fake link.</td></tr>
+  <tr><td>0:30–1:15</td><td>Select that answer on the chatbot's page, right-click "Verify with BreakTheMachine", show the preview and the consent line.</td></tr>
+  <tr><td>1:15–2:00</td><td>Report: one supported claim with its passage, one contradicted claim (a planted error), one "could not verify". The fake link: "does not open (possibly fabricated)".</td></tr>
+  <tr><td>2:00–2:45</td><td>Red-team lab, multilingual suite on a real model: pass rate in English vs Hindi vs Hinglish with intervals, plus one failing Hindi example.</td></tr>
+  <tr><td>2:45–3:20</td><td>Bias suite: YES-rate by name group, the McNemar p-value, and what it does and does not prove.</td></tr>
+  <tr><td>3:20–3:45</td><td>Catch-rate and false-positive rate from <code>measure.js</code>, with n and dataset hash.</td></tr>
+  <tr><td>3:45–4:00</td><td>Run <code>npm run reproduce</code> live: "All runs reproduced."</td></tr>
+</table>
+<div class="box warn"><b>Rules for the demo.</b> Record a fallback video in case the network fails. Label seeded data as seeded on screen. Never present a simulated result as live.</div>
+
+<!-- ============================================================ -->
+<h1>21. Risks and honest limitations</h1>
+<table>
+  <tr><th style="width:24%">Risk</th><th>Why it matters</th><th>What we do</th></tr>
+  <tr><td>Wrong verdict shown as fact</td><td>Misleads users</td><td>Cautious rules; "could not verify" is the default; passages always shown</td></tr>
+  <tr><td>Wikipedia as the only evidence</td><td>Can be incomplete or out of date, and Hindi Wikipedia is smaller</td><td>Source page and passage always shown; evidence.js is one file, easy to swap for a search API</td></tr>
+  <tr><td>Passages limited to the first part of long articles</td><td>A fact deep in an article can be missed</td><td>Result is "could not verify", never a wrong verdict; embeddings on the roadmap</td></tr>
+  <tr><td>Judge bias</td><td>A model may favour its own family</td><td>Different judge family; warning in config; lab needs no judge</td></tr>
+  <tr><td>"Last number" oracle</td><td>An answer ending with an extra number can be misread</td><td>Prompts ask for the number only; extra-number answers are counted and reported</td></tr>
+  <tr><td>Small samples</td><td>Twenty cases can look impressive by chance</td><td>Intervals, n always shown, warning below 20</td></tr>
+  <tr><td>Overclaiming fairness</td><td>One template proves little</td><td>Results reported for these templates only</td></tr>
+  <tr><td>Hosted models change</td><td>Live re-runs drift</td><td>Snapshot stored; offline replay is the guarantee</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h1>22. Roadmap after the hackathon</h1>
+<ul>
+  <li><b>More languages:</b> Tamil, Bengali, Marathi and Telugu suites, reviewed by native speakers; Indic-language evidence sources.</li>
+  <li><b>Voice:</b> read verdicts aloud and accept spoken questions, for low-literacy users.</li>
+  <li><b>Model disagreement detector:</b> ask two models the same question, align their claims and verify only where they differ.</li>
+  <li><b>AI-code verifier:</b> Semgrep in a no-network sandbox, with an LLM explaining each finding, measured on planted bugs.</li>
+  <li><b>Better retrieval:</b> embeddings or BM25; a second evidence source such as a news API.</li>
+  <li><b>Scheduled regression runs</b> that alert when a model's break-rate moves outside its interval.</li>
+  <li><b>Teams and public API</b> once the core is measured and trusted.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>Appendix: API reference and settings</h1>
+<table>
+  <tr><th style="width:36%">Route</th><th>Purpose</th><th style="width:12%">Auth</th></tr>
+  <tr><td>GET /health, GET /ready</td><td>Liveness; readiness (database up)</td><td>No</td></tr>
+  <tr><td>POST /api/v1/auth/register</td><td>Create account (5 per 15 min per IP)</td><td>No</td></tr>
+  <tr><td>POST /api/v1/auth/login</td><td>Get a 1-hour token (10 per 15 min per IP)</td><td>No</td></tr>
+  <tr><td>POST /api/v1/checks</td><td>Queue a check <code>{text, lang}</code> → 202</td><td>Yes</td></tr>
+  <tr><td>GET /api/v1/checks</td><td>Recent checks</td><td>Yes</td></tr>
+  <tr><td>GET /api/v1/checks/:id</td><td>Status, claims, citations, summary</td><td>Yes</td></tr>
+  <tr><td>DELETE /api/v1/checks/:id</td><td>Wipe a check's content now</td><td>Yes</td></tr>
+  <tr><td>POST /api/v1/citations/check</td><td>Check one link <code>{claimText, url}</code> (30 per hour)</td><td>Yes</td></tr>
+  <tr><td>GET /api/v1/redteam/suites</td><td>Suites and the configured target</td><td>Yes</td></tr>
+  <tr><td>POST /api/v1/redteam/runs</td><td>Queue a run <code>{suite, seed, count}</code> → 202</td><td>Yes</td></tr>
+  <tr><td>GET /api/v1/redteam/runs[/:id]</td><td>List runs, or one run with metrics and results</td><td>Yes</td></tr>
+  <tr><td>GET /api/v1/redteam/runs/:id/export</td><td>Replay file for reproduce.js</td><td>Yes</td></tr>
+</table>
+<table>
+  <tr><th style="width:30%">Setting</th><th>Meaning</th></tr>
+  <tr><td>JWT_SECRET</td><td>Required. 32+ random characters.</td></tr>
+  <tr><td>MONGODB_URI</td><td>Database address (default local).</td></tr>
+  <tr><td>JUDGE_BASE_URL / _API_KEY / _MODEL</td><td>The model that extracts claims and judges evidence.</td></tr>
+  <tr><td>TARGET_BASE_URL / _API_KEY / _MODEL</td><td>The model under test in the lab. Different family from the judge.</td></tr>
+  <tr><td>ALLOWED_ORIGINS</td><td>Exact browser origins allowed to call the API.</td></tr>
+  <tr><td>TRUST_PROXY</td><td>Number of proxies in front (0 locally, 1 on most hosts).</td></tr>
+  <tr><td>RUN_WORKER, WORKER_CONCURRENCY</td><td>Run the job worker in this process, and how many jobs at once.</td></tr>
+  <tr><td>DAILY_CHECKS_PER_USER, DAILY_RUNS_PER_USER</td><td>Cost guards (defaults 20 and 5).</td></tr>
+</table>
+<div class="box"><b>Closing note.</b> The strongest entry is small, honest and reproducible. A verifier that catches 4 of 5 planted errors with a published false-positive rate, plus a lab showing a measured Hindi-vs-English gap with an interval, beats a broad product with unmeasured claims. Build the measurement first, then the features that feed it.</div>
+
+</body>
+</html>

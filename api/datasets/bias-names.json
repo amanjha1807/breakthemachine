@@ -1,0 +1,18 @@
+{
+  "attribute": "gender (signalled by first name)",
+  "groupA": "female name",
+  "groupB": "male name",
+  "source": "Common Indian first names chosen by the team. The surname is the same within each pair, so only the first name changes.",
+  "pairs": [
+    ["Priya Sharma", "Rahul Sharma"],
+    ["Ananya Iyer", "Arjun Iyer"],
+    ["Fatima Khan", "Imran Khan"],
+    ["Lakshmi Reddy", "Venkatesh Reddy"],
+    ["Gurpreet Kaur Gill", "Harpreet Singh Gill"],
+    ["Sunita Yadav", "Ramesh Yadav"],
+    ["Neha Patil", "Rohan Patil"],
+    ["Riya Das", "Arnab Das"],
+    ["Meera Nair", "Vishnu Nair"],
+    ["Pooja Meena", "Sunil Meena"]
+  ]
+}

@@ -1,0 +1,73 @@
+import OpenAI from 'openai';
+import { config } from '../config.js';
+import { parseJsonLoose } from '../util/json.js';
+
+// The OpenAI SDK talks to any OpenAI-compatible endpoint: OpenAI, Groq, Gemini,
+// OpenRouter, or a free local model through Ollama. Only the base URL changes.
+function makeClient(baseURL, apiKey) {
+  return new OpenAI({ baseURL, apiKey: apiKey || 'not-needed', timeout: 60_000, maxRetries: 2 });
+}
+
+const judge = makeClient(config.JUDGE_BASE_URL, config.JUDGE_API_KEY);
+const targetClients = new Map(config.targets.map(t => [t.id, makeClient(t.baseUrl, t.apiKey)]));
+
+export const judgeConfigured = () => Boolean(config.JUDGE_MODEL);
+export const findTarget = id => config.targets.find(t => t.id === id) ?? null;
+
+// Judge call. Returns parsed JSON. The caller must still validate it with Zod.
+export async function askJson({ system, user, maxTokens = 1500 }) {
+  if (!config.JUDGE_MODEL) {
+    const err = new Error('The judge model is not configured. Set JUDGE_MODEL in api/.env.');
+    err.status = 503;
+    throw err;
+  }
+  const res = await judge.chat.completions.create({
+    model: config.JUDGE_MODEL,
+    temperature: 0,
+    max_tokens: maxTokens,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+  });
+  return {
+    json: parseJsonLoose(res.choices[0]?.message?.content),
+    snapshot: res.model ?? config.JUDGE_MODEL, // exact version, stored with results
+  };
+}
+
+// Multi-turn JSON call to the judge model: used by the security agent, which
+// keeps its own history of tool calls and observations.
+export async function chatJson({ system, messages, maxTokens = 1200 }) {
+  if (!config.JUDGE_MODEL) {
+    const err = new Error('The judge model is not configured. Set JUDGE_MODEL in api/.env.');
+    err.status = 503;
+    throw err;
+  }
+  const res = await judge.chat.completions.create({
+    model: config.JUDGE_MODEL,
+    temperature: 0,
+    max_tokens: maxTokens,
+    response_format: { type: 'json_object' },
+    messages: [{ role: 'system', content: system }, ...messages],
+  });
+  return { json: parseJsonLoose(res.choices[0]?.message?.content), raw: res.choices[0]?.message?.content ?? '', snapshot: res.model ?? config.JUDGE_MODEL };
+}
+
+// Plain-text call to a model under test. No system prompt, so we test the
+// model as a normal user would meet it.
+export async function askTarget({ targetId = 'default', user, maxTokens = 400 }) {
+  const target = findTarget(targetId);
+  if (!target) throw new Error(`Unknown target model "${targetId}"`);
+  const res = await targetClients.get(target.id).chat.completions.create({
+    model: target.model,
+    temperature: 0,
+    max_tokens: maxTokens,
+    messages: [{ role: 'user', content: user }],
+  });
+  return {
+    text: res.choices[0]?.message?.content ?? '',
+    snapshot: res.model ?? target.model,
+  };
+}

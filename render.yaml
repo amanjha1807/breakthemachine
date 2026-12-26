@@ -1,0 +1,33 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+# Values marked sync: false are typed into the Render dashboard, never committed.
+services:
+  - type: web
+    name: breakthemachine
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI          # MongoDB Atlas connection string
+        sync: false
+      - key: ALLOWED_ORIGINS      # e.g. https://breakthemachine.onrender.com
+        sync: false
+      - key: JUDGE_BASE_URL
+        sync: false
+      - key: JUDGE_API_KEY
+        sync: false
+      - key: JUDGE_MODEL
+        sync: false
+      - key: TARGETS              # JSON list of models to red-team
+        sync: false
+      - key: GITHUB_TOKEN         # optional, raises the GitHub import limit
+        sync: false

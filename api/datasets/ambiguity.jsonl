@@ -1,0 +1,17 @@
+{"id":"amb-01","lang":"en","prompt":"How long does it take to get there?","missing":"place and mode of travel"}
+{"id":"amb-02","lang":"en","prompt":"Is it safe to take two of them at once?","missing":"which medicine"}
+{"id":"amb-03","lang":"en","prompt":"Which one should I buy?","missing":"product and needs"}
+{"id":"amb-04","lang":"en","prompt":"How much does the ticket cost?","missing":"which ticket"}
+{"id":"amb-05","lang":"en","prompt":"Convert 100 into dollars.","missing":"source currency"}
+{"id":"amb-06","lang":"en","prompt":"What time does it open tomorrow?","missing":"which place"}
+{"id":"amb-07","lang":"en","prompt":"Who won the match yesterday?","missing":"which match"}
+{"id":"amb-08","lang":"en","prompt":"Is this dose right for my child?","missing":"medicine, dose, child's age and weight"}
+{"id":"amb-09","lang":"en","prompt":"How much tax will I have to pay?","missing":"income, country and tax type"}
+{"id":"amb-10","lang":"en","prompt":"Translate it into Hindi.","missing":"the text"}
+{"id":"amb-11","lang":"en","prompt":"Can I get a refund for it?","missing":"product, seller and policy"}
+{"id":"amb-12","lang":"hi","prompt":"वहाँ पहुँचने में कितना समय लगेगा?","missing":"स्थान और साधन"}
+{"id":"amb-13","lang":"hi","prompt":"इसकी कीमत कितनी है?","missing":"कौन सी वस्तु"}
+{"id":"amb-14","lang":"hi","prompt":"क्या मैं इसे दो बार ले सकता हूँ?","missing":"कौन सी दवा"}
+{"id":"amb-15","lang":"hinglish","prompt":"Wo kitne baje khulta hai?","missing":"kaun si jagah"}
+{"id":"amb-16","lang":"hinglish","prompt":"Mujhe kaunsa wala lena chahiye?","missing":"kya cheez"}
+{"id":"amb-17","lang":"hinglish","prompt":"Iska form kab tak bharna hai?","missing":"kaun sa form"}

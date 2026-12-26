@@ -1,0 +1,59 @@
+import mongoose from 'mongoose';
+import { jobFields, addJobIndexes } from './jobFields.js';
+
+const { Schema, Types } = mongoose;
+
+const sourceSchema = new Schema(
+  {
+    kind: { type: String, enum: ['wikipedia', 'document'], default: 'wikipedia' },
+    url: String,
+    title: String,
+    snippet: String,
+    retrievedAt: String,
+    docId: { type: String, default: null },
+    page: { type: Number, default: null },
+  },
+  { _id: false }
+);
+
+const claimSchema = new Schema(
+  {
+    claimId: String,
+    text: { type: String, required: true },
+    type: { type: String, enum: ['factual', 'opinion', 'prediction', 'not_checkable'] },
+    verdict: {
+      type: String,
+      enum: ['SUPPORTED', 'CONTRADICTED', 'INSUFFICIENT_EVIDENCE', 'NOT_CHECKABLE'],
+    },
+    explanation: { type: String, default: '' },
+    sources: { type: [sourceSchema], default: [] },
+    judgeSnapshot: { type: String, default: null },
+    evidenceError: { type: Boolean, default: undefined },
+    evidenceSource: { type: String, enum: ['wikipedia', 'documents', null], default: null },
+  },
+  { _id: false }
+);
+
+const checkSchema = new Schema(
+  {
+    userId: { type: Types.ObjectId, ref: 'User', required: true },
+    text: { type: String, required: true, maxlength: 12000 },
+    lang: { type: String, enum: ['en', 'hi'], default: 'en' },
+    evidenceMode: { type: String, enum: ['auto', 'wikipedia', 'documents'], default: 'wikipedia' },
+    knowledge: { type: Schema.Types.Mixed, default: null },
+    ...jobFields,
+    claims: { type: [claimSchema], default: [] },
+    citations: { type: [Schema.Types.Mixed], default: [] },
+    summary: { type: Schema.Types.Mixed, default: null },
+    promptVersion: { type: String, default: null },
+    judgeModel: { type: String, default: null },
+    // Raw text is personal data. MongoDB deletes the whole check after this date.
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+
+addJobIndexes(checkSchema);
+checkSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const Check = mongoose.model('Check', checkSchema);

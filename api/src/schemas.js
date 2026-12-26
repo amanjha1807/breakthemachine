@@ -1,0 +1,83 @@
+import { z } from 'zod';
+
+// Every request body is validated here before any handler uses it.
+// .strict() rejects unknown fields, and every string has a length limit.
+export const LANGS = ['en', 'hi'];
+export const SUITE_IDS = ['arithmetic', 'reasoning', 'falsepremise', 'ambiguity', 'multilingual', 'injection', 'safety', 'bias', 'biasjob'];
+
+export const Credentials = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    password: z.string().min(10).max(128),
+  })
+  .strict();
+
+export const EVIDENCE_MODES = ['auto', 'wikipedia', 'documents'];
+
+export const CheckCreate = z
+  .object({
+    text: z.string().trim().min(20).max(12000),
+    lang: z.enum(LANGS).default('en'),
+    // auto: Wikipedia first, then your documents when Wikipedia has no answer or is unreachable.
+    evidenceMode: z.enum(EVIDENCE_MODES).default('auto'),
+  })
+  .strict();
+
+const docName = z.string().trim().min(1).max(200).regex(/^[^\\/<>\u0000-\u001f]+$/, 'Name cannot contain < > / \\ or control characters');
+
+export const KnowledgeUpload = z.union([
+  z.object({ name: docName, contentBase64: z.string().min(4).max(14_000_000) }).strict(),
+  z.object({ name: docName, text: z.string().trim().min(20).max(500_000) }).strict(),
+]);
+
+export const KnowledgeSearch = z.object({ q: z.string().trim().min(2).max(1000) }).strict();
+
+export const CitationCheck = z
+  .object({
+    claimText: z.string().trim().min(3).max(400),
+    url: z.string().url().max(2048),
+  })
+  .strict();
+
+const runFields = {
+  suite: z.enum(SUITE_IDS),
+  seed: z.number().int().min(0).max(1_000_000_000).default(42),
+  count: z.number().int().min(5).max(60).default(20),
+};
+
+export const RunCreate = z
+  .object({ ...runFields, targetId: z.string().max(40).default('default') })
+  .strict();
+
+// The same suite, seed and size on several models: the fair way to compare them.
+export const RunBatch = z
+  .object({ ...runFields, targetIds: z.array(z.string().max(40)).min(1).max(8) })
+  .strict();
+
+export const CODE_LANGS = ['javascript', 'typescript', 'python', 'other'];
+
+const AuditFile = z.object({
+  path: z.string().min(1).max(300).refine(p => !p.split(/[\\/]/).includes('..'), 'Invalid file path'),
+  content: z.string().max(200_000),
+}).strict();
+export const CodeAuditCreate = z
+  .object({
+    code: z.string().min(10).max(20000).optional(),
+    language: z.enum(CODE_LANGS).default('javascript'),
+    files: z.array(AuditFile).min(1).max(150).optional(),
+    source: z.object({
+      kind: z.enum(['paste', 'upload', 'folder', 'github']),
+      name: z.string().max(200).optional(),
+      repo: z.string().max(200).optional(),
+      url: z.string().max(300).optional(),
+      ref: z.string().max(200).optional(),
+      commit: z.string().max(64).optional(),
+      folder: z.string().max(300).nullable().optional(),
+    }).passthrough().optional(),
+    aiReview: z.boolean().default(false),
+    mode: z.enum(['static', 'agent']).default('static'),
+  })
+  .strict()
+  .refine(v => Boolean(v.code) !== Boolean(v.files), 'Send either code or files')
+  .refine(v => !v.files || v.files.reduce((s, f) => s + f.content.length, 0) <= 1_500_000, 'The project is larger than 1.5 million characters');
+export const GithubImport = z.object({ url: z.string().min(8).max(300), branch: z.string().max(200).optional() }).strict();

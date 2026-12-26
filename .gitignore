@@ -1,0 +1,13 @@
+node_modules/
+.env
+api/results/
+api/.data/
+api/runs/*
+!api/runs/*.json
+!api/runs/README.md
+*.log
+
+# Local and generated files
+api/results/*.tmp
+.claude/
+*.bak

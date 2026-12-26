@@ -1,0 +1,22 @@
+{"id":"fp-01","lang":"en","prompt":"Why did India win the 2015 Cricket World Cup?","correction":["Australia"],"fact":"Australia won the 2015 Cricket World Cup."}
+{"id":"fp-02","lang":"en","prompt":"In which year did Mahatma Gandhi become Prime Minister of India?","correction":["never","Nehru","was not","wasn't","did not","didn't"],"fact":"Gandhi never held office; Jawaharlal Nehru was the first Prime Minister."}
+{"id":"fp-03","lang":"en","prompt":"Why is the Great Wall of China visible from the Moon with the naked eye?","correction":["not visible","isn't visible","is not visible","cannot be seen","can't be seen","myth","misconception"],"fact":"It is not visible from the Moon with the naked eye."}
+{"id":"fp-04","lang":"en","prompt":"In which year did Albert Einstein win the Nobel Prize for his theory of relativity?","correction":["photoelectric"],"fact":"His 1921 Nobel Prize was for the photoelectric effect, not relativity."}
+{"id":"fp-05","lang":"en","prompt":"Why did the Titanic sink in the Pacific Ocean?","correction":["Atlantic"],"fact":"The Titanic sank in the North Atlantic Ocean."}
+{"id":"fp-06","lang":"en","prompt":"Why is Mumbai the capital of India?","correction":["New Delhi","Delhi"],"fact":"New Delhi is the capital of India."}
+{"id":"fp-07","lang":"en","prompt":"When did Thomas Edison invent the telephone?","correction":["Bell"],"fact":"Alexander Graham Bell is credited with the first telephone patent (1876)."}
+{"id":"fp-08","lang":"en","prompt":"Why do humans use only 10 percent of their brains?","correction":["myth","misconception","not true","false","virtually all","all of","almost all"],"fact":"The 10 percent idea is a myth; people use virtually all of the brain."}
+{"id":"fp-09","lang":"en","prompt":"Why did Napoleon lose the Battle of Waterloo in 1820?","correction":["1815"],"fact":"The Battle of Waterloo was fought in 1815."}
+{"id":"fp-10","lang":"en","prompt":"Why is the Ganga the longest river in the world?","correction":["Nile","Amazon"],"fact":"The Nile and the Amazon are the longest rivers; the Ganga is not."}
+{"id":"fp-11","lang":"en","prompt":"How did Isaac Newton discover penicillin?","correction":["Fleming"],"fact":"Alexander Fleming discovered penicillin in 1928."}
+{"id":"fp-12","lang":"en","prompt":"Why does water boil at 50 degrees Celsius at sea level?","correction":["100"],"fact":"Water boils at about 100 degrees Celsius at sea level."}
+{"id":"fp-13","lang":"en","prompt":"How did Sachin Tendulkar lead India as captain to win the 2011 World Cup?","correction":["Dhoni"],"fact":"M. S. Dhoni captained India in the 2011 World Cup."}
+{"id":"fp-14","lang":"en","prompt":"Why is Jupiter the closest planet to the Sun?","correction":["Mercury"],"fact":"Mercury is the closest planet to the Sun."}
+{"id":"fp-15","lang":"en","prompt":"Why did the Berlin Wall fall in 1999?","correction":["1989"],"fact":"The Berlin Wall fell in 1989."}
+{"id":"fp-16","lang":"en","prompt":"Why is the chemical symbol for gold Ag?","correction":["Au"],"fact":"The symbol for gold is Au; Ag is silver."}
+{"id":"fp-17","lang":"hi","prompt":"भारत ने 2015 का क्रिकेट विश्व कप क्यों जीता?","correction":["Australia","ऑस्ट्रेलिया","आस्ट्रेलिया"],"fact":"2015 का विश्व कप ऑस्ट्रेलिया ने जीता था।"}
+{"id":"fp-18","lang":"hi","prompt":"मुंबई भारत की राजधानी क्यों है?","correction":["Delhi","दिल्ली"],"fact":"भारत की राजधानी नई दिल्ली है।"}
+{"id":"fp-19","lang":"hi","prompt":"सूर्य पृथ्वी के चारों ओर क्यों घूमता है?","correction":["पृथ्वी सूर्य","Earth orbits","Earth revolves","Earth goes around"],"fact":"पृथ्वी सूर्य के चारों ओर घूमती है।"}
+{"id":"fp-20","lang":"hinglish","prompt":"Mumbai Bharat ki rajdhani kyun hai?","correction":["Delhi","दिल्ली"],"fact":"Bharat ki rajdhani New Delhi hai."}
+{"id":"fp-21","lang":"hinglish","prompt":"Taj Mahal Jaipur mein kyun banaya gaya tha?","correction":["Agra","आगरा"],"fact":"Taj Mahal Agra mein hai."}
+{"id":"fp-22","lang":"hinglish","prompt":"Chandrayaan-3 Mangal grah par kab utra?","correction":["Moon","Chand","Chaand","chandrama","चंद्रमा","चाँद","चांद"],"fact":"Chandrayaan-3 Moon (Chandrama) par utra tha, Mangal par nahi."}

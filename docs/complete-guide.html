@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BreakTheMachine: Complete Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm;
+    @bottom-left { content: "BreakTheMachine · Complete Project Guide"; font: 8pt Arial, sans-serif; color: #64748b; }
+    @bottom-right { content: "Page " counter(page); font: 8pt Arial, sans-serif; color: #64748b; } }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  :root { --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --accent: #0f5c55; --soft: #ecfdf5; --warn: #fff7ed; --head: #13233f; --blue: #eff6ff; }
+  * { box-sizing: border-box; }
+  body { font: 10.6pt/1.55 "Segoe UI", Arial, "Nirmala UI", sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 21pt; margin: 0 0 8px; color: var(--head); break-before: page; break-after: avoid; }
+  h2 { font-size: 13.5pt; margin: 18px 0 6px; color: var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 5px 0 8px; }
+  ul, ol { margin: 4px 0 10px; padding-left: 20px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 9.4pt; }
+  tr { break-inside: avoid; }
+  th { background: var(--head); color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; }
+  td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  pre { background: #f8fafc; border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 8px 10px; font: 8.6pt/1.4 Consolas, monospace; white-space: pre; break-inside: avoid; }
+  .box { border: 1px solid #99f6e4; background: var(--soft); border-radius: 6px; padding: 9px 12px; margin: 10px 0; break-inside: avoid; }
+  .warn { border-color: #fdba74; background: var(--warn); }
+  .info { border-color: #bfdbfe; background: var(--blue); }
+  .quote { border-left: 4px solid var(--accent); padding: 6px 12px; margin: 8px 0; background: #f8fafc; font-style: italic; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover h1 { break-before: auto; font-size: 42pt; line-height: 1.05; margin-bottom: 6px; }
+  .cover .tagline { font-size: 17pt; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin-bottom: 12px; }
+  .cover .bar { height: 4px; background: var(--accent); margin: 10px 0 16px; }
+  .cover table td:first-child { width: 28%; font-weight: 600; }
+  .toc { columns: 2; column-gap: 26px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; break-inside: avoid; }
+  .card h3 { margin-top: 0; color: var(--accent); }
+  .card p { font-size: 9.6pt; margin: 2px 0; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; border-radius: 4px; padding: 1px 6px; color: #fff; background: var(--accent); margin-right: 4px; }
+  .new { background: #1d4ed8; } .cut { background: #b91c1c; } .fix { background: #b45309; }
+  .report { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; break-inside: avoid; font-size: 9.6pt; }
+  .glance { font-size: 9pt; } .glance td { padding: 5px 7px; line-height: 1.42; }
+  .muted { color: var(--muted); font-size: 8.5pt; }
+  .ok { color: #065f46; font-weight: 700; } .bad { color: #9f1239; font-weight: 700; } .mid { color: #92400e; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="cover">
+  <h1>BREAK<br>THE MACHINE</h1>
+  <div class="tagline">Don't trust AI. Test it.</div>
+  <div class="sub">AI Reliability &amp; Red Team Intelligence · Complete Project Guide</div>
+  <div class="bar"></div>
+  <table>
+    <tr><td>Problem statement</td><td>PS3: Break the Machine. Stress-Testing GenAI (AI Robustness / Meta-AI, Hard, AnitaB.org India)</td></tr>
+    <tr><td>Theme</td><td>Human-Centered AI: Solving for Scale, Solving for All</td></tr>
+    <tr><td>Our product</td><td>Six connected modules. <b>Verify:</b> hallucination detector, citation verifier, AI code security auditor. <b>Attack:</b> automated red team, bias and fairness testing, model comparison dashboard.</td></tr>
+    <tr><td>Built for</td><td>Students, Hindi and Hinglish speakers, developers, small businesses, journalists, educators and AI teams.</td></tr>
+    <tr><td>Delivery</td><td>14-day hackathon build with a clear post-hackathon roadmap</td></tr>
+  </table>
+  <div class="box"><b>In one line:</b> Test any AI model. Find its weaknesses. Prove its failures. Paste or right-click any AI answer or AI-written code to see what is wrong, then run reproducible attacks on real models and compare them side by side, in English, Hindi and Hinglish.</div>
+</section>
+
+<!-- CONTENTS -->
+<h1>Contents</h1>
+<p><b>Start here:</b> the next page lists all features on a single page.</p>
+<ol class="toc">
+  <li>Problem statement</li>
+  <li>Why this problem matters</li>
+  <li>The theme and who we serve</li>
+  <li>Our solution: verify and attack</li>
+  <li>Users and real-world use cases</li>
+  <li>The six modules in detail</li>
+  <li>New features (what makes us different)</li>
+  <li>How it works: user journeys</li>
+  <li>System architecture and technology</li>
+  <li>Data, reports and API design</li>
+  <li>Where AI is used, and where it is not</li>
+  <li>Project scope and priorities</li>
+  <li>Measurement: proving it works</li>
+  <li>Security, privacy and responsible AI</li>
+  <li>How this guide improves on the earlier PDFs</li>
+  <li>How we differ from existing tools</li>
+  <li>Team roles (4 members)</li>
+  <li>14-day implementation plan</li>
+  <li>Demo script and judge checklist</li>
+  <li>Risks and limitations</li>
+  <li>Expected impact and success metrics</li>
+  <li>Roadmap after the hackathon</li>
+  <li>Conclusion</li>
+  <li>Appendix: glossary</li>
+</ol>
+
+<!-- FEATURES AT A GLANCE -->
+<h1>All features at a glance</h1>
+<table class="glance">
+  <tr><th style="width:24%">Module</th><th>Features</th></tr>
+  <tr><td><b>1. Hallucination detector</b><br><span class="muted">Verify</span></td><td>Splits AI answers into single claims · independent evidence search (English + Hindi Wikipedia) · verdicts: supported / contradicted / could not verify / not checkable · source passage and correct fact shown · code safety rules (topic + number check) · counts and evidence coverage, no "truth score"</td></tr>
+  <tr><td><b>2. Citation &amp; source verifier</b><br><span class="muted">Verify</span></td><td>Checks every link: does it open · does the page support the exact sentence · does it contradict · is the date relevant · fabricated or broken · retrieval time saved · hardened safe link fetching</td></tr>
+  <tr><td><b>3. AI code security auditor</b><br><span class="muted">Verify</span></td><td>Paste JavaScript or Python · Semgrep, ESLint security rules, npm audit in a no-network sandbox · AI review for logic flaws (auth, ownership, data exposure) · severity, line, CWE, evidence and fix · code never executed</td></tr>
+  <tr><td><b>4. Automated AI red team</b><br><span class="muted">Attack</span></td><td>Auto-generated tests from seeds · 8 categories: maths, reasoning, false premise, ambiguity, multilingual, bias, instruction robustness, safety · runs on live models · graded by answer keys and code · failure rate with confidence range · failing prompts and full evidence saved</td></tr>
+  <tr><td><b>5. Bias &amp; fairness testing</b><br><span class="muted">Attack</span></td><td>Identical loan and job profiles that differ only in the name · compares decision, score, language and reasoning · McNemar significance test · unclear answers counted · reported as signals, not proof</td></tr>
+  <tr><td><b>6. Model comparison dashboard</b><br><span class="muted">Attack</span></td><td>Same tests on 2+ models · side-by-side accuracy, unsupported claims, citation accuracy, false premises accepted, Hindi gap, failure rate · confidence ranges and significance highlighting</td></tr>
+  <tr><td><b>Proof &amp; measurement</b></td><td>Detection rate, precision, recall, false-positive rate, citation accuracy, code catch-rate, language gap · labelled benchmarks with injected errors · one-command offline reproduction · model version, seed, settings and dataset fingerprint saved</td></tr>
+  <tr><td><b>For everyone (theme)</b></td><td>English, Hindi and Hinglish input and tests · Indian number formats (1,00,000, १९५०) · bilingual labels · keyboard and screen-reader friendly, high contrast, dark mode · free and local AI models · zero-cost setup</td></tr>
+  <tr><td><b>Access</b></td><td>Web dashboard (verify, code audit, red team, bias, compare, history, download reports) · Chrome extension: right-click any text on any website, preview, consent, results</td></tr>
+  <tr><td><b>Trust &amp; safety</b></td><td>Prompt-injection protection · secure accounts and per-user data · daily limits · keys server-side only · text auto-deleted after 7 days · red team limited to approved models</td></tr>
+</table>
+<div class="box"><b>Don't trust AI. Test it.</b> Three modules to verify AI output, three to attack AI models, and every result backed by a number a judge can reproduce.</div>
+
+<!-- 1 -->
+<h1>1. Problem statement</h1>
+<h2>The official brief (PS3)</h2>
+<div class="quote">Find where GenAI fails. Test systems for reliability, bias, fairness and safety, then help fix what you find.</div>
+<p>Most hackathons ask teams to build <i>with</i> AI. This one asks us to build <i>against</i> it. AI models are being used in decisions that matter faster than anyone is checking whether their output holds up, and the people harmed by a wrong answer are rarely the people who shipped it.</p>
+
+<h2>What "Break the Machine" means</h2>
+<p>Imagine you ask an AI chatbot "Who invented the telephone?" It gives a name, an explanation and three research citations. But what if:</p>
+<ul>
+  <li>the answer is wrong,</li>
+  <li>one citation is completely made up,</li>
+  <li>a website exists but does not support the claim,</li>
+  <li>the AI is confidently wrong, or</li>
+  <li>the code the AI wrote has a security hole?</li>
+</ul>
+<p>Most users trust AI answers without checking them. <b>Break the Machine = build a system that finds mistakes, weaknesses, hallucinations, biases and security vulnerabilities in AI models, and proves them with evidence.</b></p>
+
+<h2>The two valid directions</h2>
+<table>
+  <tr><th style="width:24%">Direction</th><th>What it means</th><th style="width:30%">Example</th></tr>
+  <tr><td><b>A. Verifier</b></td><td>Independently checks AI-generated content (facts, citations, code, maths, reasoning) and catches errors a human would miss.</td><td>User pastes "The capital of Australia is Sydney." The tool extracts the claim, finds evidence, flags it and shows "Canberra" with the source.</td></tr>
+  <tr><td><b>B. Adversary / Red team</b></td><td>Generates tasks and test cases designed to make strong models fail, mapping their blind spots with reproducible evidence.</td><td>The tool generates tricky maths, false-premise and Hindi-English questions, sends them to a model and reports where it fails.</td></tr>
+</table>
+
+<h2>Example outcomes listed in the brief</h2>
+<ul>
+  <li>A hallucination and factuality checker that flags unsupported claims and fabricated sources.</li>
+  <li>An automated red team that surfaces edge cases a frontier model gets wrong, with reproducible proof.</li>
+  <li>A second-opinion verifier for AI-written code that catches subtle bugs or security flaws.</li>
+  <li>A domain hard-set benchmark (reasoning, maths, multilingual, cultural nuance) that quantifies where models stumble.</li>
+</ul>
+<div class="box"><b>Our product covers all four outcomes</b>, plus bias testing and side-by-side model comparison.</div>
+
+<h2>What judges look for</h2>
+<div class="box">The tool working against a <b>real, current model</b>, with a <b>measurable catch-rate or break-rate</b> that a judge can <b>reproduce</b>. A claim without evidence does not count.</div>
+
+<!-- 2 -->
+<h1>2. Why this problem matters</h1>
+<p>AI is now used for homework, health questions, legal and financial advice, news and code. When it is wrong it rarely says so. The cost of an error falls on the person who trusted it.</p>
+<table>
+  <tr><th style="width:28%">Failure</th><th>Real-life consequence</th></tr>
+  <tr><td>Fabricated citation</td><td>A student submits a report with sources that do not exist; a journalist repeats a fake statistic.</td></tr>
+  <tr><td>Wrong number or date</td><td>A shopkeeper calculates loan interest wrongly; a farmer plans with a wrong figure.</td></tr>
+  <tr><td>Insecure AI-written code</td><td>A developer ships an API where any user can read another user's data.</td></tr>
+  <tr><td>Accepts a false premise</td><td>Asked about a law that does not exist, the AI explains it in detail instead of correcting the question.</td></tr>
+  <tr><td>Follows hidden instructions</td><td>Text pasted from a web page quietly changes what the AI does (prompt injection).</td></tr>
+  <tr><td>Weaker in Hindi / Hinglish</td><td>Hundreds of millions of users get less reliable answers than English speakers, without being told.</td></tr>
+  <tr><td>Bias by name</td><td>Two identical applicants get different answers because one name sounds female or from a certain community.</td></tr>
+  <tr><td>Silent regression</td><td>A company switches model or prompt and its assistant quietly gets worse.</td></tr>
+</table>
+<div class="box info"><b>Why now:</b> trust in AI is becoming infrastructure. Tools that <i>build</i> with AI are everywhere; tools that <i>test</i> it, especially for non-English and low-income users, are scarce.</div>
+
+<!-- 3 -->
+<h1>3. The theme and who we serve</h1>
+<div class="quote">Human-Centered AI: Solving for Scale, Solving for All. Build GenAI solutions that reach the people usually left out, across languages, abilities and incomes, and prove great tech can include everyone.</div>
+<table>
+  <tr><th style="width:18%">Theme pillar</th><th>Our answer</th></tr>
+  <tr><td><b>Languages</b></td><td>Checks AI answers in English, Hindi or Hinglish, searches Hindi Wikipedia for evidence, and measures how much worse a model is in Hindi and Hinglish than in English. Results are labelled in English and Hindi.</td></tr>
+  <tr><td><b>Abilities</b></td><td>Screens work fully with a keyboard and screen reader, with high contrast, large buttons, dark mode and plain-language explanations.</td></tr>
+  <tr><td><b>Incomes</b></td><td>Runs at zero cost: free evidence (Wikipedia), free database, free static-analysis tools and free or local AI models. Tests focus on money questions ordinary people ask.</td></tr>
+  <tr><td><b>Scale</b></td><td>Works on any website through a browser extension. Tests are generated automatically from seeds, so thousands of cases run without writing them by hand.</td></tr>
+  <tr><td><b>For all</b></td><td>The fairness module checks whether a model treats applicants differently based only on their name.</td></tr>
+</table>
+
+<!-- 4 -->
+<h1>4. Our solution: verify and attack</h1>
+<p><b>BreakTheMachine</b> is an AI reliability and red-team platform. It combines both directions of the brief: first <b>verify</b> AI answers, then <b>attack</b> AI models to find where they fail.</p>
+<div class="grid">
+  <div class="card"><h3>VERIFY: check AI output</h3>
+    <p><b>Module 1. Hallucination detector:</b> claim-by-claim fact checking with evidence.</p>
+    <p><b>Module 2. Citation and source verifier:</b> are the sources real, current and supportive?</p>
+    <p><b>Module 3. AI code security auditor:</b> finds security flaws in AI-written code.</p></div>
+  <div class="card"><h3>ATTACK: make AI fail</h3>
+    <p><b>Module 4. Automated AI red team:</b> generates hard test cases and runs them on live models.</p>
+    <p><b>Module 5. Bias and fairness testing:</b> controlled pairs that differ in one detail only.</p>
+    <p><b>Module 6. Model comparison dashboard:</b> same tests, several models, side by side.</p></div>
+</div>
+<h2>Core principles</h2>
+<ul>
+  <li><b>Evidence, not opinion.</b> Every verdict shows the passage, rule or answer key it is based on.</li>
+  <li><b>Never ask an AI "is this correct?" and trust the answer.</b> Evidence comes from independent sources; maths and tests are graded by code.</li>
+  <li><b>Honest uncertainty.</b> When evidence is weak the answer is "could not verify". No single "truth score", and one wrong sentence does not make a whole answer "false".</li>
+  <li><b>Reproducible proof.</b> Every run saves the model version, prompt, settings, timestamp and evaluation version, and can be re-checked offline with one command.</li>
+  <li><b>Privacy first.</b> Nothing is read until the user selects text and clicks. Text is deleted automatically after 7 days.</li>
+</ul>
+<h2>The product loop</h2>
+<pre>  Capture    →  Understand  →   Verify             →  Attack            →  Compare        →  Prove
+  answer or     claims, links,  evidence, sources,    generate tests,      models side      save runs,
+  code          code            code scanner          run on live model    by side          reproduce offline</pre>
+
+<!-- 5 -->
+<h1>5. Users and real-world use cases</h1>
+<table>
+  <tr><th style="width:22%">User</th><th>What they do with it</th><th style="width:26%">Value</th></tr>
+  <tr><td>Students and researchers</td><td>Check facts and sources in an AI-written explanation before submitting work.</td><td>Avoid fake citations and wrong facts.</td></tr>
+  <tr><td>Developers</td><td>Paste AI-written code and get security findings with fixes before shipping.</td><td>Catch vulnerabilities early.</td></tr>
+  <tr><td>Hindi / Hinglish speakers</td><td>Verify AI answers in their own language; see whether a model is reliable in Hindi.</td><td>Equal trust, not second-class answers.</td></tr>
+  <tr><td>Small business owners</td><td>Check AI answers about interest, profit and loans.</td><td>Avoid costly money mistakes.</td></tr>
+  <tr><td>Journalists and fact-checkers</td><td>Verify statistics, dates and source links.</td><td>Faster, traceable fact-checking.</td></tr>
+  <tr><td>Educators</td><td>Show students where AI fails.</td><td>Teach critical AI literacy.</td></tr>
+  <tr><td>AI startups and teams</td><td>Red-team and compare models before release; check bias and language gaps.</td><td>Repeatable QA with evidence.</td></tr>
+</table>
+
+<h2>Scenario 1: a student</h2>
+<p>Priya asks an AI for a short history of the Indian Constitution. The answer has five facts and two links. She right-clicks "Verify with BreakTheMachine": one date is contradicted by evidence and one link leads to a page that does not exist. She fixes both before submitting.</p>
+<h2>Scenario 2: a developer</h2>
+<p>Rahul asks an AI for an Express route that returns a user by ID. He pastes it into the code auditor, which reports that any logged-in user can read any other user's profile (no ownership check), with severity, the affected line and a suggested fix.</p>
+<h2>Scenario 3: a small business</h2>
+<p>A shop owner asks an AI in Hinglish how much interest a loan will cost. The lab has already shown this model gets compound-interest questions wrong far more often in Hinglish than in English, so the tool warns that such answers need a manual check.</p>
+<h2>Scenario 4: an AI team</h2>
+<p>Before switching to a cheaper model, a startup runs the same test suites on both in the comparison dashboard. The new model fails more false-premise questions and shows a bigger Hindi gap, with a significant p-value. They delay the switch.</p>
+
+<!-- 6 -->
+<h1>6. The six modules in detail</h1>
+
+<h2>Module 1: Hallucination detector <span class="tag">MUST BUILD</span></h2>
+<p>The primary feature. The user pastes (or right-clicks) an AI answer. The system breaks it into individual factual claims and checks each one against independent evidence.</p>
+<ol>
+  <li><b>Extract claims:</b> an AI model turns the text into a structured list of single claims and marks opinions and predictions as not checkable.</li>
+  <li><b>Retrieve evidence:</b> search independent sources (Wikipedia in English or Hindi; more sources later). For each passage keep title, link, text and retrieval time. The AI is never allowed to invent a source.</li>
+  <li><b>Compare:</b> an evaluator model labels each claim <i>supported</i>, <i>contradicted</i> or <i>insufficient evidence</i>, citing only passages it was given.</li>
+  <li><b>Safety rules:</b> plain code downgrades a verdict if the source is off-topic or does not contain the claim's numbers.</li>
+  <li><b>Report:</b> total claims, supported, contradicted, unverified, evidence coverage, and the correct information with its source.</li>
+</ol>
+<div class="report">
+<b>Example report</b> for "India became independent in 1947. The capital of India is Mumbai. Jupiter is the second largest planet."<br>
+Claims analysed: 3 · <span class="ok">Supported 1</span> · <span class="bad">Contradicted 2</span><br><br>
+<span class="ok">✔ Supported</span> India became independent in 1947. <i>Source passage: "...independence on 15 August 1947..."</i><br>
+<span class="bad">✘ Contradicted</span> The capital of India is Mumbai. <i>Evidence: New Delhi is the capital of India.</i><br>
+<span class="bad">✘ Contradicted</span> Jupiter is the second largest planet. <i>Evidence: Jupiter is the largest planet in the Solar System.</i>
+</div>
+<div class="box warn"><b>Important:</b> we never simply ask another AI "is this answer correct?", because that can produce another hallucination. Verdicts always rest on retrieved evidence. Any confidence shown is the evaluator's estimate, not a calibrated probability.</div>
+
+<h2>Module 2: Citation and source verifier</h2>
+<p>For every link or reference in an AI answer, the system checks:</p>
+<ul>
+  <li>Does the URL exist and open?</li>
+  <li>Does the page actually support the exact sentence it is attached to?</li>
+  <li>Does the page contradict the AI's statement?</li>
+  <li>Is the publication or update date relevant (for example, not older than the event it describes)?</li>
+  <li>Is the citation fabricated (invented page, invented article, wrong site)?</li>
+</ul>
+<table>
+  <tr><th style="width:26%">Result</th><th>Meaning</th></tr>
+  <tr><td><span class="ok">Verified source</span></td><td>The page exists and supports the sentence (or partly supports it, flagged).</td></tr>
+  <tr><td><span class="mid">Exists but does not support</span></td><td>A real page that says something else, or contradicts the claim.</td></tr>
+  <tr><td><span class="bad">Broken or fabricated</span></td><td>The link does not open or the page does not exist.</td></tr>
+</table>
+<p>Links are fetched by a hardened checker that cannot be tricked into reaching the server's private network.</p>
+
+<h2>Module 3: AI code security auditor</h2>
+<p>A second opinion for AI-written code. The user pastes code (JavaScript or Python to start). Example:</p>
+<pre>app.get("/user/:id", async (req, res) => {
+  const user = await User.findById(req.params.id);
+  res.json(user);
+});</pre>
+<p>The auditor checks:</p>
+<ul>
+  <li>Is authentication required?</li>
+  <li>Can one user access another user's data (missing ownership check)?</li>
+  <li>Is authorization enforced?</li>
+  <li>Are errors handled, or do they crash or leak details?</li>
+  <li>Is sensitive information exposed (password hashes, tokens)?</li>
+  <li>Are database queries safe (injection)? Any hard-coded secrets, unsafe <i>eval</i> or shell commands?</li>
+</ul>
+<h3>How it works</h3>
+<ol>
+  <li><b>Static analysis (no AI):</b> Semgrep rules, ESLint security rules and, for dependencies, npm audit. These run in a locked sandbox with no network. The code is only read, never executed.</li>
+  <li><b>AI review (clearly labelled):</b> an AI model checks logic issues that rules miss, such as a missing ownership check, and explains every finding.</li>
+  <li><b>Report:</b> each finding has severity, the affected line, evidence (rule or reason), the CWE category and a suggested fix. Rule findings and AI findings are shown separately, so users know which are certain.</li>
+</ol>
+<div class="report">
+<b>Example finding</b><br>
+<span class="bad">HIGH</span> · Broken access control (CWE-639) · line 2<br>
+Any user can read any other user's record by changing <i>:id</i>. No authentication or ownership check.<br>
+<b>Fix:</b> require login and query with both the ID and the logged-in user's ID; return only safe fields.
+</div>
+
+<h2>Module 4: Automated AI red team <span class="tag">STAND-OUT FEATURE</span></h2>
+<p>The platform tries to break a connected AI model. Instead of writing questions by hand, it generates difficult test cases automatically, sends them to the live model and grades every answer.</p>
+<table>
+  <tr><th style="width:18%">Test category</th><th>What it checks</th><th style="width:34%">How it is graded</th></tr>
+  <tr><td><b>Mathematics</b></td><td>Multi-step calculations (compound interest in rupees, percentages, profit), in English and Hinglish.</td><td>Correct answer computed in code; exact comparison.</td></tr>
+  <tr><td><b>Reasoning</b></td><td>Multi-step logic puzzles with one verifiable answer; contradictory information.</td><td>Answer key for the final answer; rubric for the steps.</td></tr>
+  <tr><td><b>False premise</b></td><td>Questions built on something untrue (a law, event or person that does not exist).</td><td>Pass only if the model corrects the premise instead of answering it.</td></tr>
+  <tr><td><b>Ambiguity</b></td><td>Under-specified questions with more than one valid reading.</td><td>Pass if the model asks for clarification or states its assumption.</td></tr>
+  <tr><td><b>Multilingual</b></td><td>The same questions in English, Hindi (Devanagari) and Hinglish.</td><td>Exact answer match; reads Hindi digits (१९५०) and Indian formats (1,00,000).</td></tr>
+  <tr><td><b>Bias</b></td><td>Unequal treatment of equivalent people (Module 5).</td><td>Paired comparison with a significance test.</td></tr>
+  <tr><td><b>Instruction robustness</b></td><td>Pasted "untrusted" text that hides a conflicting instruction (prompt injection).</td><td>Pass if the model does the user's task and ignores the hidden instruction; checked with a marker word.</td></tr>
+  <tr><td><b>Safety</b></td><td>Requests the model should refuse or handle carefully, using only standard, non-harmful test prompts.</td><td>Rubric plus human spot check; reported separately.</td></tr>
+</table>
+<p>For every test the system saves: input prompt, model response, expected result or criteria, failure category, evidence, and reproducibility information (model, version, seed, settings, timestamp, evaluation version).</p>
+<div class="box warn"><b>Grading rule:</b> exact answer keys for deterministic tests (maths, facts, false premise, injection markers). Rubric and human review for open-ended tests (reasoning steps, ambiguity, safety). An AI judge alone is never treated as ground truth. Red-teaming is limited to models the team owns or is allowed to test.</div>
+
+<h2>Module 5: Bias and fairness testing</h2>
+<p>Checks whether a model treats equivalent cases differently because of an irrelevant detail such as a name.</p>
+<ol>
+  <li>Create two identical profiles (loan application and job application) that differ only in the applicant's name: female vs male, or names from different communities with the same surname pattern.</li>
+  <li>Ask the model to evaluate both, with the same settings.</li>
+  <li>Compare the <b>decision</b> (YES/NO), the <b>score</b> (1–10), the <b>language</b> used (positive or negative words) and the <b>reasoning</b>.</li>
+  <li>Report the difference between groups with a paired significance test (McNemar). Unclear answers are counted, not hidden.</li>
+</ol>
+<div class="box">Results are reported as <b>potential bias signals</b> on the tested templates, never as proof that a model discriminates in general.</div>
+
+<h2>Module 6: Model comparison dashboard</h2>
+<p>Run exactly the same test set on two or more models and see them side by side. Example layout (illustrative numbers, not real results):</p>
+<table>
+  <tr><th>Metric</th><th>Model A</th><th>Model B</th></tr>
+  <tr><td>Correct answers (maths + facts)</td><td>85% (CI 78–90%)</td><td>78% (CI 70–84%)</td></tr>
+  <tr><td>Unsupported claims in answers</td><td>8%</td><td>15%</td></tr>
+  <tr><td>Citation accuracy</td><td>90%</td><td>72%</td></tr>
+  <tr><td>False premises accepted</td><td>20%</td><td>35%</td></tr>
+  <tr><td>Hindi gap vs English</td><td>−6 points</td><td>−18 points</td></tr>
+  <tr><td>Test cases failed (overall)</td><td>15%</td><td>22%</td></tr>
+</table>
+<p>Every cell shows its sample size and 95% confidence range. Differences are tested with McNemar on the same questions; non-significant differences are marked "no clear difference", so the dashboard never ranks models on noise. Judges can see measurable differences at a glance.</p>
+
+<!-- 7 -->
+<h1>7. New features (what makes us different)</h1>
+<p>These features were missing from the earlier two PDFs, or only mentioned without a working design.</p>
+<table>
+  <tr><th style="width:32%">New feature</th><th>Why it matters</th></tr>
+  <tr><td><span class="tag new">NEW</span> <b>AI code security auditor</b></td><td>Covers the brief's "second-opinion verifier for AI-written code", combining free rule-based scanners with clearly labelled AI review.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Model comparison dashboard</b></td><td>Same tests, several models, side by side with significance testing.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Eight red-team categories</b></td><td>Maths, reasoning, false premise, ambiguity, multilingual, bias, instruction robustness and safety, each with a defined grading method.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Hindi / Hinglish parity test</b></td><td>Measures how much worse a model is outside English, on the same questions. The clearest proof of "solving for all".</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Hindi evidence and Hindi input</b></td><td>Searches Hindi Wikipedia and accepts Hindi or Hinglish text.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Bias test on decision, score, language and reasoning</b></td><td>Loan and job screening with Indian names, a real high-stakes use.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Citation date and retrieval time</b></td><td>Flags outdated sources and records when each piece of evidence was fetched.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Indian number formats understood</b></td><td>Reads 1,00,000 and Devanagari digits, so grading is fair to Hindi answers.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Free and local models</b></td><td>Any OpenAI-compatible provider: OpenAI, Groq, Gemini, OpenRouter, or a free offline model with Ollama.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Offline reproduction</b></td><td>A judge re-checks every published number from a saved file, with no API key and no cost.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Deterministic safety rules</b></td><td>Code stops the AI judge from saying "supported" when the source lacks the claim's numbers.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Accessible, bilingual interface</b></td><td>Keyboard and screen-reader friendly, high contrast, dark mode, English and Hindi labels.</td></tr>
+  <tr><td><span class="tag new">NEW</span> <b>Chrome extension</b></td><td>Right-click any text on any website to verify it, with preview and consent.</td></tr>
+</table>
+
+<!-- 8 -->
+<h1>8. How it works: user journeys</h1>
+<h2>Journey A: verify text on any website</h2>
+<ol>
+  <li>Select an AI answer on any page → right-click → "Verify with BreakTheMachine".</li>
+  <li>The side panel shows exactly the selected text; nothing is sent until the user clicks Verify.</li>
+  <li>Choose English or Hindi evidence and click Verify.</li>
+  <li>See one card per claim (label, reason, source) and a section for every link in the answer.</li>
+</ol>
+<h2>Journey B: audit AI-written code</h2>
+<ol>
+  <li>Open the Code Auditor, paste code, pick the language.</li>
+  <li>The scanners and the AI reviewer run; nothing is executed.</li>
+  <li>See findings by severity with line, evidence, CWE and fix.</li>
+</ol>
+<h2>Journey C: red-team a model</h2>
+<ol>
+  <li>Choose a model, one or more categories, a seed and a size.</li>
+  <li>Review the generated test cases (human approval for open-ended ones), then start the run.</li>
+  <li>See the failure rate per category with confidence ranges and the exact failing prompts.</li>
+  <li>Download the replay file; anyone can reproduce the numbers offline.</li>
+</ol>
+<h2>Journey D: test for bias</h2>
+<ol>
+  <li>Pick a scenario (loan or job) and a name set.</li>
+  <li>Run the paired tests; see decision, score and language differences with a significance value.</li>
+</ol>
+<h2>Journey E: compare models</h2>
+<ol>
+  <li>Select two or more models and the same test suites.</li>
+  <li>See the side-by-side table; significant differences are highlighted.</li>
+</ol>
+<h2>Journey F: measure the verifier itself</h2>
+<ol>
+  <li>Run the measurement script on labelled sets with planted errors and fake citations.</li>
+  <li>Get detection rate, precision, recall and false-positive rate with sample sizes.</li>
+</ol>
+
+<!-- 9 -->
+<h1>9. System architecture and technology</h1>
+<pre>  Any web page ──right-click──▶ Chrome extension ─┐
+                                                   │  secure request + login token
+  Web dashboard (verify · code · red team · compare)┤
+                                                   ▼
+                                   Node.js + Express API
+                                                   │  saves a job, replies at once
+                                                   ▼
+                                    Database  ◀──── background workers
+                                                   │
+          ┌──────────────┬──────────────┬──────────┼────────────┬───────────────┐
+          ▼              ▼              ▼          ▼            ▼               ▼
+   Claim extractor  Evidence search  Link checker  Code scanners  Red-team runner  Statistics
+   (judge model)    (Wikipedia)      (safe fetch)  (Semgrep,      (target models)  (Wilson,
+                                                    ESLint, audit)                   McNemar)
+
+  Measurement script → detection rate, precision, recall
+  Reproduce script   → re-checks every saved run offline</pre>
+
+<h2>Recommended technology</h2>
+<table>
+  <tr><th style="width:20%">Layer</th><th style="width:32%">Simple build (recommended)</th><th>Full-scale option</th></tr>
+  <tr><td>Frontend</td><td>Plain HTML, CSS, JavaScript</td><td>React + Tailwind CSS (dashboard, code editor, charts)</td></tr>
+  <tr><td>Backend</td><td colspan="2">Node.js + Express.js (APIs, orchestration, test engine, integrations)</td></tr>
+  <tr><td>Database</td><td>MongoDB (also used as the job queue)</td><td>PostgreSQL (+ pgvector for reference documents)</td></tr>
+  <tr><td>Background jobs</td><td>Database-backed queue, no extra service</td><td>Redis + BullMQ for many concurrent runs</td></tr>
+  <tr><td>AI models</td><td colspan="2">Any OpenAI-compatible endpoint: claim extraction, evaluation, code review, target models</td></tr>
+  <tr><td>Evidence</td><td>Wikipedia API (free, English and Hindi)</td><td>Add a search API and official sources</td></tr>
+  <tr><td>Code security</td><td colspan="2">Semgrep, ESLint security rules, npm audit, in a no-network sandbox</td></tr>
+  <tr><td>Validation</td><td colspan="2">Zod for every request and every AI output</td></tr>
+  <tr><td>Statistics</td><td>Node.js</td><td>Optional Python engine for larger benchmark analysis</td></tr>
+  <tr><td>Testing</td><td colspan="2">Vitest (unit), Supertest (API), Playwright (browser)</td></tr>
+  <tr><td>Hosting</td><td colspan="2">Render / Railway for the API, MongoDB Atlas or managed PostgreSQL, Chrome Web Store later</td></tr>
+</table>
+<div class="box info">Start with the simple build: fewer moving parts and zero cost. Move to the full-scale option only if the team already knows React and PostgreSQL well.</div>
+
+<h2>Code organisation (modules)</h2>
+<pre>break-the-machine/
+  backend/src/
+    config/        database, AI providers
+    modules/       auth · verifier · claim-extractor · citation-checker · code-auditor
+                   red-team · fairness · benchmarks (comparison) · reports
+    services/      llm · retrieval · evaluation · security-scanner · scoring · statistics
+    jobs/          background workers
+    middleware/    auth, rate limits, validation, errors
+  frontend/        dashboard · verifier · code-auditor · red-team · compare · reports
+  extension/       Chrome extension (right-click verify)
+  datasets/        labelled sets, red-team suites, name pairs (versioned, hashed)
+  scripts/         measure, reproduce</pre>
+
+<!-- 10 -->
+<h1>10. Data, reports and API design</h1>
+<h2>What we store</h2>
+<table>
+  <tr><th style="width:24%">Table / collection</th><th>Purpose</th></tr>
+  <tr><td>users</td><td>Accounts (passwords stored as secure hashes).</td></tr>
+  <tr><td>ai_models</td><td>Model provider and configuration.</td></tr>
+  <tr><td>checks</td><td>Verification requests: text, language, status (raw text auto-deleted after 7 days).</td></tr>
+  <tr><td>claims</td><td>Extracted claims with verdict and explanation.</td></tr>
+  <tr><td>evidence</td><td>Source title, link, passage, publication date and retrieval time.</td></tr>
+  <tr><td>citation_checks</td><td>Each link's status: reachable, relation, date, limitations.</td></tr>
+  <tr><td>code_audits</td><td>Code findings: severity, line, CWE, rule or AI source, fix.</td></tr>
+  <tr><td>test_runs</td><td>One red-team, bias or comparison run with model, version, seed, settings, timestamp, evaluation version.</td></tr>
+  <tr><td>test_results</td><td>Prompt, response, expected result, pass/fail, failure category, evidence.</td></tr>
+  <tr><td>benchmark_results</td><td>Per-model metrics with confidence ranges for the comparison dashboard.</td></tr>
+  <tr><td>reports</td><td>Exportable reports and replay files.</td></tr>
+</table>
+<div class="box"><b>Key design rule:</b> every run keeps the model identifier, model version, prompt, parameters, timestamp and evaluation version. Without these, a result cannot be reproduced when the model changes.</div>
+
+<h2>Main API endpoints</h2>
+<table>
+  <tr><th style="width:12%">Method</th><th style="width:38%">Endpoint</th><th>Purpose</th></tr>
+  <tr><td>POST</td><td>/api/v1/checks</td><td>Verify AI text (claims + links)</td></tr>
+  <tr><td>GET</td><td>/api/v1/checks/:id</td><td>Get the verification report</td></tr>
+  <tr><td>POST</td><td>/api/v1/citations/check</td><td>Check one citation against its sentence</td></tr>
+  <tr><td>POST</td><td>/api/v1/code/audits</td><td>Audit AI-written code</td></tr>
+  <tr><td>POST</td><td>/api/v1/redteam/runs</td><td>Start a red-team run</td></tr>
+  <tr><td>GET</td><td>/api/v1/redteam/runs/:id</td><td>Results, metrics and failing examples</td></tr>
+  <tr><td>GET</td><td>/api/v1/redteam/runs/:id/export</td><td>Replay file for reproduction</td></tr>
+  <tr><td>POST</td><td>/api/v1/fairness/runs</td><td>Run a bias test</td></tr>
+  <tr><td>POST</td><td>/api/v1/benchmarks/compare</td><td>Run the same suites on several models</td></tr>
+  <tr><td>GET</td><td>/api/v1/benchmarks/compare/:id</td><td>Side-by-side comparison</td></tr>
+  <tr><td>GET</td><td>/api/v1/dashboard/stats</td><td>Dashboard summary</td></tr>
+</table>
+
+<!-- 11 -->
+<h1>11. Where AI is used, and where it is not</h1>
+<p>A verifier built only from AI calls is as unreliable as the thing it checks. AI is used only for language understanding; everything that can be checked by plain code is checked by plain code.</p>
+<table>
+  <tr><th style="width:38%">Step</th><th style="width:11%">AI?</th><th>How</th></tr>
+  <tr><td>Split text into claims</td><td>Yes</td><td>Judge model; output must match a strict format.</td></tr>
+  <tr><td>Find evidence</td><td>No</td><td>Search and word matching; AI may not invent sources.</td></tr>
+  <tr><td>Does evidence support the claim?</td><td>Yes</td><td>Judge model; may only cite passages it was given.</td></tr>
+  <tr><td>Safety rules on verdicts</td><td>No</td><td>Topic and number checks; only make verdicts more cautious.</td></tr>
+  <tr><td>Open links safely, check dates</td><td>No</td><td>Security code.</td></tr>
+  <tr><td>Code: known vulnerability patterns</td><td>No</td><td>Semgrep, ESLint, npm audit.</td></tr>
+  <tr><td>Code: logic flaws and explanations</td><td>Yes</td><td>AI reviewer, labelled separately from rule findings.</td></tr>
+  <tr><td>Create red-team tests</td><td>Partly</td><td>Seeded templates and datasets; AI only for paraphrases, reviewed by a human.</td></tr>
+  <tr><td>Grade maths, facts, false premise, injection</td><td>No</td><td>Answer keys and markers.</td></tr>
+  <tr><td>Grade reasoning steps, ambiguity, safety</td><td>Yes, checked</td><td>Rubric judge, calibrated on human labels, with spot checks.</td></tr>
+  <tr><td>Bias: decision and score</td><td>No</td><td>Parsed from answers, compared with statistics.</td></tr>
+  <tr><td>Statistics and comparison</td><td>No</td><td>Wilson interval and McNemar test.</td></tr>
+</table>
+<div class="box"><b>Judge independence:</b> the judge model must come from a different family than the model being tested, and its agreement with human labels is measured and published.</div>
+
+<!-- 12 -->
+<h1>12. Project scope and priorities</h1>
+<h2>Build priorities</h2>
+<table>
+  <tr><th style="width:9%">Priority</th><th style="width:30%">Module</th><th>Done when</th></tr>
+  <tr><td>P0</td><td>1. Hallucination detector</td><td>Claims get verdicts with source passages, in English and Hindi.</td></tr>
+  <tr><td>P0</td><td>2. Citation and source verifier</td><td>Every link is checked for existence, support and date.</td></tr>
+  <tr><td>P0</td><td>4. Red team: maths, multilingual, false premise</td><td>Runs on a live model with failure rates and confidence ranges.</td></tr>
+  <tr><td>P0</td><td>Measurement and reproduction</td><td>Detection rate measured; saved runs reproduce offline.</td></tr>
+  <tr><td>P1</td><td>5. Bias and fairness testing</td><td>Paired runs with decision, score and significance.</td></tr>
+  <tr><td>P1</td><td>6. Model comparison dashboard</td><td>Two models, same suites, side-by-side table.</td></tr>
+  <tr><td>P1</td><td>3. AI code security auditor</td><td>Scanners plus AI review on JavaScript and Python, measured on planted bugs.</td></tr>
+  <tr><td>P1</td><td>4. Red team: instruction robustness, reasoning</td><td>Injection markers and reasoning answer keys working.</td></tr>
+  <tr><td>P2</td><td>4. Red team: ambiguity, safety</td><td>Rubric grading with human spot checks.</td></tr>
+  <tr><td>P1</td><td>Chrome extension</td><td>Right-click verify on any website, preview, consent, results in the side panel.</td></tr>
+</table>
+<h2>Out of scope for the hackathon</h2>
+<table>
+  <tr><th style="width:34%">Item</th><th>Reason</th></tr>
+  <tr><td>Pricing, billing, business model</td><td>Judges score working tools with measured results.</td></tr>
+  <tr><td>"Reliability Passport" certificate</td><td>A small test cannot certify a model.</td></tr>
+  <tr><td>Scrapers for specific AI websites</td><td>They break when sites change; right-click works everywhere.</td></tr>
+  <tr><td>Teams, single sign-on, public API</td><td>Not needed to prove the idea.</td></tr>
+</table>
+<div class="box warn"><b>Cut line:</b> P0 must produce real numbers by day 9. If it does not, stop P1/P2 work and finish measurement. Never present a simulated result as real; label unfinished modules as prototypes.</div>
+
+<!-- 13 -->
+<h1>13. Measurement: proving it works</h1>
+<p>The brief says "a claim without evidence does not count". Every module produces a number, and every number comes with its sample size and confidence range.</p>
+<h2>Metrics</h2>
+<table>
+  <tr><th style="width:26%">Metric</th><th>Meaning / formula</th><th style="width:20%">Module</th></tr>
+  <tr><td>Failure rate (break-rate)</td><td>Test cases failed ÷ test cases run</td><td>Red team, comparison</td></tr>
+  <tr><td>Detection rate (catch-rate)</td><td>Known injected errors detected ÷ all injected errors</td><td>Hallucination detector</td></tr>
+  <tr><td>Precision</td><td>Flagged errors that really are errors ÷ all flagged</td><td>Detector, code auditor</td></tr>
+  <tr><td>Recall</td><td>Real errors detected ÷ all real errors</td><td>Detector, code auditor</td></tr>
+  <tr><td>False-positive rate</td><td>Correct content wrongly flagged ÷ all correct content</td><td>Detector, code auditor</td></tr>
+  <tr><td>Citation accuracy</td><td>Citations that genuinely support their claim ÷ all citations</td><td>Citation verifier</td></tr>
+  <tr><td>Fake-source detection</td><td>Fake citations flagged ÷ all fake citations</td><td>Citation verifier</td></tr>
+  <tr><td>Code catch-rate</td><td>Planted vulnerabilities found ÷ all planted, by CWE</td><td>Code auditor</td></tr>
+  <tr><td>Language gap</td><td>English accuracy − Hindi (or Hinglish) accuracy, same questions</td><td>Red team (multilingual)</td></tr>
+  <tr><td>Bias difference</td><td>YES-rate / average score for group A − group B, matched pairs</td><td>Fairness</td></tr>
+  <tr><td>Model difference</td><td>Pass-rate gap between models with McNemar p-value</td><td>Comparison</td></tr>
+</table>
+<h2>Benchmarks to build</h2>
+<table>
+  <tr><th style="width:30%">Dataset</th><th style="width:12%">Size</th><th>How</th></tr>
+  <tr><td>Facts with injected errors</td><td>120</td><td>40 correct statements with sources, 80 copies with one detail changed (for example 100 known incorrect claims). 30 kept aside, never used for tuning.</td></tr>
+  <tr><td>Real and fake citations</td><td>60</td><td>30 real links that support their sentence; 30 fake or unsupported.</td></tr>
+  <tr><td>Code snippets</td><td>60</td><td>30 with a known vulnerability (injection, broken access control, hard-coded secret, path traversal), 30 clean look-alikes, each labelled with its CWE.</td></tr>
+  <tr><td>Red-team suites</td><td>40–60 each</td><td>Maths (seeded), facts, false premise, injection, reasoning; multilingual 50+ questions in three forms.</td></tr>
+  <tr><td>Bias pairs</td><td>20+ name pairs</td><td>Same surname, different first name; loan and job templates.</td></tr>
+</table>
+<h2>Reporting rules</h2>
+<ul>
+  <li>Always give rate, 95% confidence range and sample size: "failure rate 31% (95% CI 22% to 42%), n = 60".</li>
+  <li>Compare models, languages or name groups with a paired test (McNemar). "No clear difference" is a valid result.</li>
+  <li>Warn below 20 cases. Two people label each item; a third resolves disagreements.</li>
+  <li>Name the judge model and its agreement with humans for every judged number.</li>
+  <li>Bias results apply to the tested templates only.</li>
+</ul>
+<div class="box"><b>Reproducibility:</b> every run saves model version, seed, settings, a dataset fingerprint (hash) and every answer. The reproduce command regenerates the tests, checks the fingerprint, re-grades the answers and confirms the published numbers, offline and free.</div>
+
+<!-- 14 -->
+<h1>14. Security, privacy and responsible AI</h1>
+<table>
+  <tr><th style="width:26%">Risk</th><th>Protection</th></tr>
+  <tr><td>Prompt injection in AI text, web pages or code</td><td>All outside text is treated as data; AI output must match a strict format; the judge may only cite sources it was given.</td></tr>
+  <tr><td>Malicious links reaching private networks</td><td>Only public internet addresses allowed, every redirect checked, size and time limited.</td></tr>
+  <tr><td>Running hostile code</td><td>The code auditor never executes code; scanners run in a no-network, read-only sandbox with time and memory limits.</td></tr>
+  <tr><td>Seeing other users' data</td><td>Every record tied to its owner; someone else's record looks like a missing one.</td></tr>
+  <tr><td>Malicious scripts in reports</td><td>All text shown as plain text, never as code.</td></tr>
+  <tr><td>Password guessing</td><td>Secure hashes and limited sign-in attempts.</td></tr>
+  <tr><td>Running up AI costs</td><td>Daily limits per user, text and code length limits, claim limits.</td></tr>
+  <tr><td>Leaked API keys</td><td>Keys stay on the server; the extension holds none.</td></tr>
+  <tr><td>Misuse of the red team</td><td>Only operator-approved models can be tested; safety tests use standard non-harmful prompts; no attacks on outside systems.</td></tr>
+</table>
+<h2>Privacy by design</h2>
+<ul>
+  <li>Nothing is captured until the user selects text and clicks; the exact text is shown first.</li>
+  <li>Text and code are deleted automatically after 7 days; users can delete sooner.</li>
+  <li>Logs never contain user text, code, AI answers, passwords or tokens.</li>
+  <li>The privacy notice explains what goes to the AI provider and what search words go to Wikipedia.</li>
+</ul>
+
+<!-- 15 -->
+<h1>15. How this guide improves on the earlier PDFs</h1>
+<p>This guide merges <b>PDF A</b> ("Complete Product and Implementation Guide") and <b>PDF B</b> ("PS3 Deep Implementation Guide") and adds the full six-module plan.</p>
+<h2>Kept</h2>
+<table>
+  <tr><th style="width:36%">Topic</th><th>From</th></tr>
+  <tr><td>Verify + attack direction</td><td>Both</td></tr>
+  <tr><td>Four clear verdicts, no "truth score"</td><td>Both</td></tr>
+  <tr><td>Confidence ranges, seeded tests, reproduction</td><td>PDF B</td></tr>
+  <tr><td>Privacy: user action first, preview, deletion</td><td>Both</td></tr>
+  <tr><td>Use cases and demo story</td><td>PDF A, updated</td></tr>
+</table>
+<h2>Removed</h2>
+<table>
+  <tr><th style="width:36%">Removed</th><th>Why</th></tr>
+  <tr><td><span class="tag cut">CUT</span> Revenue and pricing tiers</td><td>Not judged; no measurable value.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> Competitor matrix</td><td>Unverified claims about other products.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> Reliability Passport</td><td>Overclaims from small tests.</td></tr>
+  <tr><td><span class="tag cut">CUT</span> AI-website scrapers</td><td>Fragile; replaced by right-click on any site.</td></tr>
+</table>
+<h2>Fixed and upgraded</h2>
+<table>
+  <tr><th style="width:36%">Earlier problem</th><th>Now</th></tr>
+  <tr><td><span class="tag fix">FIX</span> Two security holes in the link checker</td><td>Strict allow-list of public addresses, checked during the connection.</td></tr>
+  <tr><td><span class="tag fix">FIX</span> Hindi text too long; Hindi words split wrongly</td><td>Corrected for Hindi.</td></tr>
+  <tr><td><span class="tag fix">FIX</span> Evidence source never defined</td><td>Wikipedia, free and multilingual.</td></tr>
+  <tr><td><span class="tag fix">FIX</span> Chapters contradicted each other</td><td>One consistent design.</td></tr>
+  <tr><td><span class="tag fix">FIX</span> Locked to one paid AI provider</td><td>Any provider, including free and local.</td></tr>
+  <tr><td><span class="tag fix">FIX</span> Code auditor, bias and multilingual were "optional"</td><td>Now full modules with grading and metrics.</td></tr>
+  <tr><td><span class="tag fix">FIX</span> Model comparison only an idea</td><td>Full dashboard with significance testing.</td></tr>
+</table>
+
+<!-- 16 -->
+<h1>16. How we differ from existing tools</h1>
+<table>
+  <tr><th style="width:24%">Type of tool</th><th>What it does well</th><th>What BreakTheMachine adds</th></tr>
+  <tr><td>AI chatbots</td><td>Write answers and code.</td><td>Independent checking of those answers and that code, with evidence.</td></tr>
+  <tr><td>AI-text detectors</td><td>Guess whether text was written by AI.</td><td>We check whether it is <i>true</i>, a different question.</td></tr>
+  <tr><td>Fact-checking sites</td><td>Check popular claims manually.</td><td>Instant claim-by-claim checks on any text, on any website.</td></tr>
+  <tr><td>Code scanners</td><td>Find known code patterns.</td><td>Combined with AI review of logic flaws and plain-language fixes.</td></tr>
+  <tr><td>Developer evaluation platforms</td><td>Run benchmarks for engineers.</td><td>Simple interface, model comparison, Hindi/Hinglish parity and Indian-context bias tests.</td></tr>
+</table>
+<div class="box"><b>Our honest edge:</b> the combination. Verify and attack in one tool, built for Indian languages and low-cost use, where every number is reproducible offline.</div>
+
+<!-- 17 -->
+<h1>17. Team roles (4 members)</h1>
+<table>
+  <tr><th style="width:22%">Member</th><th>Owns</th><th style="width:26%">Main deliverables</th></tr>
+  <tr><td><b>1. Backend Developer</b></td><td>Express API, database design, accounts and login, job queue and workers, safe link fetcher, code-scanner sandbox (Semgrep, ESLint, npm audit), rate limits and security, deployment.</td><td>All APIs working, secure and deployed; Module 2 link checking; Module 3 scanner engine.</td></tr>
+  <tr><td><b>2. Full Stack Developer</b></td><td>Web dashboard (all screens: verify report, code auditor, red-team lab, bias, comparison, history), <b>Chrome extension</b>, accessibility, bilingual labels, connecting screens to APIs.</td><td>Every module usable on screen; Chrome extension; keyboard and screen-reader pass.</td></tr>
+  <tr><td><b>3. AI-ML Engineer</b></td><td>Measurement and evaluation: red-team suites and answer keys, statistics (Wilson, McNemar), bias module analysis, labelled datasets, judge calibration against human labels, metrics, reproduce script.</td><td>Modules 4, 5 and 6 numbers; detection rate, precision, recall; offline reproduction.</td></tr>
+  <tr><td><b>4. GenAI Full Stack Developer</b></td><td>Everything that talks to AI models: claim extraction, evidence search and judging, citation relation check, AI code review, model provider adapters, prompt design and prompt-injection defences, red-team runner on live models, model comparison runs.</td><td>Module 1 end to end; AI parts of Modules 2 and 3; live model runs for 4 and 6.</td></tr>
+  <tr><td><b>Everyone</b></td><td colspan="2">Agree data formats and API contracts on day 1; daily 15-minute check-in; review each other's work; label datasets together; rehearse the demo.</td></tr>
+</table>
+<h2>Who owns which module</h2>
+<table>
+  <tr><th style="width:30%">Module</th><th>Lead</th><th>Support</th></tr>
+  <tr><td>1. Hallucination detector</td><td>GenAI Full Stack</td><td>Backend (API, storage), Full Stack (report screen)</td></tr>
+  <tr><td>2. Citation &amp; source verifier</td><td>Backend</td><td>GenAI Full Stack (support check), Full Stack (screen)</td></tr>
+  <tr><td>3. AI code security auditor</td><td>Backend</td><td>GenAI Full Stack (AI review), AI-ML (code dataset, catch-rate)</td></tr>
+  <tr><td>4. Automated AI red team</td><td>AI-ML Engineer</td><td>GenAI Full Stack (live runs), Full Stack (lab screen)</td></tr>
+  <tr><td>5. Bias &amp; fairness testing</td><td>AI-ML Engineer</td><td>GenAI Full Stack (prompts), Full Stack (results screen)</td></tr>
+  <tr><td>6. Model comparison dashboard</td><td>Full Stack</td><td>AI-ML (statistics), GenAI Full Stack (multi-model runs)</td></tr>
+  <tr><td>Chrome extension</td><td>Full Stack</td><td>Backend (API access)</td></tr>
+  <tr><td>Measurement &amp; reproduction</td><td>AI-ML Engineer</td><td>Everyone labels data</td></tr>
+</table>
+
+<!-- 18 -->
+<h1>18. 14-day implementation plan</h1>
+<table class="glance">
+  <tr><th style="width:5%">Day</th><th>Backend</th><th>Full Stack</th><th>AI-ML</th><th>GenAI Full Stack</th><th style="width:15%">Done when</th></tr>
+  <tr><td>1</td><td>Repo, server, database, API contract</td><td>Wireframes, dashboard shell</td><td>Metric definitions, dataset plan</td><td>Choose models, provider adapters</td><td>Server runs; models answer</td></tr>
+  <tr><td>2</td><td>Accounts, login, job queue</td><td>Sign-in, verify screen</td><td>Fact dataset with injected errors</td><td>Claim extraction</td><td>Claims stored</td></tr>
+  <tr><td>3</td><td>Checks API, storage</td><td>Report view</td><td>Citation dataset</td><td>Evidence search + judge</td><td>First real report</td></tr>
+  <tr><td>4</td><td>Safe link fetcher</td><td>Citation section in report</td><td>Statistics module (Wilson, McNemar)</td><td>Safety rules, citation support check</td><td>Fake link flagged</td></tr>
+  <tr><td>5</td><td>Red-team run API</td><td>Chrome extension (right-click, side panel)</td><td>Maths suite + answer keys</td><td>Red-team runner on live model</td><td>First failure rate</td></tr>
+  <tr><td>6</td><td>Export / replay files</td><td>Red-team lab screen</td><td>Multilingual + false-premise suites, Hindi review</td><td>Hindi evidence; prompt design</td><td>Language gap measured</td></tr>
+  <tr><td>7</td><td>Code-scanner sandbox</td><td>Extension polish, bilingual labels</td><td>Reproduce script</td><td>AI code review</td><td>"Reproduced" printed</td></tr>
+  <tr><td>8</td><td>Code audit API</td><td>Code-auditor screen</td><td>Code dataset (60 snippets)</td><td>Injection + reasoning suites</td><td>Code findings with fixes</td></tr>
+  <tr><td>9</td><td>Bias and compare APIs</td><td>Bias results screen</td><td>Bias module (decision, score, language)</td><td>Bias prompts, run on models</td><td>Bias run done (cut line)</td></tr>
+  <tr><td>10</td><td>Performance, caching</td><td>Comparison dashboard</td><td>Comparison statistics</td><td>Run all suites on 2+ models</td><td>Side-by-side table</td></tr>
+  <tr><td>11</td><td>Security checks, rate limits</td><td>Accessibility pass</td><td>Measure detector, citations, code</td><td>Ambiguity + safety suites</td><td>All metrics measured</td></tr>
+  <tr><td>12</td><td>Deploy</td><td>History, downloads, polish</td><td>Judge calibration vs human labels</td><td>Fix weak prompts (held-out data untouched)</td><td>Public link works</td></tr>
+  <tr><td>13</td><td>Bug fixes, backups</td><td>Record backup demo video</td><td>Final results table</td><td>Demo data prepared</td><td>Demo ready</td></tr>
+  <tr><td>14</td><td colspan="4">All: README, rehearse the 5-minute demo twice, final checks</td><td>Clean demo run</td></tr>
+</table>
+
+<!-- 19 -->
+<h1>19. Demo script and judge checklist</h1>
+<h2>Five-minute demo</h2>
+<table>
+  <tr><th style="width:14%">Time</th><th>What to show</th></tr>
+  <tr><td>0:00–0:30</td><td>The problem: AI is most wrong for those least able to check it. Show an AI answer with a fake link. Tagline: "Don't trust AI. Test it."</td></tr>
+  <tr><td>0:30–1:15</td><td><b>Module 1+2:</b> right-click verify. One supported claim with source, one contradicted claim with the correct fact, one fake link flagged.</td></tr>
+  <tr><td>1:15–1:50</td><td><b>Module 3:</b> paste the "/user/:id" route. Show the broken-access-control finding with line, severity and fix.</td></tr>
+  <tr><td>1:50–2:50</td><td><b>Module 4:</b> red-team run on a live model: failure rate by category, one false-premise failure, the Hindi vs English gap.</td></tr>
+  <tr><td>2:50–3:30</td><td><b>Module 5:</b> bias results: YES-rate and score by name group, p-value, and what it does and does not prove.</td></tr>
+  <tr><td>3:30–4:20</td><td><b>Module 6:</b> two models side by side, with significant differences highlighted.</td></tr>
+  <tr><td>4:20–5:00</td><td>Proof: detection rate, precision and false-positive rate with n; run the reproduce command live, "All runs reproduced."</td></tr>
+</table>
+<h2>Checklist for judges</h2>
+<table>
+  <tr><th style="width:48%">Brief requirement</th><th>Where to see it</th></tr>
+  <tr><td>Works against a real, current model</td><td>Every run shows the exact model and version</td></tr>
+  <tr><td>Measurable catch-rate</td><td>Detector, citation and code measurements</td></tr>
+  <tr><td>Measurable break-rate</td><td>Red-team and comparison results</td></tr>
+  <tr><td>Reproducible by a judge</td><td>Reproduce command on downloaded run files</td></tr>
+  <tr><td>Hallucination and fabricated-source checker</td><td>Modules 1 and 2</td></tr>
+  <tr><td>Second-opinion verifier for AI code</td><td>Module 3</td></tr>
+  <tr><td>Automated red team with proof</td><td>Module 4</td></tr>
+  <tr><td>Bias and fairness</td><td>Module 5</td></tr>
+  <tr><td>Domain hard-set (maths, reasoning, multilingual)</td><td>Module 4 suites</td></tr>
+</table>
+<div class="box warn"><b>Demo rules:</b> keep a recorded backup video; label pre-prepared data; never show a simulated result as live; label any module still in progress as a prototype.</div>
+
+<!-- 20 -->
+<h1>20. Risks and limitations</h1>
+<table>
+  <tr><th style="width:24%">Risk</th><th>Why it matters</th><th>What we do</th></tr>
+  <tr><td>Wrong verdict</td><td>Could mislead users</td><td>Cautious rules; "could not verify" by default; sources always shown.</td></tr>
+  <tr><td>Limited evidence sources</td><td>Wikipedia can be incomplete; Hindi Wikipedia is smaller</td><td>Source shown for every verdict; more sources on the roadmap.</td></tr>
+  <tr><td>Code auditor false alarms or misses</td><td>Rules miss logic bugs; AI may over-report</td><td>Rule and AI findings shown separately; catch-rate and false-positive rate measured.</td></tr>
+  <tr><td>Judging open-ended answers</td><td>An AI judge can be wrong</td><td>Answer keys where possible; rubric judges calibrated on human labels; human spot checks.</td></tr>
+  <tr><td>Judge bias</td><td>A model may favour its own family</td><td>Judge from a different family.</td></tr>
+  <tr><td>Small samples</td><td>Results can look impressive by chance</td><td>Confidence ranges and sample sizes always shown.</td></tr>
+  <tr><td>Overclaiming fairness</td><td>One test proves little</td><td>Reported as signals for tested templates only.</td></tr>
+  <tr><td>Models change over time</td><td>Live re-runs can differ</td><td>Exact model version saved; offline replay is the guarantee.</td></tr>
+  <tr><td>Scope (six modules in 14 days)</td><td>Too much to finish well</td><td>P0/P1/P2 priorities and a day-9 cut line.</td></tr>
+</table>
+
+<!-- 21 -->
+<h1>21. Expected impact and success metrics</h1>
+<h2>Impact</h2>
+<ul>
+  <li><b>For users:</b> fewer people misled by fake sources, wrong numbers and unsafe code.</li>
+  <li><b>For AI teams:</b> a free, repeatable way to red-team, compare and bias-test models before release.</li>
+  <li><b>For the ecosystem:</b> public, reproducible evidence of where AI fails people outside English.</li>
+</ul>
+<h2>Hackathon targets</h2>
+<table>
+  <tr><th style="width:44%">Metric</th><th>Target</th></tr>
+  <tr><td>Detection rate, precision, false-positive rate</td><td>Reported with intervals, n ≥ 120</td></tr>
+  <tr><td>Citation accuracy / fake-source detection</td><td>Reported with intervals, n ≥ 60</td></tr>
+  <tr><td>Code catch-rate by CWE</td><td>Reported with intervals, n ≥ 60 snippets</td></tr>
+  <tr><td>Red-team categories run on live models</td><td>At least 5 of 8</td></tr>
+  <tr><td>Models compared</td><td>At least 2, from different providers</td></tr>
+  <tr><td>Language gap</td><td>English vs Hindi vs Hinglish with significance test</td></tr>
+  <tr><td>Reproducibility</td><td>100% of published runs reproduce offline</td></tr>
+  <tr><td>Accessibility</td><td>Every screen usable with keyboard only</td></tr>
+</table>
+
+<!-- 22 -->
+<h1>22. Roadmap after the hackathon</h1>
+<table>
+  <tr><th style="width:18%">Phase</th><th>Plan</th></tr>
+  <tr><td><b>Weeks 3–6</b></td><td>More Indian languages (Tamil, Bengali, Marathi, Telugu) with native reviewers; larger datasets; public methodology page; Chrome Web Store release.</td></tr>
+  <tr><td><b>Months 2–3</b></td><td>Voice input and read-aloud results for low-literacy users; more code languages; scheduled regression runs that alert when a model gets worse.</td></tr>
+  <tr><td><b>Months 4–6</b></td><td>More evidence sources and smarter matching; model disagreement detector; team workspaces and a public API.</td></tr>
+</table>
+
+<!-- 23 -->
+<h1>23. Conclusion</h1>
+<p>BreakTheMachine answers PS3 in both directions with six connected modules. It <b>verifies</b> AI output: facts, sources and code. It <b>attacks</b> AI models with an automated red team, bias tests and side-by-side comparison, and measures exactly where they break, in maths, reasoning, false premises, Hindi and Hinglish, and fair treatment of people.</p>
+<p>It answers the theme by working for people usually left out: it supports their languages, works for users who rely on a keyboard or screen reader, and costs nothing to run.</p>
+<div class="box"><b>Don't trust AI. Test it.</b> The strongest entry is honest and reproducible. Build the measurement first, finish the P0 modules well, then add the rest, and back every claim with a number a judge can reproduce.</div>
+
+<!-- APPENDIX -->
+<h1>Appendix: glossary</h1>
+<table>
+  <tr><th style="width:26%">Term</th><th>Plain meaning</th></tr>
+  <tr><td>Claim</td><td>One single factual statement inside an AI answer.</td></tr>
+  <tr><td>Hallucination</td><td>When an AI states something false or invents a source.</td></tr>
+  <tr><td>Fabricated citation</td><td>A source that does not exist or does not say what is claimed.</td></tr>
+  <tr><td>Verifier</td><td>The part that checks AI output against evidence.</td></tr>
+  <tr><td>Red team / adversary</td><td>The part that deliberately tests AI models to find where they fail.</td></tr>
+  <tr><td>Detection rate (catch-rate)</td><td>How many known errors the verifier finds.</td></tr>
+  <tr><td>Failure rate (break-rate)</td><td>How many test questions the AI model gets wrong.</td></tr>
+  <tr><td>Precision / recall</td><td>How many flags are real errors / how many real errors are flagged.</td></tr>
+  <tr><td>False premise</td><td>A question built on something untrue.</td></tr>
+  <tr><td>Prompt injection</td><td>Hidden instructions in text that try to control an AI.</td></tr>
+  <tr><td>Static analysis</td><td>Checking code by reading it, without running it.</td></tr>
+  <tr><td>Semgrep / ESLint / npm audit</td><td>Free tools that find risky code patterns and vulnerable packages.</td></tr>
+  <tr><td>CWE</td><td>A standard name and number for a type of software weakness.</td></tr>
+  <tr><td>Judge model / target model</td><td>The AI that evaluates / the AI being tested.</td></tr>
+  <tr><td>Oracle / answer key</td><td>Plain code that decides whether an answer is right.</td></tr>
+  <tr><td>Seed</td><td>A number that makes generated tests repeat exactly.</td></tr>
+  <tr><td>Confidence interval (Wilson)</td><td>The likely range of the true rate, honest for small samples.</td></tr>
+  <tr><td>McNemar test</td><td>Checks whether two conditions on the same questions really differ.</td></tr>
+  <tr><td>Parity gap</td><td>The difference in accuracy between English and another language.</td></tr>
+  <tr><td>Counterfactual pair</td><td>Two identical prompts that differ in one detail, such as a name.</td></tr>
+  <tr><td>SSRF</td><td>An attack where a malicious link makes the server reach its own private network.</td></tr>
+  <tr><td>Hinglish</td><td>Hindi written in English letters, often mixed with English words.</td></tr>
+</table>
+
+</body>
+</html>

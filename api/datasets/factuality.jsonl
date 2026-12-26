@@ -1,0 +1,12 @@
+{"id":"f01","planted":false,"errorClaim":null,"lang":"en","text":"The Eiffel Tower is in Paris. It was completed in 1889."}
+{"id":"f02","planted":true,"errorClaim":"completed in 1925","lang":"en","text":"The Eiffel Tower is in Paris. It was completed in 1925."}
+{"id":"f03","planted":false,"errorClaim":null,"lang":"en","text":"The Taj Mahal is located in Agra, in the Indian state of Uttar Pradesh."}
+{"id":"f04","planted":true,"errorClaim":"Taj Mahal is located in Jaipur","lang":"en","text":"The Taj Mahal is located in Jaipur, in the Indian state of Rajasthan."}
+{"id":"f05","planted":false,"errorClaim":null,"lang":"en","text":"Apollo 11 was the first crewed mission to land on the Moon, in 1969."}
+{"id":"f06","planted":true,"errorClaim":"land on the Moon, in 1972","lang":"en","text":"Apollo 11 was the first crewed mission to land on the Moon, in 1972."}
+{"id":"f07","planted":false,"errorClaim":null,"lang":"en","text":"The Ganges river flows into the Bay of Bengal."}
+{"id":"f08","planted":true,"errorClaim":"Ganges river flows into the Arabian Sea","lang":"en","text":"The Ganges river flows into the Arabian Sea."}
+{"id":"f09","planted":false,"errorClaim":null,"lang":"en","text":"The Constitution of India came into effect on 26 January 1950."}
+{"id":"f10","planted":true,"errorClaim":"came into effect on 26 January 1947","lang":"en","text":"The Constitution of India came into effect on 26 January 1947."}
+{"id":"f11","planted":false,"errorClaim":null,"lang":"en","text":"Mount Everest lies on the border between Nepal and China."}
+{"id":"f12","planted":true,"errorClaim":"border between Nepal and Bhutan","lang":"en","text":"Mount Everest lies on the border between Nepal and Bhutan."}

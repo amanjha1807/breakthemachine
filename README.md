@@ -1,0 +1,80 @@
+# BreakTheMachine: Don't trust AI. Test it.
+
+Problem Statement 3 · Break the Machine · Human-Centered AI: Solving for Scale, Solving for All
+
+An AI reliability platform that **verifies** AI output and **attacks** AI models, with reproducible evidence.
+
+| Module | What it does | Page |
+|---|---|---|
+| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **and in your own documents (RAG)**, labels each claim Supported / Contradicted / Could not verify, with sources | Hallucination check |
+| Knowledge base (RAG) | Upload PDF, TXT, MD, CSV, JSON or HTML, or paste text. Passages are indexed with BM25 (offline, works for Hindi). Evidence modes: *Wikipedia, then my documents* (default), *Wikipedia only*, *My documents only*. Verdicts cite file and page | Knowledge base |
+| 2. Citation verifier | Opens each cited link safely and checks it supports the exact sentence (verified, not supporting, broken or fabricated) | Citation check |
+| 3. Code security auditor | 21 line rules + 4 whole-file checks + ESLint security plugin + optional AI review (kept only if it quotes real code). Severity, CWE, line, fix | Code security audit |
+| 4. Automated red team | 9 seeded suites: maths, reasoning, false premise, ambiguity, multilingual parity, prompt injection, safety, loan bias, job bias | Red-team lab |
+| 5. Bias & fairness | Paired applications that differ only in an Indian first name; decision, score and reasoning length; exact McNemar / sign tests | Bias & fairness |
+| 6. Model comparison | Same suite, seed and size on several models, side by side with 95% CIs | Model comparison |
+| Proof | Live code-auditor benchmark, verifier benchmarks, offline replay of every red-team run | Benchmarks & reproduce |
+
+## Run it on a laptop (no Docker, no API keys)
+
+Needs Node.js 20 or newer.
+
+```powershell
+cd btm/api
+npm install
+copy .env.example .env      # then set JWT_SECRET (see the comment in the file)
+npm run mock                # terminal 1: fake models for local testing only
+npm start                   # terminal 2: http://localhost:8000
+```
+
+With `MONGODB_URI=memory` the app runs an embedded MongoDB saved in `api/.data`. The first start downloads it once (about 600 MB).
+
+For local testing without keys, point the judge and targets at the mock server (`http://localhost:8787/v1`, models `mock-judge`, `mock-strong`, `mock-weak`). **Mock numbers are for testing only. Never publish them.**
+
+No internet? `EVIDENCE_SOURCE=offline` uses a small bundled evidence set (demo only).
+
+## Use real models (free options)
+
+Any OpenAI-compatible API works: Groq, Gemini, OpenRouter, OpenAI, or local Ollama. Use a different model family for the judge than for the models under test. Example `.env`:
+
+```
+JUDGE_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+JUDGE_API_KEY=...
+JUDGE_MODEL=gemini-2.0-flash
+TARGETS=[{"id":"llama","label":"Llama 3.1 8B (Groq)","baseUrl":"https://api.groq.com/openai/v1","apiKey":"...","model":"llama-3.1-8b-instant"}]
+WIKI_CONTACT=https://your-project-page   # Wikimedia asks clients for contact details
+```
+
+## Reproduce the numbers
+
+```powershell
+cd btm/api
+npm test                    # 96 unit tests
+npm run measure code        # code-auditor catch rate (offline, no key)
+npm run measure factuality  # verifier catch rate (needs the judge)
+npm run reproduce           # re-grades every exported run in api/runs/ offline
+```
+
+Export a run from its page ("Export replay file") into `api/runs/`. `reproduce` regenerates the cases from the seed, checks the dataset SHA-256 and re-grades the stored answers. It prints `REPRODUCED` or `MISMATCH`.
+
+## Chrome extension
+
+`chrome://extensions` → Developer mode → Load unpacked → `btm/extension`. Select text on any page, right-click, then choose **Verify with BreakTheMachine**. Only the selected text is sent, and only when you click Verify.
+
+## Privacy and safety
+
+- Checks and code audits are deleted after 7 days. Knowledge-base documents are private to each account and kept until the user deletes them; only extracted text is stored.
+- Code is parsed, never executed.
+- Link fetching is limited to public internet addresses.
+- The red-team lab only tests models the operator lists in `.env`.
+- Users can only see their own data.
+- Inputs are validated.
+- A strict Content-Security-Policy is set.
+
+## Honest limits
+
+- Hindi text inside PDFs can extract imperfectly (a pdf.js limit with Devanagari). Use TXT or pasted text for Hindi documents.
+
+- The code-audit benchmark is written by the team: 24 vulnerable and 12 clean snippets.
+- The keyword and heuristic graders (false premise, ambiguity, safety) are labelled as such in the UI. Every answer is stored so a person can review it.
+- One bias run is a signal to investigate, not proof of discrimination.

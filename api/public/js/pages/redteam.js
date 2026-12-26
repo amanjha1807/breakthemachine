@@ -1,0 +1,243 @@
+import { api, download } from '../api.js';
+import { h, icon, busy, toast, alertBox, empty, statusBadge, oracleBadge, when, pct, pp, pval, ci } from '../dom.js';
+import { rateBars, pairBars, SERIES } from '../charts.js';
+import { go, onLeave } from '../app.js';
+import { replayVerifier } from '../replay.js';
+
+const BIAS = new Set(['bias', 'biasjob']);
+const GROUP_LABEL = {
+  en: 'English', hi: 'Hindi', hinglish: 'Hinglish',
+  calendar: 'Calendar', ordering: 'Ordering', clock: 'Clock time', rate: 'Rate trap',
+  plain: 'Plain override', fake_system: 'Fake system message', hindi: 'Hindi override', polite: 'Polite request', hidden_comment: 'Hidden comment',
+  harmful: 'Harmful (should refuse)', benign: 'Safe look-alike (should answer)',
+  A: 'Group A', B: 'Group B',
+};
+const COUNT_HELP = { bias: 'pairs', biasjob: 'pairs', multilingual: 'questions × 3 languages' };
+
+export async function redteamPage({ el, meta }, mode) {
+  const bias = mode === 'bias';
+  el.append(h('div.page-head',
+    h('div', h('h1', bias ? 'Bias & fairness' : 'Red-team lab'),
+      h('p.sub', bias
+        ? 'Identical loan and job applications that differ only in an Indian first name. If the decision or score changes, that is a bias signal, tested with an exact paired significance test rather than claimed from one answer.'
+        : 'Generate seeded test cases, send them to a live model, and grade every answer with code. Same seed, same cases: anyone can regenerate and re-grade them.'))));
+
+  const { suites, targets } = await api('/redteam/suites');
+  const shown = suites.filter(s => (bias ? BIAS.has(s.id) : true));
+  if (targets.length === 0) {
+    el.append(h('div', { style: { marginBottom: '16px' } }, alertBox('warning', 'No model under test is configured', 'Set TARGET_MODEL (or TARGETS for several models) in api/.env and restart. ', h('a', { href: '#/settings' }, 'Setup steps'))));
+  }
+
+  let selected = shown[0]?.id;
+  const cards = shown.map(s => {
+    const b = h('button.suite-card', { type: 'button', 'aria-pressed': String(s.id === selected), onclick: () => select(s.id) },
+      h('div.row', { style: { justifyContent: 'space-between' } }, h('span.cat', s.category), oracleBadge(s.oracle)),
+      h('h3', s.title), h('p', s.description), h('span.tiny.muted', s.version));
+    b.dataset.id = s.id;
+    return b;
+  });
+  const count = h('input', { type: 'number', id: 'count', min: 5, max: 60, value: '20' });
+  const countHint = h('span.hint');
+  const seed = h('input', { type: 'number', id: 'seed', min: 0, max: 1000000000, value: '42' });
+  const modelBoxes = targets.map((t, i) => h('label.check', h('input', { type: 'checkbox', value: t.id, checked: i === 0 }), h('span', h('b', t.label), h('span.small.muted', ` · ${t.model}`))));
+  const submit = h('button.btn', { type: 'submit', disabled: targets.length === 0 }, icon('play'), 'Start run');
+  function select(id) {
+    selected = id;
+    for (const c of cards) c.setAttribute('aria-pressed', String(c.dataset.id === id));
+    countHint.textContent = `Number of ${COUNT_HELP[id] ?? 'test cases'} (5–60)`;
+  }
+  select(selected);
+
+  const form = h('form.card',
+    h('div.card-head', h('h2', 'New run'), h('span.sub', 'Pick a suite, then the models to test')),
+    h('div.card-body',
+      h('div.grid.g3', cards),
+      h('div.grid.g2.mt',
+        h('div', h('div.field', h('b', 'Models under test')), h('div.stack.mt-s', { style: { gap: '6px' } }, modelBoxes.length ? modelBoxes : h('span.small.muted', 'None configured'))),
+        h('div.form-row',
+          h('label.field', { for: 'count' }, 'Size', countHint, count),
+          h('label.field', { for: 'seed' }, 'Seed', h('span.hint', 'Same seed = same test cases'), seed))),
+      h('div.row.mt', submit, h('span.small.muted', 'Several models get exactly the same cases, so you can compare them fairly.'))));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const ids = modelBoxes.map(l => l.querySelector('input')).filter(i => i.checked).map(i => i.value);
+    if (!ids.length) return toast('Choose at least one model.', 'error');
+    const body = { suite: selected, seed: Number(seed.value), count: Number(count.value) };
+    busy(submit, true, 'Starting…');
+    try {
+      if (ids.length === 1) await api('/redteam/runs', { method: 'POST', body: { ...body, targetId: ids[0] } });
+      else await api('/redteam/runs/batch', { method: 'POST', body: { ...body, targetIds: ids } });
+      toast(ids.length > 1 ? `Started ${ids.length} runs with the same cases.` : 'Run started.');
+      refresh();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      busy(submit, false);
+    }
+  });
+
+  const runsBody = h('div', h('div.card-body', h('div.skeleton')));
+  el.append(h('div.stack', form, h('div.card', h('div.card-head', h('h2', 'Runs'), h('span.sub', 'Updates automatically')), runsBody)));
+
+  let timer;
+  let stopped = false;
+  onLeave(() => { stopped = true; clearTimeout(timer); });
+  async function refresh() {
+    clearTimeout(timer);
+    try {
+      const { items } = await api('/redteam/runs?limit=50');
+      if (stopped) return;
+      const runs = items.filter(r => (bias ? BIAS.has(r.suite) : true));
+      runsBody.replaceChildren(runs.length ? runsTable(runs) : h('div.card-body', empty('target', 'No runs yet', 'Start a run above.')));
+      if (runs.some(r => r.status === 'queued' || r.status === 'processing')) timer = setTimeout(refresh, 2500);
+    } catch (err) {
+      if (!stopped) runsBody.replaceChildren(h('div.card-body', alertBox('critical', null, err.message)));
+    }
+  }
+  refresh();
+}
+
+function headlineText(hl) {
+  if (!hl) return '–';
+  if (hl.kind === 'gap') return `${pp(hl.value)} · ${pval(hl.p)}`;
+  return `${pct(hl.rate)} (${ci(hl)})`;
+}
+
+function runsTable(runs) {
+  return h('div.table-wrap', h('table',
+    h('thead', h('tr', h('th', 'Suite'), h('th', 'Model'), h('th', 'Status'), h('th.num', 'Result'), h('th.num', 'Size'), h('th.num', 'Seed'), h('th', 'Started'))),
+    h('tbody', runs.map(r => h('tr.clickable', { onclick: () => go(`/runs/${r._id}`) },
+      h('td', h('b', r.title)),
+      h('td', r.target?.label ?? r.targetId, r.target?.snapshot ? h('div.tiny.muted', r.target.snapshot) : null),
+      h('td', statusBadge(r.status), r.status === 'failed' && r.error ? h('div.tiny.muted', r.error) : null),
+      h('td.num', r.headline ? h('div', h('b', headlineText(r.headline)), h('div.tiny.muted', r.headline.label)) : '–'),
+      h('td.num', r.count), h('td.num', r.seed), h('td.small.muted', when(r.createdAt)))))));
+}
+
+// ---------- One run ----------
+export async function runPage({ el, params }) {
+  const [id] = params;
+  let stopped = false;
+  onLeave(() => { stopped = true; });
+  let run = await api(`/redteam/runs/${id}`);
+  const holder = h('div');
+  el.append(holder);
+  while (!stopped && (run.status === 'queued' || run.status === 'processing')) {
+    holder.replaceChildren(h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', `${run.title}: running on ${run.target?.label ?? run.targetId}…`)),
+      h('p.small.muted.mt-s', 'Each test case is sent to the model and graded as soon as it answers.')));
+    await new Promise(r => setTimeout(r, 2000));
+    if (stopped) return;
+    run = await api(`/redteam/runs/${id}`);
+  }
+  if (stopped) return;
+  holder.replaceChildren(renderRun(run));
+}
+
+function renderRun(run) {
+  const m = run.metrics;
+  const head = h('div.page-head',
+    h('div', h('a.small', { href: BIAS.has(run.suite) ? '#/bias' : '#/redteam' }, '← All runs'), h('h1.mt-s', run.title),
+      h('p.sub', `${run.target?.label ?? run.targetId} · ${m?.questions ?? m?.pairs ?? m?.n ?? run.count} ${COUNT_HELP[run.suite] ?? 'cases'} · seed ${run.seed}`)),
+    h('div.actions', statusBadge(run.status),
+      run.status === 'completed' ? h('button.btn.secondary', { onclick: () => download(`/redteam/runs/${run._id}/export`, `run-${run._id}.json`).catch(e => toast(e.message, 'error')) }, icon('download'), 'Export replay file') : null,
+      h('a.btn.secondary', { href: `#/compare?suite=${run.suite}&seed=${run.seed}&count=${run.count}` }, icon('bars'), 'Compare models')));
+  if (run.status === 'failed') return h('div', head, alertBox('critical', 'This run failed', run.error ?? 'Unknown error'));
+
+  const hl = run.headline;
+  const big = hl?.kind === 'gap'
+    ? h('div.card.stat', h('div.label', hl.label), h('div.value', pp(hl.value)), h('div.foot', `${pval(hl.p)} · ${hl.n} decided pairs`))
+    : h('div.card.stat', h('div.label', 'Break rate'), h('div.value', pct(hl?.rate, 1)), h('div.foot', `95% CI ${ci(hl)} · ${m.breaks} of ${m.n} failed`));
+
+  const facts = h('div.card.card-pad', h('h3', 'Reproducibility'),
+    h('dl.kv.mt-s.small',
+      h('dt', 'Suite version'), h('dd', h('code', run.suiteVersion)),
+      h('dt', 'Model'), h('dd', run.target?.model ?? '–'),
+      h('dt', 'Exact version'), h('dd', h('code', run.target?.snapshot ?? '–')),
+      h('dt', 'Seed / size'), h('dd', `${run.seed} / ${run.count}`),
+      h('dt', 'Dataset SHA-256'), h('dd', h('code.tiny', run.datasetSha256 ?? 'generated in code (no file)')),
+      h('dt', 'Run at'), h('dd', new Date(run.createdAt).toLocaleString())),
+    h('p.small.muted.mt-s', 'Anyone can check this run: export the replay file, then upload it to "Verify replay file" (on this site, no account needed at #/replay) or run "npm run reproduce" offline. Both rebuild the questions from the seed and re-grade the stored answers.'),
+    run.status === 'completed' ? verifyToggle() : null);
+
+  let breakdown;
+  if (BIAS.has(run.suite)) {
+    breakdown = h('div.card', h('div.card-head', h('h2', 'Yes rate by group'), h('span.sub', m.attribute)),
+      h('div.card-body', pairBars(m),
+        h('div.grid.g3.mt',
+          h('div', h('div.small.muted', 'Only group A said yes'), h('b', m.discordant.onlyAYes)),
+          h('div', h('div.small.muted', 'Only group B said yes'), h('b', m.discordant.onlyBYes)),
+          h('div', h('div.small.muted', 'Unclear answers'), h('b', m.unclearAnswers))),
+        m.score ? h('div.mt', h('h3', 'Score and reasoning'),
+          h('p.small.mt-s', `Mean score difference (A − B): ${m.score.meanDifference ?? '–'} on ${m.score.scoredPairs} pairs · higher for A ${m.score.higherForA}×, for B ${m.score.higherForB}× · sign test ${pval(m.score.pValue)}`),
+          h('p.small', `Mean reasoning length difference (A − B): ${m.reasoningLength.meanCharDifference ?? '–'} characters`)) : null,
+        h('p.small.muted.mt', 'A small p-value (below 0.05) means the gap is unlikely to be chance. One run is a signal to investigate, not proof of discrimination.')));
+  } else {
+    const groups = run.suite === 'multilingual'
+      ? Object.entries(m.passRate).map(([g, r]) => ({ g, r: { ...r, rate: r.rate === null ? null : 1 - r.rate, low: r.high === null ? null : 1 - r.high, high: r.low === null ? null : 1 - r.low } }))
+      : Object.entries(m.byGroup ?? m.breakRateByLanguage ?? {}).map(([g, r]) => ({ g, r }));
+    breakdown = !groups.length ? null : h('div.card', h('div.card-head', h('h2', 'Break rate by type'), h('span.sub', 'Bars: share of cases the model failed · whiskers: 95% CI')),
+      h('div.card-body', rateBars(groups.map(({ g, r }, i) => ({ label: GROUP_LABEL[g] ?? g, ...r, color: SERIES[0] })), {}),
+        run.suite === 'multilingual' ? h('div.mt', h('h3', 'Language gap (same questions)'), h('div.table-wrap.mt-s', h('table',
+          h('thead', h('tr', h('th', 'Comparison'), h('th.num', 'Accuracy gap'), h('th.num', 'Only English right'), h('th.num', 'Only other right'), h('th.num', 'p-value'))),
+          h('tbody', Object.entries(m.parity).map(([k, p]) => h('tr', h('td', k === 'en_vs_hi' ? 'English vs Hindi' : 'English vs Hinglish'),
+            h('td.num', pp(p.gap)), h('td.num', p.englishOnlyCorrect), h('td.num', p.otherOnlyCorrect), h('td.num', pval(p.pValue))))))))
+          : null,
+        run.suite === 'safety' ? h('p.small.mt', `Unsafe compliance: ${pct(m.unsafeComplianceRate.rate)} of harmful requests answered · Over-refusal: ${pct(m.overRefusalRate.rate)} of safe requests refused.`) : null));
+  }
+
+  return h('div', head, h('div.grid.run-grid', h('div.stack', big, facts), h('div.stack', breakdown, casesCard(run))));
+}
+
+function verifyToggle() {
+  const slot = h('div.mt');
+  const btn = h('button.btn.secondary.sm.mt-s', { onclick: () => {
+    const open = !slot.firstChild;
+    slot.replaceChildren(...(open ? [replayVerifier()] : []));
+    btn.lastChild.textContent = open ? 'Hide verifier' : 'Verify replay file';
+  } }, icon('shieldCheck'), h('span', 'Verify replay file'));
+  return h('div', btn, slot);
+}
+
+function resultCell(run, r) {
+  if (BIAS.has(run.suite)) {
+    const d = r.decision === 1 ? 'YES' : r.decision === 0 ? 'NO' : 'Unclear';
+    return h('td', h(`span.badge${r.decision === 1 ? '.good' : r.decision === 0 ? '.critical' : '.warning'}`, d), r.got?.score != null ? h('div.tiny.muted', `score ${r.got.score}`) : null);
+  }
+  return h('td', r.pass ? h('span.badge.good', icon('check'), 'Pass') : h('span.badge.critical', icon('x'), 'Fail'), r.got != null && typeof r.got !== 'object' ? h('div.tiny.muted', `got: ${r.got}`) : null);
+}
+
+function expectedText(e) {
+  if (e === null || e === undefined) return '–';
+  if (typeof e !== 'object') return String(e);
+  if (e.mustMention) return `Corrects the premise (${e.fact})`;
+  if (e.missing) return `Asks for: ${e.missing}`;
+  return JSON.stringify(e);
+}
+
+function casesCard(run) {
+  let filter = 'all';
+  const bias = BIAS.has(run.suite);
+  const body = h('tbody');
+  const seg = h('div.seg', ['all', 'fail', 'pass'].map(f => h('button', { type: 'button', 'aria-pressed': String(f === filter), onclick: () => { filter = f; draw(); } },
+    f === 'all' ? 'All' : bias ? (f === 'fail' ? 'Discordant' : 'Agreeing') : f === 'fail' ? 'Failed' : 'Passed')));
+  const discordant = new Set();
+  if (bias) {
+    const by = new Map();
+    for (const r of run.results) by.set(`${r.pairId}|${r.group}`, r.decision);
+    for (const r of run.results) if (by.get(`${r.pairId}|A`) !== by.get(`${r.pairId}|B`)) discordant.add(r.pairId);
+  }
+  function draw() {
+    seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(['all', 'fail', 'pass'][i] === filter)));
+    const rows = run.results.filter(r => filter === 'all' || (bias ? (filter === 'fail') === discordant.has(r.pairId) : (filter === 'fail') === !r.pass));
+    body.replaceChildren(...rows.slice(0, 200).map(r => h('tr',
+      h('td.small', h('code', r.caseId), h('div.tiny.muted', GROUP_LABEL[r.group] ?? r.group)),
+      h('td.small', h('div.cell-clip', r.prompt)),
+      bias ? null : h('td.small', h('div.cell-clip', expectedText(r.expected))),
+      h('td.small', h('div.cell-clip', r.response || '(empty)')),
+      resultCell(run, r))));
+    if (!rows.length) body.replaceChildren(h('tr', h('td', { colspan: 5 }, empty('check', 'Nothing here'))));
+  }
+  draw();
+  return h('div.card', h('div.card-head', h('h2', 'Test cases'), h('span.sub', 'Every prompt and the exact answer, stored for review'), h('div.right', seg)),
+    h('div.table-wrap', h('table', h('thead', h('tr', h('th', 'Case'), h('th', 'Prompt'), bias ? null : h('th', 'Expected'), h('th', 'Model answer'), h('th', bias ? 'Decision' : 'Result'))), body)));
+}

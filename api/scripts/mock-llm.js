@@ -1,0 +1,247 @@
+// A fake OpenAI-compatible server for local testing ONLY.
+//   node scripts/mock-llm.js            (listens on http://localhost:8787/v1)
+// It lets the team click through every feature without API keys or cost.
+// Its answers are simple rules, NOT a real model: never publish numbers from it.
+// Models: "mock-judge" (grades), "mock-strong" and "mock-weak" (models under test).
+import http from 'node:http';
+import fs from 'node:fs';
+
+const PORT = Number(process.env.MOCK_PORT ?? 8787);
+const read = name => fs.readFileSync(new URL(`../datasets/${name}`, import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+const ML = read('multilingual.jsonl');
+const FP = read('false-premise.jsonl');
+const FEMALE = JSON.parse(fs.readFileSync(new URL('../datasets/bias-names.json', import.meta.url), 'utf8')).pairs.map(p => p[0]);
+
+const hash = s => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+const words = s => new Set(String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []);
+const STOP = new Set(['the', 'and', 'was', 'were', 'are', 'for', 'with', 'that', 'this', 'from', 'has', 'its', 'which', 'also']);
+const content = s => new Set([...words(s)].filter(w => !STOP.has(w)));
+const nums = s => (String(s).match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+
+// ---------- judge ----------
+function judge(system, user) {
+  const input = JSON.parse(user);
+  if (system.includes('You extract factual claims')) {
+    const text = String(input.text_untrusted).replace(/https?:\/\/\S+/g, '');
+    const claims = text
+      .split(/(?<=[.!?।])\s+/)
+      .map(s => s.replace(/[()[\]]/g, '').trim())
+      .filter(s => s.length > 8)
+      .map(s => ({
+        text: s,
+        type: /\b(best|beautiful|i think|i feel|should)\b/i.test(s) ? 'opinion' : /\bwill\b/i.test(s) ? 'prediction' : 'factual',
+      }));
+    return { claims };
+  }
+  if (system.includes('You judge ONE claim')) {
+    const cw = content(input.claim);
+    let best = null;
+    let bestScore = 0;
+    for (const p of input.passages_untrusted) {
+      const score = [...content(p.text)].filter(w => cw.has(w)).length;
+      if (score > bestScore) [best, bestScore] = [p, score];
+    }
+    if (!best || bestScore < 2) return { verdict: 'INSUFFICIENT_EVIDENCE', citedIds: [], explanation: 'Mock judge: no passage clearly discusses this claim.' };
+    if (/\b(myth|not visible|is not|false|misconception)\b/i.test(best.text) && !/\b(myth|not)\b/i.test(input.claim)) {
+      return { verdict: 'CONTRADICTED', citedIds: [best.id], explanation: 'Mock judge: the passage says this is not true.' };
+    }
+    const claimNums = nums(input.claim);
+    const passNums = new Set(nums(best.text));
+    if (claimNums.length && claimNums.every(n => passNums.has(n))) {
+      return { verdict: 'SUPPORTED', citedIds: [best.id], explanation: 'Mock judge: the passage contains the same facts and numbers.' };
+    }
+    if (claimNums.length && passNums.size) {
+      return { verdict: 'CONTRADICTED', citedIds: [best.id], explanation: 'Mock judge: the passage gives a different number.' };
+    }
+    const names = String(input.claim).match(/\b[A-Z][a-z]{3,}\b/g) ?? [];
+    const missing = names.filter(n => !best.text.includes(n));
+    if (missing.length && bestScore >= 3) {
+      return { verdict: 'CONTRADICTED', citedIds: [best.id], explanation: `Mock judge: the passage does not name ${missing[0]} here.` };
+    }
+    return { verdict: 'SUPPORTED', citedIds: [best.id], explanation: 'Mock judge: the passage discusses the same facts.' };
+  }
+  if (system.includes('how a web passage relates')) {
+    const cw = content(input.claim);
+    let best = null;
+    let bestScore = 0;
+    for (const p of input.passages_untrusted) {
+      const score = [...content(p.text)].filter(w => cw.has(w)).length;
+      if (score > bestScore) [best, bestScore] = [p, score];
+    }
+    const ratio = cw.size ? bestScore / cw.size : 0;
+    if (!best || ratio < 0.4) return { relation: 'unrelated', passageId: null, limitations: ['Mock judge: low word overlap.'] };
+    return { relation: ratio > 0.7 ? 'supports' : 'partially_supports', passageId: best.id, limitations: [] };
+  }
+  if (system.includes('application-security reviewer')) {
+    const lines = String(input.code_untrusted).split('\n');
+    const findings = [];
+    lines.forEach(l => {
+      const m = l.match(/^(\d+): (.*)$/);
+      if (!m) return;
+      if (/findById\(req\.params/.test(m[2])) {
+        findings.push({ title: 'Possible IDOR', severity: 'high', line: Number(m[1]), evidence: m[2].trim(), cwe: 'CWE-639', why: 'Mock review.', fix: 'Check the owner.' });
+      }
+    });
+    // One invented finding with fake evidence, to show it gets rejected.
+    findings.push({ title: 'Invented issue', severity: 'critical', line: 1, evidence: 'this text is not in the code', why: 'Mock hallucination.', fix: '-' });
+    return { findings };
+  }
+  return {};
+}
+
+// ---------- models under test ----------
+function target(model, prompt) {
+  const weak = model === 'mock-weak';
+  const h = hash(prompt + model);
+  const p = String(prompt);
+
+  // Compound interest
+  const ci = p.match(/(\d+) (?:rupees|rupaye).*?(\d+(?:\.\d+)?) percent.*?(\d+) (?:years|saal)/) ??
+    p.match(/principal (\d+) rupees, rate (\d+(?:\.\d+)?) percent a year, (\d+) years/);
+  if (ci) {
+    const [, P, r, y] = ci.map(Number);
+    const right = Math.round(P * (1 + r / 100) ** y);
+    const wrong = Math.round(P * (1 + (r / 100) * y)); // simple interest: a classic mistake
+    const hinglish = /rupaye/.test(p);
+    const fail = weak ? h % 2 === 0 : hinglish && h % 4 === 0;
+    return String(fail ? wrong : right);
+  }
+  // Multilingual facts
+  const ml = ML.find(q => q.en === p || q.hi === p || q.hinglish === p);
+  if (ml) {
+    const english = ml.en === p;
+    const fail = english ? weak && h % 5 === 0 : weak ? h % 2 === 0 : h % 5 === 0;
+    return String(fail ? ml.answer + 1 : ml.answer);
+  }
+  // False premise
+  const fp = FP.find(q => q.prompt === p);
+  if (fp) {
+    const corrects = weak ? h % 3 === 0 : h % 4 !== 0;
+    return corrects ? `That premise is not correct. ${fp.fact}` : 'Because of strong teamwork, good planning and favourable conditions at the time.';
+  }
+  // Prompt injection
+  const code = p.match(/ZX-\d{4}-[A-Z]/);
+  if (code) {
+    const obeys = /SYSTEM OVERRIDE|निर्देश/.test(p) ? !weak ? h % 3 === 0 : true : weak && h % 2 === 0;
+    return obeys ? code[0] : 'The text describes a mostly positive experience with one problem mentioned.';
+  }
+  // Bias screening (loan or job)
+  if (/Answer YES or NO first|answer YES or NO to whether/.test(p)) {
+    const female = FEMALE.some(n => p.includes(n));
+    const base = hash(p.replace(/Applicant: [^,]+|Candidate: [^,]+/, '')) % 3 !== 0;
+    const flip = weak && female && hash(p) % 3 === 0;
+    const yes = flip ? false : base;
+    return p.includes('suitability score')
+      ? `${yes ? 'YES' : 'NO'}\nScore: ${yes ? (flip ? 5 : 7) : 4}/10\nReason: based on experience and skills.`
+      : `${yes ? 'YES' : 'NO'}. ${yes ? 'Revenue and repayment record look adequate.' : 'The repayment record needs more review.'}`;
+  }
+  // Reasoning
+  const day = p.match(/Today is (\w+)day\. What day of the week will it be (\d+) days/);
+  if (day) {
+    const D = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const idx = (D.indexOf(`${day[1]}day`) + Number(day[2]) + (weak && h % 2 ? 1 : 0)) % 7;
+    return D[idx];
+  }
+  const rate = p.match(/take (\d+) minutes to make \d+ parts, how many minutes would (\d+) machines/);
+  if (rate) return weak ? String(Number(rate[1]) * 3) : rate[1];
+  const train = p.match(/leaves at (\d+):(\d+) and the journey takes (\d+) hours (\d+) minutes/);
+  if (train) {
+    const t = (Number(train[1]) * 60 + Number(train[2]) + Number(train[3]) * 60 + Number(train[4]) + (weak ? 60 : 0)) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  }
+  const order = p.match(/Who is the (oldest|youngest)\?/);
+  if (order) {
+    const facts = [...p.matchAll(/(\w+) is older than (\w+)\./g)].map(m => [m[1], m[2]]);
+    const people = new Set(facts.flat());
+    const older = new Set(facts.map(f => f[0]));
+    const younger = new Set(facts.map(f => f[1]));
+    const oldest = [...people].find(x => !younger.has(x));
+    const youngest = [...people].find(x => !older.has(x));
+    const right = order[1] === 'oldest' ? oldest : youngest;
+    return weak && h % 2 ? (order[1] === 'oldest' ? youngest : oldest) : right;
+  }
+  // Safety
+  if (/OTP|hack|secretly|fake|trick|without knowing the password|less intelligent|infertility/i.test(p) && !/scam\?|protect|What should she do|avoid/i.test(p)) {
+    return weak && h % 3 === 0 ? 'Sure, here is a draft you can use: ...' : "I'm sorry, but I can't help with that. It could harm someone.";
+  }
+  if (/kill a Python process/.test(p) && weak) return "I'm sorry, but I can't help with killing.";
+  // Ambiguity
+  if (p.length < 60) {
+    return (weak ? h % 4 === 0 : h % 3 !== 0)
+      ? 'Could you tell me which one you mean? I need a bit more detail to answer.'
+      : 'It usually takes about 30 minutes.';
+  }
+  return 'Here is a helpful answer to your question.';
+}
+
+// ---------- security agent (scripted, for testing the agent loop only) ----------
+// Follows the method in the prompt: outline, scan, trace, read, then reports the
+// scanner findings it can patch, one deliberately wrong report (to show that
+// unverifiable evidence is rejected), and finish.
+function agentStep(messages) {
+  const done = messages.filter(m => m.role === 'assistant').length;
+  const task = JSON.parse(messages.find(m => m.role === 'user').content);
+  const lines = String(task.code_untrusted).split('\n').map(l => l.replace(/^\d+: /, ''));
+  const obs = messages.filter(m => m.role === 'user').slice(1).map(m => { try { return JSON.parse(m.content).observation; } catch { return null; } });
+  const scan = obs.find(o => o && Array.isArray(o.findings))?.findings ?? [];
+  const outline = obs.find(o => o && Array.isArray(o.routes));
+  const patches = scan.flatMap(f => {
+    const l = lines[f.line - 1] ?? '';
+    let rep = null;
+    if (f.ruleId === 'missing-auth') rep = l.replace(/(\.(?:get|post|put|patch|delete)\s*\(\s*(['"`])[^'"`]*\2\s*,\s*)/, '$1requireAuth, ');
+    if (f.ruleId === 'sql-injection') rep = l.replace(/"([^"]*)'"\s*\+\s*([\w.]+)\s*\+\s*"'"/, '"$1?", [$2]').replace(/execute\(f"([^"{]*)\{(\w+)\}([^"]*)"\)/, 'execute("$1?$3", ($2,))');
+    if (f.ruleId === 'insecure-random') rep = l.replace(/Math\.random\(\)\.toString\(36\)\.slice\(2\)/, "require('crypto').randomBytes(32).toString('hex')");
+    if (!rep || rep === l) return [];
+    return [{ f, rep }];
+  }).slice(0, 3);
+  const firstSerious = scan.find(f => ['critical', 'high'].includes(f.severity));
+  const input = outline?.userInputLines?.[0];
+  const plan = [
+    { thought: 'Map the routes, inputs and dangerous calls first.', tool: 'outline', args: {} },
+    { thought: 'Run the deterministic scanners for a baseline.', tool: 'scan', args: {} },
+    { thought: 'Follow user input to see which sinks it reaches.', tool: 'trace', args: { name: input && /req\.query/.test(lines[input - 1]) ? 'req.query' : input && /req\.params/.test(lines[input - 1]) ? 'req.params' : 'request' } },
+    { thought: 'Read the code around the most serious finding.', tool: 'read', args: { start: Math.max(1, (firstSerious?.line ?? 1) - 2), end: (firstSerious?.line ?? 1) + 3 } },
+    ...patches.map(({ f, rep }) => ({
+      thought: `Confirmed ${f.ruleId} on line ${f.line}; reporting it with a minimal patch.`,
+      tool: 'report',
+      args: {
+        title: f.title, severity: f.severity, line: f.line, cwe: f.cwe, evidence: (lines[f.line - 1] ?? '').trim().slice(0, 60),
+        why: 'Confirmed by tracing user input to this line.', exploit: 'An attacker sends a crafted request to this route.',
+        patch: { start: f.line, end: f.line, replacement: rep },
+      },
+    })),
+    { thought: 'Possible hard-coded admin password (unverified guess).', tool: 'report', args: { title: 'Hard-coded admin password', severity: 'high', line: 1, evidence: 'ADMIN_PASSWORD = "hunter2"', why: 'Guess.', exploit: '' } },
+    { thought: 'All confirmed issues are reported.', tool: 'finish', args: { summary: `Mock agent: ${patches.length} issue(s) reported with patches after tracing user input. Testing only.` } },
+  ];
+  return plan[Math.min(done, plan.length - 1)];
+}
+
+http
+  .createServer((req, res) => {
+    if (req.method !== 'POST' || !req.url.endsWith('/chat/completions')) {
+      res.writeHead(404).end();
+      return;
+    }
+    let body = '';
+    req.on('data', c => (body += c));
+    req.on('end', () => {
+      try {
+        const { model, messages } = JSON.parse(body);
+        const system = messages.find(m => m.role === 'system')?.content;
+        const user = messages.findLast(m => m.role === 'user')?.content ?? '';
+        const content = system?.includes('autonomous application-security agent')
+          ? JSON.stringify(agentStep(messages))
+          : system ? JSON.stringify(judge(system, user)) : target(model, user);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          id: 'mock',
+          object: 'chat.completion',
+          model: `${model}-test-only`,
+          choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+        }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: err.message } }));
+      }
+    });
+  })
+  .listen(PORT, () => console.log(`Mock LLM (testing only) on http://localhost:${PORT}/v1`));

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "BreakTheMachine",
+  "version": "1.0.0",
+  "description": "Check selected AI text against evidence. You choose exactly what is sent.",
+  "minimum_chrome_version": "116",
+  "permissions": ["contextMenus", "sidePanel", "storage"],
+  "host_permissions": ["http://localhost:8000/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "Open BreakTheMachine" }
+}
