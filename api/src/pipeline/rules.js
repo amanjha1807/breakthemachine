@@ -1,4 +1,4 @@
-import { contentWords, namesIn, numbersIn, terms } from '../util/text.js';
+import { contentWords, namesIn, numbersIn, terms, toAsciiDigits } from '../util/text.js';
 
 const downgrade = (result, why) => ({ ...result, verdict: 'INSUFFICIENT_EVIDENCE', explanation: why });
 
@@ -35,7 +35,7 @@ export function groundedCorrectFact(claimText, result, evidence) {
   const fact = result.correctFact;
   if (result.verdict !== 'CONTRADICTED' || !fact) return null;
 
-  const key = s => terms(s).join(' ');
+  const key = s => (toAsciiDigits(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(' ');
   if (key(fact) === key(claimText)) return null; // just repeats the wrong claim
 
   const cited = evidence.filter(e => result.citedIds.includes(e.id));
@@ -46,6 +46,10 @@ export function groundedCorrectFact(claimText, result, evidence) {
   const sourceNumbers = new Set(numbersIn(source));
   if (numbersIn(fact).some(n => !sourceNumbers.has(n))) return null;
   if (namesIn(fact).some(w => !sourceTerms.has(w))) return null;
+  // So must single capital letters, such as the chemical symbol K ("A" and "I" are also words).
+  const letters = s => s.match(/(?<![\p{L}\p{N}])[B-HJ-Z](?![\p{L}\p{N}])/gu) ?? [];
+  const sourceLetters = new Set(letters(source));
+  if (letters(fact).some(l => !sourceLetters.has(l))) return null;
 
   // Most other words must too. Names cannot be spotted in Hindi, so there every
   // word that is not already in the claim has to appear in a passage.
