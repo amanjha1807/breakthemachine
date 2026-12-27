@@ -118,7 +118,7 @@ function historyCard() {
 async function showCheck(col, id) {
   const steps = ['Queued', 'Extracting claims', 'Finding evidence', 'Grading'];
   const wait = h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', 'Checking claims…')),
-    h('p.small.muted.mt-s', 'This usually takes 10 to 60 seconds, depending on the number of claims.'),
+    h('p.small.muted.mt-s', 'This usually takes 10 to 60 seconds, depending on the number of claims. Free AI plans limit requests per minute, so a long answer can take a few minutes.'),
     h('div.steps', steps.map((s, i) => h(`span.step${i === 0 ? '.on' : ''}`, s))));
   col.append(wait);
   let stopped = false;

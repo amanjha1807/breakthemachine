@@ -9,6 +9,7 @@ import { processRun } from '../redteam/runSuite.js';
 // Jobs survive restarts: a job whose worker died is retried when its lock expires.
 const MAX_ATTEMPTS = 3;
 const LOCK_MS = 15 * 60 * 1000;
+const RENEW_MS = 60 * 1000;
 const KINDS = [
   [Check, processCheck],
   [CodeAudit, processAudit],
@@ -41,6 +42,11 @@ function failAbandoned(Model) {
 }
 
 async function execute(Model, job, handler) {
+  // Waiting for a provider's rate limit can take minutes. Renewing the lock shows
+  // that this job is still running, so it is not started a second time.
+  const renew = setInterval(() => {
+    Model.updateOne({ _id: job._id, status: 'processing' }, { $set: { lockedAt: new Date() } }).catch(() => {});
+  }, RENEW_MS);
   try {
     await handler(job);
   } catch (err) {
@@ -56,6 +62,8 @@ async function execute(Model, job, handler) {
         ? { $set: { status: 'failed', error: err.permanent ? reason : `Failed after ${job.attempts} attempts. ${reason} Please try again.` } }
         : { $set: { status: 'queued', runAfter: new Date(Date.now() + (job.attempts === 1 ? 5_000 : 15_000)) } }
     );
+  } finally {
+    clearInterval(renew);
   }
 }
 
