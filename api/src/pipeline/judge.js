@@ -6,11 +6,14 @@ const Verdict = z.object({
   verdict: z.enum(['SUPPORTED', 'CONTRADICTED', 'INSUFFICIENT_EVIDENCE']),
   citedIds: z.array(z.string()).max(5).default([]),
   explanation: z.string().default('').transform(s => s.slice(0, 600)),
+  // Optional extra: a malformed value is dropped without losing the verdict.
+  correctFact: z.string().trim().min(3).max(400).nullable().catch(null),
 });
 
 const withheld = (explanation, snapshot = null) => ({
   verdict: 'INSUFFICIENT_EVIDENCE',
   citedIds: [],
+  correctFact: null,
   explanation,
   snapshot,
 });

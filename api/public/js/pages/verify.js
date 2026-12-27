@@ -180,6 +180,7 @@ function renderResult(c) {
     c.claims.length ? c.claims.map(cl => h(`div.claim.${cl.verdict}`,
       h('div.row', { style: { justifyContent: 'space-between' } }, h('div.claim-text', cl.text), verdictBadge(cl.verdict)),
       h('div.tiny.muted', { lang: 'hi' }, VERDICT[cl.verdict]?.hi ?? ''),
+      cl.correctFact ? h('div.claim-fact', h('b', 'Correct fact'), h('p', cl.correctFact)) : null,
       cl.explanation ? h('p.claim-expl', cl.explanation) : null,
       cl.sources.map(src => h(`div.source${src.kind === 'document' ? '.doc' : ''}`,
         src.kind === 'document'

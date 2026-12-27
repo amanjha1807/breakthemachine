@@ -26,6 +26,7 @@ const claimSchema = new Schema(
       enum: ['SUPPORTED', 'CONTRADICTED', 'INSUFFICIENT_EVIDENCE', 'NOT_CHECKABLE'],
     },
     explanation: { type: String, default: '' },
+    correctFact: { type: String, default: null }, // only on CONTRADICTED claims, backed by the cited sources
     sources: { type: [sourceSchema], default: [] },
     judgeSnapshot: { type: String, default: null },
     evidenceError: { type: Boolean, default: undefined },

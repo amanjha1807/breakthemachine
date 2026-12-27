@@ -1,7 +1,7 @@
 import { extractClaims } from './extractClaims.js';
 import { findEvidence, EvidenceUnavailable } from '../services/evidence.js';
 import { judgeClaim } from './judge.js';
-import { applyRules } from './rules.js';
+import { applyRules, groundedCorrectFact } from './rules.js';
 import { mapLimit } from '../util/mapLimit.js';
 
 const MAX_FACTUAL_CLAIMS = 15; // bounds cost per check
@@ -16,6 +16,7 @@ async function grade(claimText, evidence, source) {
   return {
     verdict: final.verdict,
     explanation: final.explanation,
+    correctFact: groundedCorrectFact(claimText, final, evidence),
     evidenceSource: source,
     sources: cited.map(({ kind, url, title, snippet, retrievedAt, docId, page }) => ({
       kind: kind ?? 'wikipedia', url: url ?? null, title, snippet, retrievedAt, docId: docId ?? null, page: page ?? null,

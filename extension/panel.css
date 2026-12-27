@@ -12,6 +12,7 @@ button:disabled { opacity: .5; cursor: default; }
 #results { padding-left: 20px; }
 #results li { margin-bottom: 12px; }
 #results p { margin: 4px 0 0; color: #374151; }
+#results .fact { color: #065f46; font-weight: 600; }
 .v-SUPPORTED { color: #065f46; }
 .v-CONTRADICTED { color: #9f1239; }
 .v-INSUFFICIENT_EVIDENCE { color: #78350f; }

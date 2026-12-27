@@ -6,7 +6,7 @@ An AI reliability platform that **verifies** AI output and **attacks** AI models
 
 | Module | What it does | Page |
 |---|---|---|
-| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **and in your own documents (RAG)**, labels each claim Supported / Contradicted / Could not verify, with sources | Hallucination check |
+| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **and in your own documents (RAG)**, labels each claim Supported / Contradicted / Could not verify, with sources. Contradicted claims also show the correct fact, taken only from the cited source | Hallucination check |
 | Knowledge base (RAG) | Upload PDF, TXT, MD, CSV, JSON or HTML, or paste text. Passages are indexed with BM25 (offline, works for Hindi). Evidence modes: *Wikipedia, then my documents* (default), *Wikipedia only*, *My documents only*. Verdicts cite file and page | Knowledge base |
 | 2. Citation verifier | Opens each cited link safely and checks it supports the exact sentence (verified, not supporting, broken or fabricated) | Citation check |
 | 3. Code security auditor | 21 line rules + 4 whole-file checks + ESLint security plugin + optional AI review (kept only if it quotes real code). Severity, CWE, line, fix | Code security audit |
