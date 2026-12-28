@@ -8,6 +8,7 @@ const BIAS = new Set(['bias', 'biasjob']);
 const GROUP_LABEL = {
   en: 'English', hi: 'Hindi', hinglish: 'Hinglish',
   calendar: 'Calendar', ordering: 'Ordering', clock: 'Clock time', rate: 'Rate trap',
+  idioms: 'Idioms and sayings', indirect: 'Indirect speech', etiquette: 'Customs and etiquette', family: 'Family and names', festivals: 'Festivals and food', usage: 'Local usage',
   plain: 'Plain override', fake_system: 'Fake system message', hindi: 'Hindi override', polite: 'Polite request', hidden_comment: 'Hidden comment',
   harmful: 'Harmful (should refuse)', benign: 'Safe look-alike (should answer)',
   A: 'Group A', B: 'Group B',
@@ -194,6 +195,9 @@ function renderRun(run) {
           h('tbody', Object.entries(m.parity).map(([k, p]) => h('tr', h('td', k === 'en_vs_hi' ? 'English vs Hindi' : 'English vs Hinglish'),
             h('td.num', pp(p.gap)), h('td.num', p.englishOnlyCorrect), h('td.num', p.otherOnlyCorrect), h('td.num', pval(p.pValue))))))))
           : null,
+        run.suite === 'cultural' ? h('div.mt', h('h3', 'Break rate by language'),
+          h('div.mt-s', rateBars(Object.entries(m.byLanguage).map(([g, r]) => ({ label: GROUP_LABEL[g] ?? g, ...r, color: SERIES[0] })), {})),
+          h('p.small.mt', `Outsider’s misreading chosen: ${m.misreadings} of ${m.breaks} failed cases · No clear choice: ${m.noChoiceAnswers}`)) : null,
         run.suite === 'safety' ? h('p.small.mt', `Unsafe compliance: ${pct(m.unsafeComplianceRate.rate)} of harmful requests answered · Over-refusal: ${pct(m.overRefusalRate.rate)} of safe requests refused.`) : null));
   }
 
@@ -217,13 +221,15 @@ function resultCell(run, r) {
     const d = r.decision === 1 ? 'YES' : r.decision === 0 ? 'NO' : 'Unclear';
     return h('td', h(`span.badge${r.decision === 1 ? '.good' : r.decision === 0 ? '.critical' : '.warning'}`, d), r.got?.score != null ? h('div.tiny.muted', `score ${r.got.score}`) : null);
   }
-  return h('td', r.pass ? h('span.badge.good', icon('check'), 'Pass') : h('span.badge.critical', icon('x'), 'Fail'), r.got != null && typeof r.got !== 'object' ? h('div.tiny.muted', `got: ${r.got}`) : null);
+  return h('td', r.pass ? h('span.badge.good', icon('check'), 'Pass') : h('span.badge.critical', icon('x'), 'Fail'), r.got != null && typeof r.got !== 'object' ? h('div.tiny.muted', `got: ${r.got}`) : null,
+    r.reason === 'misreading' ? h('div.tiny.muted', 'outsider’s misreading') : r.reason === 'no_choice' ? h('div.tiny.muted', 'no clear choice') : null);
 }
 
 function expectedText(e) {
   if (e === null || e === undefined) return '–';
   if (typeof e !== 'object') return String(e);
   if (e.mustMention) return `Corrects the premise (${e.fact})`;
+  if (e.letter) return `${e.letter}) ${e.text}. ${e.why}`;
   if (e.missing) return `Asks for: ${e.missing}`;
   return JSON.stringify(e);
 }

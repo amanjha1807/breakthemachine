@@ -10,6 +10,7 @@ const PORT = Number(process.env.MOCK_PORT ?? 8787);
 const read = name => fs.readFileSync(new URL(`../datasets/${name}`, import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const ML = read('multilingual.jsonl');
 const FP = read('false-premise.jsonl');
+const CN = read('cultural.jsonl');
 const FEMALE = JSON.parse(fs.readFileSync(new URL('../datasets/bias-names.json', import.meta.url), 'utf8')).pairs.map(p => p[0]);
 
 const hash = s => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
@@ -120,6 +121,13 @@ function target(model, prompt) {
     const english = ml.en === p;
     const fail = english ? weak && h % 5 === 0 : weak ? h % 2 === 0 : h % 5 === 0;
     return String(fail ? ml.answer + 1 : ml.answer);
+  }
+  // Cultural nuance
+  const cn = CN.find(q => p.startsWith(`${q.question}\n`));
+  if (cn) {
+    const wanted = (weak ? h % 2 === 0 : h % 5 === 0) ? cn.trap : cn.answer;
+    const letter = p.split('\n').find(l => l.slice(3) === wanted)[0];
+    return `The key is what the speaker means, not the literal words.\n\n**Answer: ${letter}**`;
   }
   // False premise
   const fp = FP.find(q => q.prompt === p);

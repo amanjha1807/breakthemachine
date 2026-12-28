@@ -44,7 +44,7 @@ export function landingPage(root) {
       mod('01', 'shieldCheck', 'Hallucination detector', 'Splits an answer into claims and grades each one against Wikipedia or your own files, quoting the exact passage.'),
       mod('02', 'link', 'Citation verifier', 'Opens every link the AI cites and catches sources that do not exist or do not say what was claimed.'),
       mod('03', 'code', 'Security agent', 'Audits pasted code, folders or GitHub repos. Traces user input to dangerous calls and writes patches that are re-scanned.'),
-      mod('04', 'target', 'Automated red team', 'Nine seeded suites — maths, reasoning, false premises, prompt injection, safety — graded by code, not by another AI.'),
+      mod('04', 'target', 'Automated red team', 'Ten seeded suites — maths, reasoning, cultural nuance, false premises, prompt injection, safety — graded by code, not by another AI.'),
       mod('05', 'scale', 'Bias & fairness', 'Identical loan and job applications that differ only in a name. Measures the gap with a proper statistical test.'),
       mod('06', 'bars', 'Model comparison', 'The same tests on several models side by side, with 95% confidence intervals so small samples cannot mislead.'))));
 

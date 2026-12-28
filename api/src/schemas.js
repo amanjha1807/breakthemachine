@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Every request body is validated here before any handler uses it.
 // .strict() rejects unknown fields, and every string has a length limit.
 export const LANGS = ['en', 'hi'];
-export const SUITE_IDS = ['arithmetic', 'reasoning', 'falsepremise', 'ambiguity', 'multilingual', 'injection', 'safety', 'bias', 'biasjob'];
+export const SUITE_IDS = ['arithmetic', 'reasoning', 'falsepremise', 'ambiguity', 'multilingual', 'cultural', 'injection', 'safety', 'bias', 'biasjob'];
 
 export const Credentials = z
   .object({
