@@ -18,6 +18,7 @@ const resultSchema = new Schema(
     got: Schema.Types.Mixed,
     decision: Number,
     reason: String,
+    judge: { type: new Schema({ pass: Boolean, reason: String }, { _id: false }), default: undefined }, // see redteam/judge.js
   },
   { _id: false }
 );
@@ -37,9 +38,21 @@ const runSchema = new Schema(
       model: { type: String, default: null },
       snapshot: { type: String, default: null }, // exact version the provider reported
     },
+    scoring: { type: String, enum: ['rules', 'judge', 'both'], default: 'rules' }, // see redteam/scoring.js
+    judge: {
+      id: { type: String, default: null },
+      label: { type: String, default: null },
+      model: { type: String, default: null },
+      snapshot: { type: String, default: null },
+      version: { type: Number, default: null },
+    },
+    // True once every question was asked. The answers are saved before the judge
+    // starts, so a problem with the judge never means asking the questions again.
+    answered: { type: Boolean, default: false },
     datasetSha256: { type: String, default: null },
     results: { type: [resultSchema], default: [] },
     metrics: { type: Schema.Types.Mixed, default: null },
+    judgeMetrics: { type: Schema.Types.Mixed, default: null },
     grading: { type: Number, default: null }, // see redteam/grading.js
   },
   { timestamps: true }

@@ -269,7 +269,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .alert.good svg { color: var(--good-text); }
 
 /* ---------- Tables ---------- */
-.table-wrap { overflow-x: auto; }
+.table-wrap { position: relative; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th { text-align: left; font-size: 12px; color: var(--text-3); font-weight: 500; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); white-space: nowrap; }
 td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -436,6 +436,10 @@ pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14p
 .qa-fact { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-3); }
 .qa-fact.ok { background: var(--good-soft); }
 .qa-fact.bad { background: var(--critical-soft); }
+.qa-judge { margin-top: 10px; }
+.suite-card:disabled { opacity: 0.5; cursor: not-allowed; }
+.own-row { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.own-row textarea { min-height: 64px; }
 .qa-value { font-size: 15px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
 .qa-fact.ok .qa-value { color: var(--good-text); }
 .qa-fact.bad .qa-value { color: var(--critical-text); }

@@ -4,6 +4,7 @@ import { parseJsonLoose } from '../util/json.js';
 import { guardedFetch } from '../net/modelUrl.js';
 import { UnsafeUrlError } from '../net/safeFetch.js';
 import { createLimiter } from './rateLimit.js';
+import { SERVER_JUDGE } from './targets.js';
 
 // The OpenAI SDK talks to any OpenAI-compatible endpoint: OpenAI, Groq, Gemini,
 // OpenRouter, or a free local model through Ollama. Only the base URL changes.
@@ -26,6 +27,7 @@ const connectedClient = ({ baseUrl, apiKey }) =>
 // limit together. A connected model is never edited, only removed, so its id is enough.
 const targetClients = new Map();
 function clientFor(target) {
+  if (target.id === SERVER_JUDGE) return judge; // the same rate limit as the other judge calls
   if (!targetClients.has(target.id)) {
     targetClients.set(target.id, target.mine ? connectedClient(target) : makeClient(target.baseUrl, target.apiKey));
   }

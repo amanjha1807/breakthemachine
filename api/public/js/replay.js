@@ -40,23 +40,24 @@ export function replayVerifier() {
 
 function result(ok, name, r) {
   const c = r.checks ?? {};
-  const row = (pass, label, detail) => h('div.replay-check', h(`span.rc-ico.${pass ? 'ok' : 'bad'}`, icon(pass ? 'check' : 'x')), h('div', h('b', label), h('div.small.muted', detail)));
+  const row = (pass, label, detail) => pass === null ? null : h('div.replay-check', h(`span.rc-ico.${pass ? 'ok' : 'bad'}`, icon(pass ? 'check' : 'x')), h('div', h('b', label), h('div.small.muted', detail)));
   const info = r.run ? [
-    ['Test suite', `${r.run.title} (${r.run.suiteVersion})`],
+    ['Test suite', r.run.suiteVersion ? `${r.run.title} (${r.run.suiteVersion})` : r.run.title],
     ['Model', r.run.model ?? '–'],
-    ['Seed / size', `${r.run.seed} / ${r.run.count}`],
+    ...(r.judge ? [['AI judge', r.judge.model ?? r.judge.label ?? '–']] : []),
+    r.run.seed === null ? ['Size', r.run.count] : ['Seed / size', `${r.run.seed} / ${r.run.count}`],
     ['Re-graded', `${r.recomputed?.failed ?? '–'} of ${r.recomputed?.cases ?? '–'} cases failed${r.recomputed?.noAnswer ? ` · ${r.recomputed.noAnswer} without an answer` : ''}${typeof r.recomputed?.headline?.rate === 'number' ? ` · break rate ${(r.recomputed.headline.rate * 100).toFixed(1)}%` : ''}`],
     ['Run at', r.run.createdAt ? new Date(r.run.createdAt).toLocaleString() : '–'],
   ] : [];
   return h(`div.replay-res.${ok ? 'ok' : 'bad'}`,
     h('div.replay-verdict', h('span.rv-ico', icon(ok ? 'shieldCheck' : 'alert')),
       h('div', h('div.rv-title', ok ? 'REPRODUCED' : 'MISMATCH'),
-        h('div.small', ok ? 'Every published number matches a fresh re-grade of the stored answers.' : 'This file does not reproduce. See what differs below.'))),
+        h('div.small', ok ? (r.judge ? 'Every published number matches the stored answers and marks. The AI judge’s marks are its opinion: they were counted again, not judged again.' : 'Every published number matches a fresh re-grade of the stored answers.') : 'This file does not reproduce. See what differs below.'))),
     h('div.small.muted.mt-s', name),
     r.run ? h('div.replay-checks.mt',
       row(c.prompts, 'Same questions', 'The seed regenerates exactly the questions in the file'),
       row(c.dataset, 'Same dataset', 'Dataset fingerprint (SHA-256) is unchanged'),
-      row(c.metrics, 'Same numbers', 'Re-grading the stored answers gives the published break rate')) : null,
+      row(c.metrics, 'Same numbers', r.judge ? 'Counting the stored marks again gives the published break rate' : 'Re-grading the stored answers gives the published break rate')) : null,
     info.length ? h('dl.kv.mt', ...info.flatMap(([k, v]) => [h('dt', k), h('dd', v)])) : null,
     r.problems?.length ? h('ul.replay-problems.mt', r.problems.map(p => h('li', p))) : null);
 }
