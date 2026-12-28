@@ -11,7 +11,7 @@ export async function settingsPage({ el }) {
     h('div.grid.g2',
       h('div.card', h('div.card-head', h('h2', 'Status')), h('div.card-body.stack',
         row(meta.judge.configured, 'Judge model', meta.judge.configured ? `${meta.judge.model}: extracts claims, grades evidence, reviews code` : 'Set JUDGE_MODEL, JUDGE_BASE_URL and JUDGE_API_KEY in api/.env'),
-        row(meta.targets.length > 0, 'Models under test', meta.targets.length ? meta.targets.map(t => `${t.label} (${t.model})`).join(', ') : 'Set TARGET_MODEL, or TARGETS for several models'),
+        row(meta.targets.length > 0, 'Models under test', meta.targets.length ? meta.targets.map(t => `${t.label} (${t.model})`).join(', ') : h('a', { href: '#/models' }, 'Connect your own LLM')),
         row(true, 'Rule-based code scanner', '21 line rules and 4 whole-file checks for JavaScript, TypeScript and Python'),
         row(meta.scanners.eslint, 'ESLint security plugin', meta.scanners.eslint ? 'Installed: runs on JavaScript' : 'Run npm install in api/'),
         row(meta.evidenceSource === 'wikipedia', 'Evidence source', meta.evidenceSource === 'wikipedia'
@@ -25,12 +25,12 @@ export async function settingsPage({ el }) {
           ['lock', 'You choose what is sent', 'Only the text or code you paste is processed. The browser extension sends only the text you select, and only when you click Verify.'],
           ['clock', `Deleted after ${meta.retentionDays} days`, 'Checks and code audits are removed automatically. You can delete a check at any time.'],
           ['shield', 'Safe link fetching', 'Citation links are fetched only from public internet addresses, never internal networks.'],
-          ['target', 'Red-teaming only on approved models', 'The lab tests only models the operator configured. Users cannot point it at other systems.'],
+          ['target', 'Your own models stay yours', 'API keys are stored encrypted and never shown again. Only you can use the models you connect, and unsafe network addresses are blocked.'],
           ['users', 'Accessible and bilingual', 'Keyboard and screen-reader friendly, dark mode, verdicts in English and Hindi.'],
         ].map(([i, t, d]) => h('div.row', { style: { alignItems: 'flex-start', gap: '12px' } }, h('span.badge.info', icon(i)), h('div', h('b', t), h('div.small.muted', d))))))),
-    h('div.card.mt', h('div.card-head', h('h2', 'Connect free or paid models'), h('span.sub', 'Edit api/.env, then restart the server')),
+    h('div.card.mt', h('div.card-head', h('h2', 'Models for everyone on this server'), h('span.sub', 'For whoever runs the server: edit api/.env, then restart')),
       h('div.card-body',
-        h('p.small', 'Any OpenAI-compatible API works. Use a different model family for the judge than for the model under test.'),
+        h('p.small', 'To test your own model you do not need this: use ', h('a', { href: '#/models' }, 'Connect your LLM'), '. Any OpenAI-compatible API works. Use a different model family for the judge than for the model under test.'),
         code(`# Judge (example: Gemini, free tier)
 JUDGE_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 JUDGE_API_KEY=your-gemini-key

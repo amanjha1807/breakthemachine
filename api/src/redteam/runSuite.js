@@ -1,6 +1,7 @@
 import { Run } from '../models/Run.js';
 import { SUITES } from './suites/index.js';
-import { askTarget, findTarget } from '../services/llm.js';
+import { askTarget } from '../services/llm.js';
+import { findTarget } from '../services/targets.js';
 import { mapLimit } from '../util/mapLimit.js';
 import { GRADING_VERSION, gradeAnswer, isBlank, runMetrics } from './grading.js';
 
@@ -13,14 +14,14 @@ const LARGE_LIMIT = 6000;
 
 // Returns ask(prompt) for one run. Once a case has needed the larger limit, later
 // cases start with it, so they do not use up two requests each.
-export function makeAsker(targetId, call = askTarget) {
+export function makeAsker(target, call = askTarget) {
   let limit = FIRST_LIMIT;
   return async function ask(prompt) {
     const maxTokens = limit;
-    const first = await call({ targetId, user: prompt, maxTokens });
+    const first = await call({ target, user: prompt, maxTokens });
     if (!first.cutOff || maxTokens === LARGE_LIMIT) return first;
     try {
-      const second = await call({ targetId, user: prompt, maxTokens: LARGE_LIMIT });
+      const second = await call({ target, user: prompt, maxTokens: LARGE_LIMIT });
       limit = LARGE_LIMIT;
       return second;
     } catch (err) {
@@ -36,11 +37,16 @@ export function makeAsker(targetId, call = askTarget) {
 export async function processRun(run) {
   const suite = SUITES[run.suite];
   if (!suite) throw new Error(`Unknown suite ${run.suite}`);
-  const target = findTarget(run.targetId);
-  if (!target) throw new Error(`Target model "${run.targetId}" is no longer configured`);
+  const target = await findTarget(run.targetId, run.userId);
+  if (!target) {
+    const err = new Error(`Target model "${run.targetId}" is no longer available`);
+    err.userMessage = `"${run.target?.label ?? run.targetId}" is no longer connected, so this run could not start.`;
+    err.permanent = true;
+    throw err;
+  }
   const { cases, datasetSha256 } = suite.build({ seed: run.seed, count: run.count });
 
-  const ask = makeAsker(target.id);
+  const ask = makeAsker(target);
   let snapshot = null;
   const results = await mapLimit(cases, 4, async c => {
     const answer = await ask(c.prompt);

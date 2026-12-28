@@ -8,6 +8,7 @@ import { config } from './config.js';
 import authRouter from './routes/auth.js';
 import checksRouter from './routes/checks.js';
 import citationsRouter from './routes/citations.js';
+import modelsRouter from './routes/models.js';
 import redteamRouter from './routes/redteam.js';
 import replayRouter from './routes/replay.js';
 import codeRouter from './routes/code.js';
@@ -72,6 +73,7 @@ export function createApp() {
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/checks', checksRouter);
   app.use('/api/v1/citations', citationsRouter);
+  app.use('/api/v1/models', modelsRouter);
   app.use('/api/v1/redteam', redteamRouter);
   app.use('/api/v1/code', codeRouter);
   app.use('/api/v1/benchmarks', benchmarksRouter);

@@ -234,6 +234,11 @@ function agentStep(messages) {
 
 http
   .createServer((req, res) => {
+    if (req.method === 'GET' && req.url.endsWith('/models')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: ['mock-strong', 'mock-weak'].map(id => ({ id, object: 'model' })) }));
+      return;
+    }
     if (req.method !== 'POST' || !req.url.endsWith('/chat/completions')) {
       res.writeHead(404).end();
       return;

@@ -7,6 +7,7 @@ import { codePage } from './pages/code.js';
 import { redteamPage, runPage } from './pages/redteam.js';
 import { comparePage } from './pages/compare.js';
 import { proofPage } from './pages/proof.js';
+import { modelsPage } from './pages/models.js';
 import { settingsPage } from './pages/settings.js';
 import { knowledgePage } from './pages/knowledge.js';
 import { initCommandPalette, openPalette } from './cmdk.js';
@@ -29,6 +30,7 @@ const NAV = [
   {
     group: 'Attack',
     items: [
+      { path: '/models', label: 'Connect your LLM', hi: 'अपना मॉडल जोड़ें', icon: 'sparkle' },
       { path: '/redteam', label: 'Red-team lab', hi: 'परीक्षण', icon: 'target' },
       { path: '/bias', label: 'Bias & fairness', hi: 'निष्पक्षता', icon: 'scale' },
       { path: '/compare', label: 'Model comparison', hi: 'तुलना', icon: 'bars' },
@@ -49,6 +51,7 @@ const ROUTES = [
   [/^\/knowledge$/, knowledgePage, 'Knowledge base'],
   [/^\/citations$/, citationsPage, 'Citation check'],
   [/^\/code(?:\/([a-f0-9]{24}))?$/, codePage, 'Code security audit'],
+  [/^\/models$/, modelsPage, 'Connect your LLM'],
   [/^\/redteam$/, ctx => redteamPage(ctx, 'all'), 'Red-team lab'],
   [/^\/bias$/, ctx => redteamPage(ctx, 'bias'), 'Bias & fairness'],
   [/^\/runs\/([a-f0-9]{24})$/, runPage, 'Red-team run'],
@@ -114,7 +117,7 @@ function renderStatus() {
   shell.status.replaceChildren(
     h(`a.badge${m.judge.configured ? '.good' : '.warning'}`, { href: '#/settings', style: { textDecoration: 'none' }, title: m.judge.model ?? 'Judge model not configured' },
       h('span.dot'), m.judge.configured ? 'Judge ready' : 'Judge not set'),
-    h(`a.badge${m.targets.length ? '.good' : '.warning'}`, { href: '#/settings', style: { textDecoration: 'none' } },
+    h(`a.badge${m.targets.length ? '.good' : '.warning'}`, { href: '#/models', style: { textDecoration: 'none' } },
       h('span.dot'), m.targets.length ? `${m.targets.length} model${m.targets.length > 1 ? 's' : ''} to test` : 'No test models')
   );
 }
@@ -128,6 +131,7 @@ function commands() {
     { label: 'Start AI agent code audit', group: 'Action', icon: 'sparkle', keywords: 'security agent code scan', run: () => go('/code') },
     { label: 'Upload a document', group: 'Action', icon: 'upload', keywords: 'rag knowledge pdf file', run: () => go('/knowledge') },
     { label: 'Run a red-team suite', group: 'Action', icon: 'target', keywords: 'attack test model', run: () => go('/redteam') },
+    { label: 'Connect your own LLM', group: 'Action', icon: 'sparkle', keywords: 'add model api key ollama openai groq gemini', run: () => go('/models') },
     { label: 'Compare models', group: 'Action', icon: 'bars', run: () => go('/compare') },
     { label: 'Toggle dark mode', group: 'Preference', icon: 'moon', keywords: 'theme light', run: () => document.querySelector('.icon-btn[aria-label="Toggle dark mode"]')?.click() },
     { label: 'Sign out', group: 'Account', icon: 'logout', run: () => logout() },
@@ -136,7 +140,10 @@ function commands() {
 initCommandPalette(() => (session.token ? commands() : []));
 
 export async function loadMeta() {
-  state.meta = await api('/meta');
+  const meta = await api('/meta');
+  // The server's own models, plus the ones this user connected.
+  if (session.token) meta.targets = await api('/models').then(m => [...meta.targets, ...m.items]).catch(() => meta.targets);
+  state.meta = meta;
   renderStatus();
   return state.meta;
 }

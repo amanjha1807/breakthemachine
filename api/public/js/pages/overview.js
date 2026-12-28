@@ -27,7 +27,7 @@ export async function overviewPage({ el, meta }) {
     el.append(h('div', { style: { marginBottom: '16px' } },
       alertBox('warning', 'Finish setup to use every feature',
         !meta.judge.configured ? 'The judge model is not configured, so fact and citation checks cannot run. ' : '',
-        meta.targets.length === 0 ? 'No model under test is configured, so the red-team lab cannot run. ' : '',
+        meta.targets.length === 0 ? h('span', 'There is no model to test yet, so the red-team lab cannot run. ', h('a', { href: '#/models' }, 'Connect your own LLM'), '. ') : '',
         h('a', { href: '#/settings' }, 'See setup steps'))));
   }
 

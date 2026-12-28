@@ -1,7 +1,7 @@
 import { api, download } from '../api.js';
 import { h, icon, busy, toast, alertBox, empty, statusBadge, oracleBadge, when, pct, pp, pval, ci } from '../dom.js';
 import { rateBars, pairBars, SERIES } from '../charts.js';
-import { go, onLeave } from '../app.js';
+import { go, onLeave, query } from '../app.js';
 import { replayVerifier } from '../replay.js';
 import { richText } from '../richtext.js';
 import { changedPart, decisionText, explainCase, groupPairs, isBlank } from '../caseText.js';
@@ -28,7 +28,7 @@ export async function redteamPage({ el, meta }, mode) {
   const { suites, targets } = await api('/redteam/suites');
   const shown = suites.filter(s => (bias ? BIAS.has(s.id) : true));
   if (targets.length === 0) {
-    el.append(h('div', { style: { marginBottom: '16px' } }, alertBox('warning', 'No model under test is configured', 'Set TARGET_MODEL (or TARGETS for several models) in api/.env and restart. ', h('a', { href: '#/settings' }, 'Setup steps'))));
+    el.append(h('div', { style: { marginBottom: '16px' } }, alertBox('warning', 'There is no model to test yet', 'Connect one in about a minute. ', h('a', { href: '#/models' }, 'Connect your own LLM'))));
   }
 
   let selected = shown[0]?.id;
@@ -42,7 +42,9 @@ export async function redteamPage({ el, meta }, mode) {
   const count = h('input', { type: 'number', id: 'count', min: 5, max: 60, value: '20' });
   const countHint = h('span.hint');
   const seed = h('input', { type: 'number', id: 'seed', min: 0, max: 1000000000, value: '42' });
-  const modelBoxes = targets.map((t, i) => h('label.check', h('input', { type: 'checkbox', value: t.id, checked: i === 0 }), h('span', h('b', t.label), h('span.small.muted', ` · ${t.model}`))));
+  // A link from "Connect your LLM" names the model to tick.
+  const wanted = targets.find(t => t.id === query().get('model')) ?? targets[0];
+  const modelBoxes = targets.map(t => h('label.check', h('input', { type: 'checkbox', value: t.id, checked: t === wanted }), h('span', h('b', t.label), h('span.small.muted', ` · ${t.model}`), t.mine ? h('span.badge.info', { style: { marginLeft: '6px' } }, 'Yours') : null)));
   const submit = h('button.btn', { type: 'submit', disabled: targets.length === 0 }, icon('play'), 'Start run');
   function select(id) {
     selected = id;
@@ -56,7 +58,7 @@ export async function redteamPage({ el, meta }, mode) {
     h('div.card-body',
       h('div.grid.g3', cards),
       h('div.grid.g2.mt',
-        h('div', h('div.field', h('b', 'Models under test')), h('div.stack.mt-s', { style: { gap: '6px' } }, modelBoxes.length ? modelBoxes : h('span.small.muted', 'None configured'))),
+        h('div', h('div.field', h('b', 'Models under test')), h('div.stack.mt-s', { style: { gap: '6px' } }, modelBoxes.length ? modelBoxes : h('span.small.muted', 'None yet'), h('div.mt-s', h('a.btn.secondary.sm', { href: '#/models' }, icon('sparkle'), 'Connect your own LLM')))),
         h('div.form-row',
           h('label.field', { for: 'count' }, 'Size', countHint, count),
           h('label.field', { for: 'seed' }, 'Seed', h('span.hint', 'Same seed = same test cases'), seed))),

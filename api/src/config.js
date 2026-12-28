@@ -29,6 +29,10 @@ const Env = z.object({
   // {"id","label","baseUrl","apiKey","model"}. Example in .env.example.
   TARGETS: z.string().default(''),
 
+  // May users connect models on this computer or its network (Ollama, LM Studio)?
+  // 'auto' = yes, except in production, where it would open the server's own network.
+  ALLOW_LOCAL_MODELS: z.enum(['auto', 'true', 'false']).default('auto'),
+
   // Evidence: 'wikipedia' (live, default) or 'offline' (small bundled set, demos only).
   EVIDENCE_SOURCE: z.enum(['wikipedia', 'offline']).default('wikipedia'),
   // Wikimedia asks clients to include contact details in the User-Agent.
@@ -59,8 +63,8 @@ if (
   console.warn('Warning: JUDGE_MODEL equals TARGET_MODEL. Use a different model family for the judge.');
 }
 
-// The models the red-team lab may test. Only the operator decides this list,
-// so users can never point the lab at a URL of their choice.
+// The models that every user of the red-team lab can test. Users can also connect
+// their own (routes/models.js); those addresses are checked in net/modelUrl.js.
 const Target = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/, 'id: lowercase letters, digits and dashes'),
   label: z.string().min(1).max(60),
@@ -111,4 +115,5 @@ export const config = {
   isProd: env.NODE_ENV === 'production',
   allowedOrigins: env.ALLOWED_ORIGINS.split(',').map(s => s.trim()).filter(Boolean),
   targets: parseTargets(),
+  allowLocalModels: env.ALLOW_LOCAL_MODELS === 'auto' ? env.NODE_ENV !== 'production' : env.ALLOW_LOCAL_MODELS === 'true',
 };

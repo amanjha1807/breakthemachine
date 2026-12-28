@@ -5,6 +5,7 @@ import { RunCreate, RunBatch } from '../schemas.js';
 import { Run } from '../models/Run.js';
 import { SUITES } from '../redteam/suites/index.js';
 import { config } from '../config.js';
+import { listTargets } from '../services/targets.js';
 
 const router = Router();
 router.use(authenticate);
@@ -12,13 +13,14 @@ router.use(authenticate);
 const ownRun = req =>
   mongoose.isValidObjectId(req.params.id) ? { _id: req.params.id, userId: req.userId } : null;
 
-const publicTarget = t => ({ id: t.id, label: t.label, model: t.model });
 const headlineOf = run => (run.metrics && SUITES[run.suite]?.headline ? SUITES[run.suite].headline(run.metrics) : null);
 const withHeadline = run => ({ ...run, title: SUITES[run.suite]?.title ?? run.suite, headline: headlineOf(run) });
 
-router.get('/suites', (req, res) => {
+router.get('/suites', async (req, res, next) => {
+  const targets = await listTargets(req.userId).catch(next);
+  if (!targets) return;
   res.json({
-    targets: config.targets.map(publicTarget),
+    targets,
     suites: Object.entries(SUITES).map(([id, s]) => ({
       id,
       title: s.title,
@@ -36,19 +38,27 @@ async function checkQuota(userId, adding) {
   return used + adding <= config.DAILY_RUNS_PER_USER;
 }
 
-function unknownTargets(ids) {
-  return ids.filter(id => !config.targets.some(t => t.id === id));
+// Users can test the operator's models and the ones they connected themselves,
+// never another user's. The name is stored now, so a run shows it from the start.
+async function chosenTargets(ids, userId) {
+  const all = await listTargets(userId);
+  const chosen = ids.map(id => all.find(t => t.id === id));
+  const unknown = ids.filter((id, i) => !chosen[i]);
+  if (unknown.length) {
+    const err = new Error(all.length ? `Unknown target model(s): ${unknown.join(', ')}` : 'There is no model to test yet. Connect your own LLM first.');
+    err.status = 400;
+    throw err;
+  }
+  return chosen;
 }
+const newRun = (req, fields, t) => ({ userId: req.userId, ...fields, targetId: t.id, target: { id: t.id, label: t.label, model: t.model } });
 
-// The target models are fixed by the server operator in .env. Users cannot point
-// the lab at an arbitrary URL, so it can only test models the operator may test.
 router.post('/runs', async (req, res, next) => {
   try {
-    if (config.targets.length === 0) return res.status(503).json({ error: 'No target model is configured. Set TARGET_MODEL or TARGETS in api/.env.' });
     const { suite, seed, count, targetId } = RunCreate.parse(req.body);
-    if (unknownTargets([targetId]).length) return res.status(400).json({ error: `Unknown target model "${targetId}"` });
+    const [target] = await chosenTargets([targetId], req.userId);
     if (!(await checkQuota(req.userId, 1))) return res.status(429).json({ error: 'Daily limit reached. Try again later.' });
-    const run = await Run.create({ userId: req.userId, suite, seed, count, targetId });
+    const run = await Run.create(newRun(req, { suite, seed, count }, target));
     res.status(202).json({ id: run.id, status: run.status });
   } catch (err) {
     next(err);
@@ -59,10 +69,9 @@ router.post('/runs/batch', async (req, res, next) => {
   try {
     const { suite, seed, count, targetIds } = RunBatch.parse(req.body);
     const ids = [...new Set(targetIds)];
-    const bad = unknownTargets(ids);
-    if (bad.length) return res.status(400).json({ error: `Unknown target model(s): ${bad.join(', ')}` });
+    const targets = await chosenTargets(ids, req.userId);
     if (!(await checkQuota(req.userId, ids.length))) return res.status(429).json({ error: 'Daily limit reached. Try again later.' });
-    const runs = await Run.insertMany(ids.map(targetId => ({ userId: req.userId, suite, seed, count, targetId })));
+    const runs = await Run.insertMany(targets.map(t => newRun(req, { suite, seed, count }, t)));
     res.status(202).json({ ids: runs.map(r => r.id) });
   } catch (err) {
     next(err);
