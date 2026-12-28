@@ -201,7 +201,7 @@ function renderResult(c) {
             return h('tr',
               h('td', h('a', { href: ct.url, target: '_blank', rel: 'noopener noreferrer' }, ct.sourceTitle || ct.url), h('div.tiny.muted', ct.publishedAt ? `Published ${ct.publishedAt.slice(0, 10)}` : 'No publication date')),
               h('td', h(`span.badge.${kind}`, label), ct.limitations?.length ? h('div.tiny.muted.mt-s', ct.limitations.join(' ')) : null),
-              h('td.small', h('div.cell-clip', ct.matchedPassage ?? '–')));
+              h('td.small', h('div.cell-full', ct.matchedPassage ?? '–')));
           })))))
     : null;
 
