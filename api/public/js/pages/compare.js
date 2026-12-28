@@ -40,7 +40,7 @@ export async function comparePage({ el }) {
     h('label.field', { for: 'ccount' }, 'Size', count),
     h('div', { style: { alignSelf: 'end' } }, runAll))),
   h('div.mt', out));
-  if (targets.length < 2) out.append(alertBox('info', 'Add a second model to compare', 'List several models in TARGETS in api/.env (for example a Groq model and a Gemini model). ', h('a', { href: '#/settings' }, 'How')));
+  if (targets.length < 2) out.append(alertBox('info', 'Add a second model to compare', 'Then you can see them side by side, for example a Groq model and a Gemini model. ', h('a', { href: '#/models' }, 'Connect your own LLM')));
 
   const data = await api(`/redteam/compare?suite=${suite}`);
   if (!data.groups.length) {

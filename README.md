@@ -33,6 +33,14 @@ For local testing without keys, point the judge and targets at the mock server (
 
 No internet? `EVIDENCE_SOURCE=offline` uses a small bundled evidence set (demo only).
 
+## Connect your own LLM
+
+Sign in, open **Connect your LLM**, choose a provider, paste an API key and pick a model. The app sends one short question to check the connection, then the model appears in the red-team lab, bias tests and model comparison for that user only.
+
+- Works with any OpenAI-compatible API. Groq, Gemini, OpenRouter, OpenAI, Claude, Mistral, DeepSeek, Ollama and LM Studio are filled in already.
+- API keys are stored encrypted (AES-256-GCM, key derived from `JWT_SECRET`) and never sent back to the browser.
+- The server only calls public `https://` addresses. Models on your own computer or network are allowed too, unless `NODE_ENV=production` (see `ALLOW_LOCAL_MODELS` in `.env.example`).
+
 ## Use real models (free options)
 
 Any OpenAI-compatible API works: Groq, Gemini, OpenRouter, OpenAI, or local Ollama. Use a different model family for the judge than for the models under test. Example `.env`:

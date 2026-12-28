@@ -19,7 +19,7 @@ We use **MongoDB Atlas** (free M0 database) and **Render** (free web service, us
    | `MONGODB_URI` | the Atlas string from step 1 |
    | `ALLOWED_ORIGINS` | your Render URL, e.g. `https://breakthemachine.onrender.com` |
    | `JUDGE_BASE_URL`, `JUDGE_API_KEY`, `JUDGE_MODEL` | the model that grades answers (e.g. Gemini or Groq, free) |
-   | `TARGETS` | JSON list of models to red-team, see `api/.env.example` |
+   | `TARGETS` | optional JSON list of models that every user can red-team, see `api/.env.example`. Users can also connect their own on the site |
    | `GITHUB_TOKEN` | optional |
    `JWT_SECRET` is generated automatically.
 4. Click **Apply**. The first build takes about 5 minutes. Open the URL when it shows **Live**.

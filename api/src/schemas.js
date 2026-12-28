@@ -51,7 +51,17 @@ export const RunCreate = z
 
 // The same suite, seed and size on several models: the fair way to compare them.
 export const RunBatch = z
-  .object({ ...runFields, targetIds: z.array(z.string().max(40)).min(1).max(8) })
+  .object({ ...runFields, targetIds: z.array(z.string().max(40)).min(1).max(20) })
+  .strict();
+
+// A model that the user connects. Keys are sent in a header, so only plain characters.
+const address = {
+  baseUrl: z.string().trim().min(8).max(500),
+  apiKey: z.string().trim().max(500).regex(/^[\x21-\x7e]*$/, 'The API key cannot contain spaces or special characters. Copy it again.').default(''),
+};
+export const ModelAddress = z.object(address).strict();
+export const ModelConnect = z
+  .object({ ...address, model: z.string().trim().min(1).max(200), label: z.string().trim().max(60).default('') })
   .strict();
 
 export const CODE_LANGS = ['javascript', 'typescript', 'python', 'other'];
