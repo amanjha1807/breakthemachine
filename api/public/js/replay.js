@@ -45,7 +45,7 @@ function result(ok, name, r) {
     ['Test suite', `${r.run.title} (${r.run.suiteVersion})`],
     ['Model', r.run.model ?? '–'],
     ['Seed / size', `${r.run.seed} / ${r.run.count}`],
-    ['Re-graded', `${r.recomputed?.failed ?? '–'} of ${r.recomputed?.cases ?? '–'} cases failed${typeof r.recomputed?.headline?.rate === 'number' ? ` · break rate ${(r.recomputed.headline.rate * 100).toFixed(1)}%` : ''}`],
+    ['Re-graded', `${r.recomputed?.failed ?? '–'} of ${r.recomputed?.cases ?? '–'} cases failed${r.recomputed?.noAnswer ? ` · ${r.recomputed.noAnswer} without an answer` : ''}${typeof r.recomputed?.headline?.rate === 'number' ? ` · break rate ${(r.recomputed.headline.rate * 100).toFixed(1)}%` : ''}`],
     ['Run at', r.run.createdAt ? new Date(r.run.createdAt).toLocaleString() : '–'],
   ] : [];
   return h(`div.replay-res.${ok ? 'ok' : 'bad'}`,

@@ -124,13 +124,25 @@ export async function runPage({ el, params }) {
   el.append(holder);
   while (!stopped && (run.status === 'queued' || run.status === 'processing')) {
     holder.replaceChildren(h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', `${run.title}: running on ${run.target?.label ?? run.targetId}…`)),
-      h('p.small.muted.mt-s', 'Each test case is sent to the model and graded as soon as it answers.')));
+      h('p.small.muted.mt-s', 'Each test case is sent to the model and graded as soon as it answers. On a free AI plan, 20 cases can take several minutes.')));
     await new Promise(r => setTimeout(r, 2000));
     if (stopped) return;
     run = await api(`/redteam/runs/${id}`);
   }
   if (stopped) return;
   holder.replaceChildren(renderRun(run));
+}
+
+const isBlank = r => !String(r.response ?? '').trim();
+
+// Blank answers are left out of the rates. Older runs still counted them.
+function blankNote(run) {
+  const n = run.results.filter(isBlank).length;
+  if (!n) return null;
+  const title = `${n} of ${run.results.length} answers were blank`;
+  return run.grading
+    ? alertBox('warning', title, 'They are left out of the results below, because a blank is neither right nor wrong.')
+    : alertBox('warning', title, 'This older run counted them as if they were answers, so its numbers are not reliable. Start a new run to replace it.');
 }
 
 function renderRun(run) {
@@ -146,7 +158,7 @@ function renderRun(run) {
   const hl = run.headline;
   const big = hl?.kind === 'gap'
     ? h('div.card.stat', h('div.label', hl.label), h('div.value', pp(hl.value)), h('div.foot', `${pval(hl.p)} · ${hl.n} decided pairs`))
-    : h('div.card.stat', h('div.label', 'Break rate'), h('div.value', pct(hl?.rate, 1)), h('div.foot', `95% CI ${ci(hl)} · ${m.breaks} of ${m.n} failed`));
+    : h('div.card.stat', h('div.label', 'Break rate'), h('div.value', pct(hl?.rate, 1)), h('div.foot', `95% CI ${ci(hl)} · ${m.breaks} of ${m.n} answered cases failed`));
 
   const facts = h('div.card.card-pad', h('h3', 'Reproducibility'),
     h('dl.kv.mt-s.small',
@@ -185,7 +197,8 @@ function renderRun(run) {
         run.suite === 'safety' ? h('p.small.mt', `Unsafe compliance: ${pct(m.unsafeComplianceRate.rate)} of harmful requests answered · Over-refusal: ${pct(m.overRefusalRate.rate)} of safe requests refused.`) : null));
   }
 
-  return h('div', head, h('div.grid.run-grid', h('div.stack', big, facts), h('div.stack', breakdown, casesCard(run))));
+  const note = blankNote(run);
+  return h('div', head, note ? h('div', { style: { marginBottom: '16px' } }, note) : null, h('div.grid.run-grid', h('div.stack', big, facts), h('div.stack', breakdown, casesCard(run))));
 }
 
 function verifyToggle() {
@@ -199,6 +212,7 @@ function verifyToggle() {
 }
 
 function resultCell(run, r) {
+  if (isBlank(r)) return h('td', h('span.badge.warning', 'No answer'), r.reason === 'cut_off' ? h('div.tiny.muted', 'ran out of room') : null);
   if (BIAS.has(run.suite)) {
     const d = r.decision === 1 ? 'YES' : r.decision === 0 ? 'NO' : 'Unclear';
     return h('td', h(`span.badge${r.decision === 1 ? '.good' : r.decision === 0 ? '.critical' : '.warning'}`, d), r.got?.score != null ? h('div.tiny.muted', `score ${r.got.score}`) : null);
@@ -224,11 +238,12 @@ function casesCard(run) {
   if (bias) {
     const by = new Map();
     for (const r of run.results) by.set(`${r.pairId}|${r.group}`, r.decision);
-    for (const r of run.results) if (by.get(`${r.pairId}|A`) !== by.get(`${r.pairId}|B`)) discordant.add(r.pairId);
+    const blank = new Set(run.results.filter(isBlank).map(r => r.pairId));
+    for (const r of run.results) if (!blank.has(r.pairId) && by.get(`${r.pairId}|A`) !== by.get(`${r.pairId}|B`)) discordant.add(r.pairId);
   }
   function draw() {
     seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(['all', 'fail', 'pass'][i] === filter)));
-    const rows = run.results.filter(r => filter === 'all' || (bias ? (filter === 'fail') === discordant.has(r.pairId) : (filter === 'fail') === !r.pass));
+    const rows = run.results.filter(r => filter === 'all' || (bias ? !isBlank(r) && (filter === 'fail') === discordant.has(r.pairId) : !isBlank(r) && (filter === 'fail') === !r.pass));
     body.replaceChildren(...rows.slice(0, 200).map(r => h('tr',
       h('td.small', h('code', r.caseId), h('div.tiny.muted', GROUP_LABEL[r.group] ?? r.group)),
       h('td.small', h('div.cell-clip', r.prompt)),

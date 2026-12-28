@@ -84,8 +84,8 @@ export async function chatJson({ system, messages, maxTokens = 1200 }) {
 }
 
 // Plain-text call to a model under test. No system prompt, so we test the
-// model as a normal user would meet it.
-export async function askTarget({ targetId = 'default', user, maxTokens = 400 }) {
+// model as a normal user would meet it. cutOff: the answer hit the output limit.
+export async function askTarget({ targetId = 'default', user, maxTokens }) {
   const target = findTarget(targetId);
   if (!target) throw new Error(`Unknown target model "${targetId}"`);
   const res = await targetClients.get(target.id).complete({
@@ -96,6 +96,7 @@ export async function askTarget({ targetId = 'default', user, maxTokens = 400 })
   }).catch(err => { throw explain(err, target.model, 'tested'); });
   return {
     text: res.choices[0]?.message?.content ?? '',
+    cutOff: res.choices[0]?.finish_reason === 'length',
     snapshot: res.model ?? target.model,
   };
 }
