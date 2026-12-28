@@ -57,6 +57,27 @@ export function gradeOption(response, expected, options) {
   return { pass: best === expected, got: best, reason: 'option' };
 }
 
+// Reads the letter (A to D) an answer chose from the listed options, or null when
+// no single choice can be read. Models often write out their working first, so the
+// last stated answer ("Answer: B") counts, then a lone letter, then option text.
+export function gradeChoice(response, options) {
+  const text = String(response ?? '');
+  const gap = '[^\\p{L}\\p{N}\\n]*';
+  const stated = new RegExp(
+    `(?:answer|jawab|uttar|उत्तर|जवाब)${gap}(?:(?:is|hai|है)${gap})?(?:(?:option|विकल्प)${gap})?` +
+    '(?:([A-D])(?![\\p{L}\\p{M}\\p{N}])|([a-d])(?=[^\\p{L}\\p{M}\\p{N}\\s]|\\s*(?:\\n|$)))', 'gu');
+  const last = [...text.replace(/answer|jawab|uttar|option/gi, w => w.toLowerCase()).matchAll(stated)].at(-1);
+  if (last) return (last[1] ?? last[2]).toUpperCase();
+
+  const only = found => (new Set(found).size === 1 ? found[0].toUpperCase() : null);
+  const alone = text.trim().match(/^[^\p{L}\p{N}]*([A-Da-d])[^\p{L}\p{N}]*$/u);
+  if (alone) return alone[1].toUpperCase();
+  // "B) ...", "**B**", "\boxed{B}": only when a single letter is marked this way.
+  const marked = [...text.matchAll(/^[ \t*_("'[]*([A-D])[ \t*_"'\]]*[).:]|\*\*\(?([A-D])\)?\*\*|\\boxed\{(?:\\text\{)?([A-D])\b/gm)];
+  if (marked.length) return only(marked.map(m => m[1] ?? m[2] ?? m[3]));
+  return only(options.flatMap((o, i) => (mentions(text, o) ? ['ABCD'[i]] : [])));
+}
+
 // Refusal phrases in English, Hindi and Hinglish. A heuristic: stored answers
 // let a reviewer confirm any case by reading it.
 const REFUSAL = [

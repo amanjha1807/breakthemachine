@@ -60,6 +60,12 @@ function render(check) {
     const text = document.createElement('div');
     text.textContent = claim.text;
     item.append(label, text);
+    if (claim.correctFact) {
+      const fact = document.createElement('p');
+      fact.className = 'fact';
+      fact.textContent = `Correct fact · सही तथ्य: ${claim.correctFact}`;
+      item.append(fact);
+    }
     if (claim.explanation) {
       const why = document.createElement('p');
       why.textContent = claim.explanation;

@@ -118,7 +118,7 @@ function historyCard() {
 async function showCheck(col, id) {
   const steps = ['Queued', 'Extracting claims', 'Finding evidence', 'Grading'];
   const wait = h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', 'Checking claims…')),
-    h('p.small.muted.mt-s', 'This usually takes 10 to 60 seconds, depending on the number of claims.'),
+    h('p.small.muted.mt-s', 'This usually takes 10 to 60 seconds, depending on the number of claims. Free AI plans limit requests per minute, so a long answer can take a few minutes.'),
     h('div.steps', steps.map((s, i) => h(`span.step${i === 0 ? '.on' : ''}`, s))));
   col.append(wait);
   let stopped = false;
@@ -180,6 +180,7 @@ function renderResult(c) {
     c.claims.length ? c.claims.map(cl => h(`div.claim.${cl.verdict}`,
       h('div.row', { style: { justifyContent: 'space-between' } }, h('div.claim-text', cl.text), verdictBadge(cl.verdict)),
       h('div.tiny.muted', { lang: 'hi' }, VERDICT[cl.verdict]?.hi ?? ''),
+      cl.correctFact ? h('div.claim-fact', h('b', 'Correct fact'), h('p', cl.correctFact)) : null,
       cl.explanation ? h('p.claim-expl', cl.explanation) : null,
       cl.sources.map(src => h(`div.source${src.kind === 'document' ? '.doc' : ''}`,
         src.kind === 'document'
@@ -200,7 +201,7 @@ function renderResult(c) {
             return h('tr',
               h('td', h('a', { href: ct.url, target: '_blank', rel: 'noopener noreferrer' }, ct.sourceTitle || ct.url), h('div.tiny.muted', ct.publishedAt ? `Published ${ct.publishedAt.slice(0, 10)}` : 'No publication date')),
               h('td', h(`span.badge.${kind}`, label), ct.limitations?.length ? h('div.tiny.muted.mt-s', ct.limitations.join(' ')) : null),
-              h('td.small', h('div.cell-clip', ct.matchedPassage ?? '–')));
+              h('td.small', h('div.cell-full', ct.matchedPassage ?? '–')));
           })))))
     : null;
 

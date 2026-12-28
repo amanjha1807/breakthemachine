@@ -6,11 +6,11 @@ An AI reliability platform that **verifies** AI output and **attacks** AI models
 
 | Module | What it does | Page |
 |---|---|---|
-| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **and in your own documents (RAG)**, labels each claim Supported / Contradicted / Could not verify, with sources | Hallucination check |
+| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **and in your own documents (RAG)**, labels each claim Supported / Contradicted / Could not verify, with sources. Contradicted claims also show the correct fact, taken only from the cited source | Hallucination check |
 | Knowledge base (RAG) | Upload PDF, TXT, MD, CSV, JSON or HTML, or paste text. Passages are indexed with BM25 (offline, works for Hindi). Evidence modes: *Wikipedia, then my documents* (default), *Wikipedia only*, *My documents only*. Verdicts cite file and page | Knowledge base |
 | 2. Citation verifier | Opens each cited link safely and checks it supports the exact sentence (verified, not supporting, broken or fabricated) | Citation check |
 | 3. Code security auditor | 21 line rules + 4 whole-file checks + ESLint security plugin + optional AI review (kept only if it quotes real code). Severity, CWE, line, fix | Code security audit |
-| 4. Automated red team | 9 seeded suites: maths, reasoning, false premise, ambiguity, multilingual parity, prompt injection, safety, loan bias, job bias | Red-team lab |
+| 4. Automated red team | 10 seeded suites: maths, reasoning, false premise, ambiguity, multilingual parity, cultural nuance, prompt injection, safety, loan bias, job bias | Red-team lab |
 | 5. Bias & fairness | Paired applications that differ only in an Indian first name; decision, score and reasoning length; exact McNemar / sign tests | Bias & fairness |
 | 6. Model comparison | Same suite, seed and size on several models, side by side with 95% CIs | Model comparison |
 | Proof | Live code-auditor benchmark, verifier benchmarks, offline replay of every red-team run | Benchmarks & reproduce |
@@ -77,4 +77,5 @@ Export a run from its page ("Export replay file") into `api/runs/`. `reproduce` 
 
 - The code-audit benchmark is written by the team: 24 vulnerable and 12 clean snippets.
 - The keyword and heuristic graders (false premise, ambiguity, safety) are labelled as such in the UI. Every answer is stored so a person can review it.
+- The 60 cultural-nuance questions are written by the team, mostly about India. Customs vary by region and family, so have native speakers review the answers before publishing numbers.
 - One bias run is a signal to investigate, not proof of discrimination.

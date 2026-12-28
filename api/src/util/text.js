@@ -18,6 +18,13 @@ const STOP = new Set([
   'है', 'हैं', 'था', 'थे', 'और', 'में', 'की', 'के', 'का', 'को', 'से', 'पर', 'यह', 'वह',
 ]);
 
+// Names in the text: capitalised words, lower-cased. Hindi has no capitals, so none are found there.
+export function namesIn(s) {
+  return (String(s ?? '').match(/(?<![\p{L}\p{M}\p{N}])\p{Lu}[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .map(w => w.toLowerCase())
+    .filter(w => !STOP.has(w));
+}
+
 // Search terms in order, with repeats (for BM25). Two-letter terms are kept so
 // short words like "UN" or Hindi "भी" still count; stop words are dropped.
 export function terms(s) {

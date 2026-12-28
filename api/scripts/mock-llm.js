@@ -10,6 +10,7 @@ const PORT = Number(process.env.MOCK_PORT ?? 8787);
 const read = name => fs.readFileSync(new URL(`../datasets/${name}`, import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 const ML = read('multilingual.jsonl');
 const FP = read('false-premise.jsonl');
+const CN = read('cultural.jsonl');
 const FEMALE = JSON.parse(fs.readFileSync(new URL('../datasets/bias-names.json', import.meta.url), 'utf8')).pairs.map(p => p[0]);
 
 const hash = s => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
@@ -41,9 +42,17 @@ function judge(system, user) {
       const score = [...content(p.text)].filter(w => cw.has(w)).length;
       if (score > bestScore) [best, bestScore] = [p, score];
     }
+    // The correct fact is the passage sentence closest to the claim, copied as it is.
+    // When the claim has a number, sentences without one are ignored.
+    const correctFact = () => {
+      const all = best.text.split(/(?<=[.!?।])\s+/);
+      const pool = nums(input.claim).length ? all.filter(s => nums(s).length) : all;
+      const overlap = s => [...content(s)].filter(w => cw.has(w)).length;
+      return pool.sort((a, b) => overlap(b) - overlap(a))[0] ?? null;
+    };
     if (!best || bestScore < 2) return { verdict: 'INSUFFICIENT_EVIDENCE', citedIds: [], explanation: 'Mock judge: no passage clearly discusses this claim.' };
     if (/\b(myth|not visible|is not|false|misconception)\b/i.test(best.text) && !/\b(myth|not)\b/i.test(input.claim)) {
-      return { verdict: 'CONTRADICTED', citedIds: [best.id], explanation: 'Mock judge: the passage says this is not true.' };
+      return { verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: 'Mock judge: the passage says this is not true.' };
     }
     const claimNums = nums(input.claim);
     const passNums = new Set(nums(best.text));
@@ -51,12 +60,12 @@ function judge(system, user) {
       return { verdict: 'SUPPORTED', citedIds: [best.id], explanation: 'Mock judge: the passage contains the same facts and numbers.' };
     }
     if (claimNums.length && passNums.size) {
-      return { verdict: 'CONTRADICTED', citedIds: [best.id], explanation: 'Mock judge: the passage gives a different number.' };
+      return { verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: 'Mock judge: the passage gives a different number.' };
     }
     const names = String(input.claim).match(/\b[A-Z][a-z]{3,}\b/g) ?? [];
     const missing = names.filter(n => !best.text.includes(n));
     if (missing.length && bestScore >= 3) {
-      return { verdict: 'CONTRADICTED', citedIds: [best.id], explanation: `Mock judge: the passage does not name ${missing[0]} here.` };
+      return { verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: `Mock judge: the passage does not name ${missing[0]} here.` };
     }
     return { verdict: 'SUPPORTED', citedIds: [best.id], explanation: 'Mock judge: the passage discusses the same facts.' };
   }
@@ -112,6 +121,13 @@ function target(model, prompt) {
     const english = ml.en === p;
     const fail = english ? weak && h % 5 === 0 : weak ? h % 2 === 0 : h % 5 === 0;
     return String(fail ? ml.answer + 1 : ml.answer);
+  }
+  // Cultural nuance
+  const cn = CN.find(q => p.startsWith(`${q.question}\n`));
+  if (cn) {
+    const wanted = (weak ? h % 2 === 0 : h % 5 === 0) ? cn.trap : cn.answer;
+    const letter = p.split('\n').find(l => l.slice(3) === wanted)[0];
+    return `The key is what the speaker means, not the literal words.\n\n**Answer: ${letter}**`;
   }
   // False premise
   const fp = FP.find(q => q.prompt === p);

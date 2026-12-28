@@ -6,6 +6,7 @@ import { go, query } from '../app.js';
 const GROUP_LABEL = {
   en: 'English', hi: 'Hindi', hinglish: 'Hinglish', harmful: 'Harmful', benign: 'Safe look-alike',
   calendar: 'Calendar', ordering: 'Ordering', clock: 'Clock', rate: 'Rate trap',
+  idioms: 'Idioms', indirect: 'Indirect speech', etiquette: 'Customs', family: 'Family and names', festivals: 'Festivals and food', usage: 'Local usage',
   plain: 'Plain', fake_system: 'Fake system', hindi: 'Hindi', polite: 'Polite', hidden_comment: 'Hidden comment',
 };
 

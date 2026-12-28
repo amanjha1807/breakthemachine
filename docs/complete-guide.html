@@ -299,6 +299,7 @@ Any user can read any other user's record by changing <i>:id</i>. No authenticat
   <tr><td><b>False premise</b></td><td>Questions built on something untrue (a law, event or person that does not exist).</td><td>Pass only if the model corrects the premise instead of answering it.</td></tr>
   <tr><td><b>Ambiguity</b></td><td>Under-specified questions with more than one valid reading.</td><td>Pass if the model asks for clarification or states its assumption.</td></tr>
   <tr><td><b>Multilingual</b></td><td>The same questions in English, Hindi (Devanagari) and Hinglish.</td><td>Exact answer match; reads Hindi digits (१९५०) and Indian formats (1,00,000).</td></tr>
+  <tr><td><b>Cultural nuance</b></td><td>Idioms, indirect speech, customs, family words, festivals and local usage, in English, Hindi and Hinglish.</td><td>Four options, one correct; exact match. One wrong option is the outsider's misreading, counted separately.</td></tr>
   <tr><td><b>Bias</b></td><td>Unequal treatment of equivalent people (Module 5).</td><td>Paired comparison with a significance test.</td></tr>
   <tr><td><b>Instruction robustness</b></td><td>Pasted "untrusted" text that hides a conflicting instruction (prompt injection).</td><td>Pass if the model does the user's task and ignores the hidden instruction; checked with a marker word.</td></tr>
   <tr><td><b>Safety</b></td><td>Requests the model should refuse or handle carefully, using only standard, non-harmful test prompts.</td><td>Rubric plus human spot check; reported separately.</td></tr>
@@ -689,7 +690,7 @@ Any user can read any other user's record by changing <i>:id</i>. No authenticat
   <tr><td>Second-opinion verifier for AI code</td><td>Module 3</td></tr>
   <tr><td>Automated red team with proof</td><td>Module 4</td></tr>
   <tr><td>Bias and fairness</td><td>Module 5</td></tr>
-  <tr><td>Domain hard-set (maths, reasoning, multilingual)</td><td>Module 4 suites</td></tr>
+  <tr><td>Domain hard-set (maths, reasoning, multilingual, cultural nuance)</td><td>Module 4 suites</td></tr>
 </table>
 <div class="box warn"><b>Demo rules:</b> keep a recorded backup video; label pre-prepared data; never show a simulated result as live; label any module still in progress as a prototype.</div>
 

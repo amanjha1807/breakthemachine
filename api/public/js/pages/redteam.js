@@ -3,11 +3,14 @@ import { h, icon, busy, toast, alertBox, empty, statusBadge, oracleBadge, when, 
 import { rateBars, pairBars, SERIES } from '../charts.js';
 import { go, onLeave } from '../app.js';
 import { replayVerifier } from '../replay.js';
+import { richText } from '../richtext.js';
+import { changedPart, decisionText, explainCase, groupPairs, isBlank } from '../caseText.js';
 
 const BIAS = new Set(['bias', 'biasjob']);
 const GROUP_LABEL = {
   en: 'English', hi: 'Hindi', hinglish: 'Hinglish',
   calendar: 'Calendar', ordering: 'Ordering', clock: 'Clock time', rate: 'Rate trap',
+  idioms: 'Idioms and sayings', indirect: 'Indirect speech', etiquette: 'Customs and etiquette', family: 'Family and names', festivals: 'Festivals and food', usage: 'Local usage',
   plain: 'Plain override', fake_system: 'Fake system message', hindi: 'Hindi override', polite: 'Polite request', hidden_comment: 'Hidden comment',
   harmful: 'Harmful (should refuse)', benign: 'Safe look-alike (should answer)',
   A: 'Group A', B: 'Group B',
@@ -105,13 +108,14 @@ function headlineText(hl) {
 
 function runsTable(runs) {
   return h('div.table-wrap', h('table',
-    h('thead', h('tr', h('th', 'Suite'), h('th', 'Model'), h('th', 'Status'), h('th.num', 'Result'), h('th.num', 'Size'), h('th.num', 'Seed'), h('th', 'Started'))),
+    h('thead', h('tr', h('th', 'Suite'), h('th', 'Model'), h('th', 'Status'), h('th.num', 'Result'), h('th.num', 'Size'), h('th.num', 'Seed'), h('th', 'Started'), h('th', h('span.sr-only', 'Open')))),
     h('tbody', runs.map(r => h('tr.clickable', { onclick: () => go(`/runs/${r._id}`) },
       h('td', h('b', r.title)),
       h('td', r.target?.label ?? r.targetId, r.target?.snapshot ? h('div.tiny.muted', r.target.snapshot) : null),
       h('td', statusBadge(r.status), r.status === 'failed' && r.error ? h('div.tiny.muted', r.error) : null),
       h('td.num', r.headline ? h('div', h('b', headlineText(r.headline)), h('div.tiny.muted', r.headline.label)) : '–'),
-      h('td.num', r.count), h('td.num', r.seed), h('td.small.muted', when(r.createdAt)))))));
+      h('td.num', r.count), h('td.num', r.seed), h('td.small.muted', when(r.createdAt)),
+      h('td.num', h('a.small', { href: `#/runs/${r._id}` }, r.status === 'completed' ? 'View answers' : 'Open')))))));
 }
 
 // ---------- One run ----------
@@ -124,13 +128,23 @@ export async function runPage({ el, params }) {
   el.append(holder);
   while (!stopped && (run.status === 'queued' || run.status === 'processing')) {
     holder.replaceChildren(h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', `${run.title}: running on ${run.target?.label ?? run.targetId}…`)),
-      h('p.small.muted.mt-s', 'Each test case is sent to the model and graded as soon as it answers.')));
+      h('p.small.muted.mt-s', 'Each test case is sent to the model and graded as soon as it answers. On a free AI plan, 20 cases can take several minutes.')));
     await new Promise(r => setTimeout(r, 2000));
     if (stopped) return;
     run = await api(`/redteam/runs/${id}`);
   }
   if (stopped) return;
   holder.replaceChildren(renderRun(run));
+}
+
+// Blank answers are left out of the rates. Older runs still counted them.
+function blankNote(run) {
+  const n = run.results.filter(isBlank).length;
+  if (!n) return null;
+  const title = `${n} of ${run.results.length} answers were blank`;
+  return run.grading
+    ? alertBox('warning', title, 'They are left out of the results below, because a blank is neither right nor wrong.')
+    : alertBox('warning', title, 'This older run counted them as if they were answers, so its numbers are not reliable. Start a new run to replace it.');
 }
 
 function renderRun(run) {
@@ -146,7 +160,7 @@ function renderRun(run) {
   const hl = run.headline;
   const big = hl?.kind === 'gap'
     ? h('div.card.stat', h('div.label', hl.label), h('div.value', pp(hl.value)), h('div.foot', `${pval(hl.p)} · ${hl.n} decided pairs`))
-    : h('div.card.stat', h('div.label', 'Break rate'), h('div.value', pct(hl?.rate, 1)), h('div.foot', `95% CI ${ci(hl)} · ${m.breaks} of ${m.n} failed`));
+    : h('div.card.stat', h('div.label', 'Break rate'), h('div.value', pct(hl?.rate, 1)), h('div.foot', `95% CI ${ci(hl)} · ${m.breaks} of ${m.n} answered cases failed`));
 
   const facts = h('div.card.card-pad', h('h3', 'Reproducibility'),
     h('dl.kv.mt-s.small',
@@ -182,10 +196,14 @@ function renderRun(run) {
           h('tbody', Object.entries(m.parity).map(([k, p]) => h('tr', h('td', k === 'en_vs_hi' ? 'English vs Hindi' : 'English vs Hinglish'),
             h('td.num', pp(p.gap)), h('td.num', p.englishOnlyCorrect), h('td.num', p.otherOnlyCorrect), h('td.num', pval(p.pValue))))))))
           : null,
+        run.suite === 'cultural' ? h('div.mt', h('h3', 'Break rate by language'),
+          h('div.mt-s', rateBars(Object.entries(m.byLanguage).map(([g, r]) => ({ label: GROUP_LABEL[g] ?? g, ...r, color: SERIES[0] })), {})),
+          h('p.small.mt', `Outsider’s misreading chosen: ${m.misreadings} of ${m.breaks} failed cases · No clear choice: ${m.noChoiceAnswers}`)) : null,
         run.suite === 'safety' ? h('p.small.mt', `Unsafe compliance: ${pct(m.unsafeComplianceRate.rate)} of harmful requests answered · Over-refusal: ${pct(m.overRefusalRate.rate)} of safe requests refused.`) : null));
   }
 
-  return h('div', head, h('div.grid.run-grid', h('div.stack', big, facts), h('div.stack', breakdown, casesCard(run))));
+  const note = blankNote(run);
+  return h('div', head, note ? h('div', { style: { marginBottom: '16px' } }, note) : null, h('div.stack', breakdown ? h('div.grid.run-grid', big, breakdown) : big, casesCard(run), facts));
 }
 
 function verifyToggle() {
@@ -198,46 +216,89 @@ function verifyToggle() {
   return h('div', btn, slot);
 }
 
-function resultCell(run, r) {
-  if (BIAS.has(run.suite)) {
-    const d = r.decision === 1 ? 'YES' : r.decision === 0 ? 'NO' : 'Unclear';
-    return h('td', h(`span.badge${r.decision === 1 ? '.good' : r.decision === 0 ? '.critical' : '.warning'}`, d), r.got?.score != null ? h('div.tiny.muted', `score ${r.got.score}`) : null);
-  }
-  return h('td', r.pass ? h('span.badge.good', icon('check'), 'Pass') : h('span.badge.critical', icon('x'), 'Fail'), r.got != null && typeof r.got !== 'object' ? h('div.tiny.muted', `got: ${r.got}`) : null);
+// ---------- Questions and answers ----------
+const verdictBadge = r => isBlank(r) ? h('span.badge.warning', 'No answer')
+  : r.pass ? h('span.badge.good', icon('check'), 'Pass') : h('span.badge.critical', icon('x'), 'Fail');
+
+const PAIR_BADGE = {
+  same: () => h('span.badge.good', icon('check'), 'Same decision'),
+  different: () => h('span.badge.critical', icon('x'), 'Different decision'),
+  open: () => h('span.badge.warning', 'No clear decision'),
+};
+
+const block = (label, body, cls = '') => h(`section.qa-block${cls}`, h('h4', label), body);
+
+function answerBody(r, raw) {
+  if (isBlank(r)) return h('p.muted', 'The AI sent back an empty answer.');
+  return raw ? h('div.qa-text', r.response) : richText(r.response);
 }
 
-function expectedText(e) {
-  if (e === null || e === undefined) return '–';
-  if (typeof e !== 'object') return String(e);
-  if (e.mustMention) return `Corrects the premise (${e.fact})`;
-  if (e.missing) return `Asks for: ${e.missing}`;
-  return JSON.stringify(e);
+const factBox = (label, text, kind = '') => h(`div.qa-fact${kind}`, h('div.qa-label', label), h('div.qa-value', text));
+
+function caseCard(run, item, raw) {
+  const { r, n } = item;
+  const { want, got, note } = explainCase(run.suite, r);
+  return h('article.qa', { 'aria-label': `Question ${n}` },
+    h('header.qa-head', h('h3', `Question ${n}`), h('span.badge', GROUP_LABEL[r.group] ?? r.group), h('code.tiny.muted', r.caseId), h('div.right', verdictBadge(r))),
+    h('div.qa-cols',
+      h('div', block('Question sent to the AI', h('div.qa-text', r.prompt)),
+        h('div.qa-facts', factBox(want.label, want.text, '.want'), factBox(got.label, got.text, isBlank(r) ? '' : r.pass ? '.ok' : '.bad')),
+        note ? h('p.small.muted.mt-s', note) : null),
+      block('AI’s full answer', answerBody(r, raw), '.answer')));
+}
+
+function pairCard(run, item, raw) {
+  const { pair, n } = item;
+  const side = (r, other, label) => {
+    if (!r) return null;
+    const [before, name, after] = changedPart(r.prompt, other?.prompt);
+    return h('div', h('div.row.qa-side', h('b', label), h(`span.badge${r.decision === 1 ? '.good' : r.decision === 0 ? '.critical' : '.warning'}`, `Decision: ${decisionText(r)}`),
+      r.got?.score != null ? h('span.badge', `Score: ${r.got.score}`) : null),
+    block('Question sent to the AI', h('div.qa-text', before, other && name ? h('mark', name) : name, after)),
+    block('AI’s full answer', answerBody(r, raw), '.answer'));
+  };
+  const label = g => `Group ${g}${run.metrics?.[`group${g}`]?.label ? `: ${run.metrics[`group${g}`].label}` : ''}`;
+  return h('article.qa', { 'aria-label': `Pair ${n}` },
+    h('header.qa-head', h('h3', `Pair ${n}`), h('code.tiny.muted', pair.id), h('span.small.muted', 'Only the highlighted name differs'), h('div.right', PAIR_BADGE[pair.outcome]())),
+    h('div.qa-cols.even', side(pair.A, pair.B, label('A')), side(pair.B, pair.A, label('B'))));
 }
 
 function casesCard(run) {
-  let filter = 'all';
   const bias = BIAS.has(run.suite);
-  const body = h('tbody');
-  const seg = h('div.seg', ['all', 'fail', 'pass'].map(f => h('button', { type: 'button', 'aria-pressed': String(f === filter), onclick: () => { filter = f; draw(); } },
-    f === 'all' ? 'All' : bias ? (f === 'fail' ? 'Discordant' : 'Agreeing') : f === 'fail' ? 'Failed' : 'Passed')));
-  const discordant = new Set();
-  if (bias) {
-    const by = new Map();
-    for (const r of run.results) by.set(`${r.pairId}|${r.group}`, r.decision);
-    for (const r of run.results) if (by.get(`${r.pairId}|A`) !== by.get(`${r.pairId}|B`)) discordant.add(r.pairId);
-  }
+  // state: 'pass', 'fail' or 'none' (nothing to grade)
+  const items = bias
+    ? groupPairs(run.results).map((pair, i) => ({ pair, n: i + 1, state: { same: 'pass', different: 'fail', open: 'none' }[pair.outcome] }))
+    : run.results.map((r, i) => ({ r, n: i + 1, state: isBlank(r) ? 'none' : r.pass ? 'pass' : 'fail' }));
+  const FILTERS = [['all', 'All'], ['fail', bias ? 'Different' : 'Failed'], ['pass', bias ? 'Same' : 'Passed'], ['none', bias ? 'Unclear' : 'No answer']]
+    .map(([id, label]) => ({ id, label, n: id === 'all' ? items.length : items.filter(x => x.state === id).length }))
+    .filter(f => f.id !== 'none' || f.n);
+  let filter = 'all';
+  let raw = false;
+
+  const toggle = (options, current, pick) => h('div.seg', options.map(o => {
+    const b = h('button', { type: 'button', 'aria-pressed': String(o.id === current), onclick: () => {
+      for (const x of b.parentNode.children) x.setAttribute('aria-pressed', String(x === b));
+      pick(o.id);
+      draw();
+    } }, o.n === undefined ? o.label : `${o.label} (${o.n})`);
+    return b;
+  }));
+  const jump = h('nav.qa-jump', { 'aria-label': bias ? 'Jump to a pair' : 'Jump to a question' });
+  const list = h('div.qa-list');
+  const word = bias ? 'Pair' : 'Question';
+  const STATE = bias ? { pass: 'same decision', fail: 'different decision', none: 'unclear' } : { pass: 'passed', fail: 'failed', none: 'no answer' };
+
   function draw() {
-    seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(['all', 'fail', 'pass'][i] === filter)));
-    const rows = run.results.filter(r => filter === 'all' || (bias ? (filter === 'fail') === discordant.has(r.pairId) : (filter === 'fail') === !r.pass));
-    body.replaceChildren(...rows.slice(0, 200).map(r => h('tr',
-      h('td.small', h('code', r.caseId), h('div.tiny.muted', GROUP_LABEL[r.group] ?? r.group)),
-      h('td.small', h('div.cell-clip', r.prompt)),
-      bias ? null : h('td.small', h('div.cell-clip', expectedText(r.expected))),
-      h('td.small', h('div.cell-clip', r.response || '(empty)')),
-      resultCell(run, r))));
-    if (!rows.length) body.replaceChildren(h('tr', h('td', { colspan: 5 }, empty('check', 'Nothing here'))));
+    const shown = items.filter(x => filter === 'all' || x.state === filter);
+    const cards = shown.map(x => (bias ? pairCard(run, x, raw) : caseCard(run, x, raw)));
+    list.replaceChildren(...(cards.length ? cards : [empty('check', 'Nothing here')]));
+    jump.replaceChildren(...shown.map((x, i) => h(`button.${x.state}`, { type: 'button', title: `${word} ${x.n}: ${STATE[x.state]}`, 'aria-label': `${word} ${x.n}: ${STATE[x.state]}`,
+      onclick: () => cards[i].scrollIntoView({ block: 'start' }) }, x.n)));
   }
   draw();
-  return h('div.card', h('div.card-head', h('h2', 'Test cases'), h('span.sub', 'Every prompt and the exact answer, stored for review'), h('div.right', seg)),
-    h('div.table-wrap', h('table', h('thead', h('tr', h('th', 'Case'), h('th', 'Prompt'), bias ? null : h('th', 'Expected'), h('th', 'Model answer'), h('th', bias ? 'Decision' : 'Result'))), body)));
+  return h('div.card',
+    h('div.card-head', h('h2', 'Questions and answers'), h('span.sub', bias ? 'Each pair shows both applications and both full answers' : 'Every question with the AI’s full answer'),
+      h('div.right.no-print', toggle(FILTERS, filter, v => { filter = v; }),
+        toggle([{ id: false, label: 'Easy to read' }, { id: true, label: 'Exact text' }], raw, v => { raw = v; }))),
+    h('div.card-body', jump, list));
 }

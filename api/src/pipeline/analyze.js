@@ -1,7 +1,7 @@
 import { extractClaims } from './extractClaims.js';
 import { findEvidence, EvidenceUnavailable } from '../services/evidence.js';
 import { judgeClaim } from './judge.js';
-import { applyRules } from './rules.js';
+import { applyRules, groundedCorrectFact } from './rules.js';
 import { mapLimit } from '../util/mapLimit.js';
 
 const MAX_FACTUAL_CLAIMS = 15; // bounds cost per check
@@ -16,6 +16,7 @@ async function grade(claimText, evidence, source) {
   return {
     verdict: final.verdict,
     explanation: final.explanation,
+    correctFact: groundedCorrectFact(claimText, final, evidence),
     evidenceSource: source,
     sources: cited.map(({ kind, url, title, snippet, retrievedAt, docId, page }) => ({
       kind: kind ?? 'wikipedia', url: url ?? null, title, snippet, retrievedAt, docId: docId ?? null, page: page ?? null,
@@ -29,9 +30,9 @@ async function grade(claimText, evidence, source) {
 //   mode 'documents': the user's own knowledge base only (RAG).
 //   mode 'auto':      Wikipedia first; if it has no decisive answer or cannot be
 //                     reached, the user's documents are searched instead.
-export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', kb = null } = {}) {
+export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', kb = null, topic = null } = {}) {
   const fromDocs = () => grade(claimText, kb ? kb.evidence(claimText) : [], 'documents');
-  const fromWiki = async () => grade(claimText, await findEvidence(claimText, { lang }), 'wikipedia');
+  const fromWiki = async () => grade(claimText, await findEvidence(claimText, { lang, topic }), 'wikipedia');
 
   if (mode === 'documents') {
     const r = await fromDocs();
@@ -62,7 +63,7 @@ export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', 
 
 // Turns raw text into verified claims. Writes nothing to the database.
 export async function analyzeText(text, lang = 'en', { mode = 'wikipedia', kb = null } = {}) {
-  const claims = await extractClaims(text);
+  const claims = await extractClaims(text, lang);
   let budget = MAX_FACTUAL_CLAIMS;
   const plan = claims.map(c => ({ claim: c, run: c.type === 'factual' && budget-- > 0 }));
 
@@ -75,7 +76,7 @@ export async function analyzeText(text, lang = 'en', { mode = 'wikipedia', kb = 
       return { ...claim, verdict: 'INSUFFICIENT_EVIDENCE', explanation: 'Not checked: limit of 15 claims per check reached.', sources: [] };
     }
     try {
-      return { ...claim, ...(await verifyClaim(claim.text, lang, { mode, kb })) };
+      return { ...claim, ...(await verifyClaim(claim.text, lang, { mode, kb, topic: claim.topic })) };
     } catch (err) {
       if (!(err instanceof EvidenceUnavailable)) throw err;
       // Said plainly instead of guessing: this claim was not checked.

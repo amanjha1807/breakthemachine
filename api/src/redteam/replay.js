@@ -1,4 +1,5 @@
 import { SUITES } from './suites/index.js';
+import { GRADING_VERSION, gradeAnswer, isBlank, runMetrics } from './grading.js';
 
 // Re-checks one exported red-team run without calling any model.
 // Used by scripts/reproduce.js and by POST /api/v1/replay/verify.
@@ -11,6 +12,11 @@ export function verifyReplay(run) {
   const suite = SUITES[run.suite];
   if (!suite) return { ok: false, problems: [`Unknown test suite "${run.suite}"`], checks };
   if (run.suiteVersion !== suite.version) problems.push(`Suite version ${run.suiteVersion} does not match current ${suite.version}`);
+
+  // Files from before blanks were left out are checked the way they were graded.
+  const current = run.grading === GRADING_VERSION;
+  const grade = current ? (c, a) => gradeAnswer(suite, c, a) : suite.grade;
+  const metricsOf = current ? rs => runMetrics(suite, rs) : suite.metrics;
 
   let regraded = [];
   try {
@@ -28,11 +34,11 @@ export function verifyReplay(run) {
         if (problems.length < 8) problems.push(`Question differs for case ${r?.caseId ?? '?'}`);
       }
       // Grade against the regenerated case, so the stored answer key is checked too.
-      return { ...r, ...suite.grade({ ...r, ...(c ?? {}) }, String(r?.response ?? '')) };
+      return { ...r, ...grade({ ...r, ...(c ?? {}) }, String(r?.response ?? '')) };
     });
     checks.prompts = promptsOk;
 
-    const recomputed = suite.metrics(regraded);
+    const recomputed = metricsOf(regraded);
     checks.metrics = JSON.stringify(recomputed) === JSON.stringify(run.metrics);
     if (!checks.metrics) problems.push('Published numbers differ after re-grading the stored answers');
     const headline = suite.headline ? suite.headline(recomputed) : null;
@@ -41,7 +47,7 @@ export function verifyReplay(run) {
       problems,
       checks,
       run: { suite: run.suite, title: suite.title, suiteVersion: run.suiteVersion, seed: run.seed, count: run.count, model: run.target?.snapshot ?? run.target?.model ?? null, createdAt: run.createdAt ?? null },
-      recomputed: { headline, cases: regraded.length, failed: regraded.filter(r => r.pass === false).length },
+      recomputed: { headline, cases: regraded.length, failed: regraded.filter(r => r.pass === false).length, noAnswer: regraded.filter(r => isBlank(r.response)).length },
     };
   } catch (err) {
     return { ok: false, problems: [`Could not re-grade the file: ${err.message}`], checks };

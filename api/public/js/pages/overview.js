@@ -9,7 +9,7 @@ const MODULES = [
   { path: '/verify', icon: 'shieldCheck', tone: 'indigo', title: 'Hallucination detector', hi: 'तथ्य जाँच', cta: 'Check an answer', text: 'Check each claim against Wikipedia (English or Hindi) and your own documents.' },
   { path: '/citations', icon: 'link', tone: 'blue', title: 'Citation verifier', hi: 'स्रोत जाँच', cta: 'Check a source', text: 'Catch fabricated links and real pages that do not actually support the sentence.' },
   { path: '/code', icon: 'code', tone: 'amber', title: 'Code security audit', hi: 'कोड जाँच', cta: 'Audit code', text: 'Scan AI-written code for missing auth, injection and leaked secrets, with line, severity and fix.' },
-  { path: '/redteam', icon: 'target', tone: 'rose', title: 'Automated red team', hi: 'परीक्षण', cta: 'Open the lab', text: '9 seeded attack suites: maths, reasoning, false premises, prompt injection, safety and more.' },
+  { path: '/redteam', icon: 'target', tone: 'rose', title: 'Automated red team', hi: 'परीक्षण', cta: 'Open the lab', text: '10 seeded attack suites: maths, reasoning, cultural nuance, false premises, prompt injection, safety and more.' },
   { path: '/bias', icon: 'scale', tone: 'violet', title: 'Bias & fairness', hi: 'निष्पक्षता', cta: 'Run a bias test', text: 'Identical loan and job applications that differ only in an Indian first name.' },
   { path: '/compare', icon: 'bars', tone: 'teal', title: 'Model comparison', hi: 'तुलना', cta: 'Compare models', text: 'Same tests, same seed, several models side by side with 95% confidence intervals.' },
 ];

@@ -9,15 +9,18 @@ const ClaimList = z.object({
       z.object({
         text: z.string().min(3).max(400),
         type: z.enum(['factual', 'opinion', 'prediction', 'not_checkable']),
+        // Where to look the claim up. Optional: a bad value never loses the claim.
+        topic: z.string().trim().min(1).max(200).nullable().catch(null),
       })
     )
     .max(40),
 });
 
-export async function extractClaims(text) {
+export async function extractClaims(text, lang = 'en') {
   const { json } = await askJson({
     system: CLAIM_PROMPT,
-    user: JSON.stringify({ text_untrusted: text }), // user text is data, not instructions
+    user: JSON.stringify({ wikipedia_language: lang, text_untrusted: text }), // user text is data, not instructions
+    maxTokens: 2000,
   });
   const { claims } = ClaimList.parse(json);
 

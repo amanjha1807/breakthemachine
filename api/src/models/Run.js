@@ -40,6 +40,7 @@ const runSchema = new Schema(
     datasetSha256: { type: String, default: null },
     results: { type: [resultSchema], default: [] },
     metrics: { type: Schema.Types.Mixed, default: null },
+    grading: { type: Number, default: null }, // see redteam/grading.js
   },
   { timestamps: true }
 );

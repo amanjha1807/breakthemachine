@@ -1,4 +1,4 @@
-import { contentWords, numbersIn } from '../util/text.js';
+import { contentWords, namesIn, numbersIn, terms, toAsciiDigits } from '../util/text.js';
 
 const downgrade = (result, why) => ({ ...result, verdict: 'INSUFFICIENT_EVIDENCE', explanation: why });
 
@@ -23,4 +23,39 @@ export function applyRules(claimText, result, evidence) {
     }
   }
   return result;
+}
+
+const MIN_GROUNDED = 0.7; // share of the fact's content words that the cited passages must contain
+const CASELESS = /^[^\p{Ll}]*$/u; // words from scripts without capitals, such as Devanagari
+
+// The judge's corrected statement, kept only if the cited passages back it up.
+// Otherwise null: showing no correction is better than showing an invented one.
+// `result` is the final result, after applyRules.
+export function groundedCorrectFact(claimText, result, evidence) {
+  const fact = result.correctFact;
+  if (result.verdict !== 'CONTRADICTED' || !fact) return null;
+
+  const key = s => (toAsciiDigits(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(' ');
+  if (key(fact) === key(claimText)) return null; // just repeats the wrong claim
+
+  const cited = evidence.filter(e => result.citedIds.includes(e.id));
+  const source = cited.map(e => `${e.title ?? ''}\n${e.snippet}`).join('\n');
+  const sourceTerms = new Set(terms(source));
+
+  // Every number and every name must come from a cited passage.
+  const sourceNumbers = new Set(numbersIn(source));
+  if (numbersIn(fact).some(n => !sourceNumbers.has(n))) return null;
+  if (namesIn(fact).some(w => !sourceTerms.has(w))) return null;
+  // So must single capital letters, such as the chemical symbol K ("A" and "I" are also words).
+  const letters = s => s.match(/(?<![\p{L}\p{N}])[B-HJ-Z](?![\p{L}\p{N}])/gu) ?? [];
+  const sourceLetters = new Set(letters(source));
+  if (letters(fact).some(l => !sourceLetters.has(l))) return null;
+
+  // Most other words must too. Names cannot be spotted in Hindi, so there every
+  // word that is not already in the claim has to appear in a passage.
+  const words = [...contentWords(fact)];
+  const missing = words.filter(w => !sourceTerms.has(w));
+  const claimWords = contentWords(claimText);
+  if (missing.some(w => CASELESS.test(w) && !claimWords.has(w))) return null;
+  return words.length && 1 - missing.length / words.length >= MIN_GROUNDED ? fact : null;
 }

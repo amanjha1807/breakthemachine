@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { topPassages } from '../pipeline/passages.js';
+import { articlePassages, topPassages } from '../pipeline/passages.js';
 import { words, contentWords } from '../util/text.js';
 import { config } from '../config.js';
 
@@ -42,51 +42,78 @@ async function wikiApi(lang, params) {
   throw lastError;
 }
 
-async function search(lang, query, limit) {
-  const data = await wikiApi(lang, { action: 'query', list: 'search', srsearch: query, srlimit: limit });
-  return data.query?.search ?? [];
+// The whole text of one article, or null. Wikipedia returns the full text of only
+// one article per request, so each one is asked for on its own.
+async function fullArticle(lang, params) {
+  const data = await wikiApi(lang, {
+    action: 'query', prop: 'extracts|pageprops', ppprop: 'disambiguation', explaintext: 1, exlimit: 1, redirects: 1, ...params,
+  });
+  const page = data.query?.pages?.[0];
+  // A "may refer to" page lists other articles and proves nothing itself.
+  if (!page?.extract || page.pageprops?.disambiguation !== undefined) return null;
+  return { pageid: page.pageid, title: page.title, text: page.extract };
 }
 
-async function findOnWikipedia(claim, { lang, pages, perPage }) {
-  let hits = await search(lang, claim.slice(0, 300), pages);
-  if (hits.length === 0) {
-    // Long sentences can match nothing. Retry with the main words only.
-    const keywords = [...words(claim)].filter(w => !/^\d+$/.test(w)).slice(0, 6).join(' ');
-    if (keywords) hits = await search(lang, keywords, pages);
-  }
-  if (hits.length === 0) return [];
+// Claims in one text often share a subject, so articles are kept for a few minutes.
+const CACHE_MS = 10 * 60_000;
+const CACHE_MAX = 50;
+const articles = new Map();
+function topicArticle(lang, topic) {
+  const key = `${lang}|${topic}`;
+  const hit = articles.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.article;
+  const article = (async () =>
+    (await fullArticle(lang, { titles: topic.replace(/[|#<>[\]{}]/g, ' ') })) ??
+    // No article has exactly this title: take the best search result for it.
+    (await fullArticle(lang, { generator: 'search', gsrsearch: topic, gsrlimit: 1 })))();
+  articles.delete(key);
+  articles.set(key, { at: Date.now(), article });
+  if (articles.size > CACHE_MAX) articles.delete(articles.keys().next().value);
+  article.catch(() => articles.delete(key));
+  return article;
+}
 
-  // One request for all pages' text.
-  const data = await wikiApi(lang, {
-    action: 'query',
-    prop: 'extracts',
-    explaintext: 1,
-    exlimit: hits.length,
-    pageids: hits.map(h => h.pageid).join('|'),
-  });
-  const byId = new Map((data.query?.pages ?? []).map(p => [p.pageid, p]));
-  const evidence = [];
-  for (const hit of hits) {
-    const page = byId.get(hit.pageid);
-    if (!page?.extract) continue;
-    for (const p of topPassages(claim, page.extract, { keep: perPage })) {
-      evidence.push({
-        id: `e${evidence.length + 1}`,
-        url: `https://${lang}.wikipedia.org/?curid=${hit.pageid}`,
-        title: page.title,
-        snippet: p.text,
-        retrievedAt: new Date().toISOString(),
-      });
-    }
+// Articles that match the whole claim, best first, with only their opening text.
+async function relatedArticles(lang, claim, limit) {
+  const run = async query => {
+    const data = await wikiApi(lang, {
+      action: 'query', generator: 'search', gsrsearch: query, gsrlimit: limit, prop: 'extracts', explaintext: 1, exintro: 1, exlimit: limit,
+    });
+    return (data.query?.pages ?? []).sort((x, y) => x.index - y.index);
+  };
+  const hits = await run(claim.slice(0, 300));
+  if (hits.length) return hits;
+  // Long sentences can match nothing. Retry with the main words only.
+  const keywords = [...words(claim)].filter(w => !/^\d+$/.test(w)).slice(0, 6).join(' ');
+  return keywords ? run(keywords) : [];
+}
+
+// The article about the claim's subject comes first. Searching for the claim
+// alone is not enough: Wikipedia looks for all of its words, so a wrong value in
+// the claim can hide the very article that would correct it.
+async function findOnWikipedia(claim, { lang, topic }) {
+  const [subject, related] = await Promise.all([topic ? topicArticle(lang, topic) : null, relatedArticles(lang, claim, 3)]);
+  const main = subject ?? (related[0] ? await fullArticle(lang, { pageids: related[0].pageid }) : null);
+
+  const passages = main ? articlePassages(claim, main.text).map(text => ({ page: main, text })) : [];
+  for (const page of related.filter(p => p.pageid !== main?.pageid && p.extract).slice(0, 2)) {
+    const [best] = topPassages(claim, page.extract, { keep: 1 });
+    if (best) passages.push({ page, text: best.text });
   }
-  return evidence;
+  return passages.map(({ page, text }, i) => ({
+    id: `e${i + 1}`,
+    url: `https://${lang}.wikipedia.org/?curid=${page.pageid}`,
+    title: page.title,
+    snippet: text,
+    retrievedAt: new Date().toISOString(),
+  }));
 }
 
 // EVIDENCE_SOURCE=offline reads a small bundled set of passages instead of the
 // internet. For demos and tests without a connection ONLY: it covers a few
 // topics, so most claims will get "could not verify".
 let offline = null;
-function findOffline(claim, { lang, perPage }) {
+function findOffline(claim, { lang }) {
   offline ??= fs
     .readFileSync(new URL('../../datasets/offline-evidence.jsonl', import.meta.url), 'utf8')
     .split('\n')
@@ -98,7 +125,7 @@ function findOffline(claim, { lang, perPage }) {
     .map(d => ({ d, score: [...contentWords(d.text)].filter(w => cw.has(w)).length }))
     .filter(x => x.score >= 2)
     .sort((a, b) => b.score - a.score)
-    .slice(0, perPage + 1);
+    .slice(0, 3);
   return scored.map(({ d }, i) => ({
     id: `e${i + 1}`,
     url: d.url,
@@ -108,8 +135,9 @@ function findOffline(claim, { lang, perPage }) {
   }));
 }
 
-// Returns up to pages x perPage passages: [{ id, url, title, snippet, retrievedAt }].
-export async function findEvidence(claim, { lang = 'en', pages = 3, perPage = 2 } = {}) {
-  if (config.EVIDENCE_SOURCE === 'offline') return findOffline(claim, { lang, perPage });
-  return findOnWikipedia(claim, { lang, pages, perPage });
+// Returns up to 6 passages: [{ id, url, title, snippet, retrievedAt }].
+// topic: the title of the article about the claim's subject, if known.
+export async function findEvidence(claim, { lang = 'en', topic = null } = {}) {
+  if (config.EVIDENCE_SOURCE === 'offline') return findOffline(claim, { lang });
+  return findOnWikipedia(claim, { lang, topic });
 }

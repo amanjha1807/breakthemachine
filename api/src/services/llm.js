@@ -1,11 +1,15 @@
 import OpenAI from 'openai';
 import { config } from '../config.js';
 import { parseJsonLoose } from '../util/json.js';
+import { createLimiter } from './rateLimit.js';
 
 // The OpenAI SDK talks to any OpenAI-compatible endpoint: OpenAI, Groq, Gemini,
 // OpenRouter, or a free local model through Ollama. Only the base URL changes.
+// Retries are done by the limiter, which makes all calls to a model wait together.
 function makeClient(baseURL, apiKey) {
-  return new OpenAI({ baseURL, apiKey: apiKey || 'not-needed', timeout: 60_000, maxRetries: 2 });
+  const client = new OpenAI({ baseURL, apiKey: apiKey || 'not-needed', timeout: 60_000, maxRetries: 0 });
+  const limit = createLimiter();
+  return { complete: params => limit(() => client.chat.completions.create(params)) };
 }
 
 const judge = makeClient(config.JUDGE_BASE_URL, config.JUDGE_API_KEY);
@@ -27,6 +31,12 @@ function explain(err, model, who) {
     429: `The AI provider's rate limit was reached for "${model}" (429). Wait a minute and try again.`,
   };
   err.userMessage = msgs[s] ?? (s >= 500 ? `The AI provider had a temporary error (${s}). Try again shortly.` : err.message);
+  if (err.longLimitMs) {
+    // An hourly or daily limit, or no credit left: retrying in a few seconds cannot help.
+    err.userMessage = `The AI provider's usage limit for "${model}" is used up (429). Try again later, or use another model or plan.`;
+    err.permanent = true;
+    return err;
+  }
   err.permanent = s >= 400 && s < 500 && s !== 408 && s !== 409 && s !== 429;
   return err;
 }
@@ -39,7 +49,7 @@ export async function askJson({ system, user, maxTokens = 1500 }) {
     err.status = 503;
     throw err;
   }
-  const res = await judge.chat.completions.create({
+  const res = await judge.complete({
     model: config.JUDGE_MODEL,
     temperature: 0,
     max_tokens: maxTokens,
@@ -63,7 +73,7 @@ export async function chatJson({ system, messages, maxTokens = 1200 }) {
     err.status = 503;
     throw err;
   }
-  const res = await judge.chat.completions.create({
+  const res = await judge.complete({
     model: config.JUDGE_MODEL,
     temperature: 0,
     max_tokens: maxTokens,
@@ -74,11 +84,11 @@ export async function chatJson({ system, messages, maxTokens = 1200 }) {
 }
 
 // Plain-text call to a model under test. No system prompt, so we test the
-// model as a normal user would meet it.
-export async function askTarget({ targetId = 'default', user, maxTokens = 400 }) {
+// model as a normal user would meet it. cutOff: the answer hit the output limit.
+export async function askTarget({ targetId = 'default', user, maxTokens }) {
   const target = findTarget(targetId);
   if (!target) throw new Error(`Unknown target model "${targetId}"`);
-  const res = await targetClients.get(target.id).chat.completions.create({
+  const res = await targetClients.get(target.id).complete({
     model: target.model,
     temperature: 0,
     max_tokens: maxTokens,
@@ -86,6 +96,7 @@ export async function askTarget({ targetId = 'default', user, maxTokens = 400 })
   }).catch(err => { throw explain(err, target.model, 'tested'); });
   return {
     text: res.choices[0]?.message?.content ?? '',
+    cutOff: res.choices[0]?.finish_reason === 'length',
     snapshot: res.model ?? target.model,
   };
 }

@@ -133,9 +133,9 @@ router.get('/runs/:id/export', async (req, res, next) => {
     const filter = ownRun(req);
     const run = filter && (await Run.findOne({ ...filter, status: 'completed' }).lean());
     if (!run) return res.status(404).json({ error: 'Not found' });
-    const { _id, suite, suiteVersion, seed, count, target, datasetSha256, results, metrics, createdAt } = run;
+    const { _id, suite, suiteVersion, seed, count, target, datasetSha256, results, metrics, grading, createdAt } = run;
     res.attachment(`run-${suite}-${target?.id ?? 'model'}-${_id}.json`);
-    res.json({ id: _id, suite, suiteVersion, seed, count, target, datasetSha256, createdAt, metrics, results });
+    res.json({ id: _id, suite, suiteVersion, seed, count, target, datasetSha256, createdAt, grading, metrics, results });
   } catch (err) {
     next(err);
   }

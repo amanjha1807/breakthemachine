@@ -259,7 +259,7 @@ function authScreen(startMode = 'login') {
         h('ul',
           point('shieldCheck', 'Grounded verification', 'Every claim checked against Wikipedia or your own documents, with the passage cited.'),
           point('code', 'Security agent', 'Traces user input to dangerous calls and proposes patches that are re-scanned.'),
-          point('target', 'Red-team suites', 'Nine seeded suites across reasoning, safety, injection, bias and Indian languages.'),
+          point('target', 'Red-team suites', 'Ten seeded suites across reasoning, safety, injection, bias, Indian languages and cultural nuance.'),
           point('flask', 'Reproducible numbers', '95% confidence intervals, dataset fingerprints and offline replay.'))
       )
     )
