@@ -167,10 +167,3 @@ export const statusBadge = s =>
     completed: h('span.badge.good', icon('check'), 'Completed'),
     failed: h('span.badge.critical', icon('x'), 'Failed'),
   })[s] ?? h('span.badge', s);
-
-export const oracleBadge = o =>
-  ({
-    exact: h('span.badge.good', { title: 'Graded by code with a computed answer key' }, 'Exact grading'),
-    keyword: h('span.badge.info', { title: 'Graded by code: the answer must state the corrected fact' }, 'Keyword grading'),
-    heuristic: h('span.badge.warning', { title: 'Graded by a detector; read stored answers to confirm' }, 'Heuristic grading'),
-  })[o] ?? null;

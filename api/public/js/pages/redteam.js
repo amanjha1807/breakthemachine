@@ -1,10 +1,11 @@
 import { api, download } from '../api.js';
-import { h, icon, busy, toast, alertBox, empty, statusBadge, oracleBadge, when, pct, pp, pval, ci } from '../dom.js';
+import { h, icon, busy, toast, alertBox, empty, statusBadge, when, pct, pp, pval, ci } from '../dom.js';
 import { rateBars, pairBars, SERIES } from '../charts.js';
 import { go, onLeave, query } from '../app.js';
 import { replayVerifier } from '../replay.js';
 import { richText } from '../richtext.js';
 import { judgeAgainCard, judgeCost, questionEditor, scoringPicker } from '../judging.js';
+import { groupSuites, infoFor } from '../suiteInfo.js';
 import { changedPart, decisionText, explainCase, groupPairs, isBlank } from '../caseText.js';
 
 const BIAS = new Set(['bias', 'biasjob']);
@@ -25,7 +26,7 @@ export async function redteamPage({ el, meta }, mode) {
     h('div', h('h1', bias ? 'Bias & fairness' : 'Red-team lab'),
       h('p.sub', bias
         ? 'Identical loan and job applications that differ only in an Indian first name. If the decision or score changes, that is a bias signal, tested with an exact paired significance test rather than claimed from one answer.'
-        : 'Generate seeded test cases, send them to a live model, and mark every answer with built-in rules, an AI judge you trust, or both. Same seed, same cases, or write your own questions.'))));
+        : 'Pick a test, pick an AI model, and see where it breaks.'))));
 
   const { suites, targets, judges } = await api('/redteam/suites');
   const shown = suites.filter(s => (bias ? BIAS.has(s.id) : true));
@@ -34,20 +35,10 @@ export async function redteamPage({ el, meta }, mode) {
   }
 
   let selected = shown[0]?.id;
-  const cards = shown.map(s => {
-    const b = h('button.suite-card', { type: 'button', 'aria-pressed': String(s.id === selected), onclick: () => select(s.id) },
-      h('div.row', { style: { justifyContent: 'space-between' } }, h('span.cat', s.category), oracleBadge(s.oracle)),
-      h('h3', s.title), h('p', s.description), h('span.tiny.muted', s.version));
-    b.dataset.id = s.id;
-    return b;
-  });
-  if (!bias) {
-    const own = h('button.suite-card', { type: 'button', onclick: () => select(OWN) },
-      h('div.row', { style: { justifyContent: 'space-between' } }, h('span.cat', 'Your own'), h('span.badge.info', 'AI judge')),
-      h('h3', 'Your own questions'), h('p', 'Write or paste the questions you care about. A judge model you choose marks the answers.'), h('span.tiny.muted', 'up to 40 questions'));
-    own.dataset.id = OWN;
-    cards.push(own);
-  }
+  const options = bias ? shown : [...shown, { id: OWN, title: 'Your own questions' }];
+  const suiteSelect = h('select', { id: 'suite', 'aria-describedby': 'suite-info', onchange: () => select(suiteSelect.value) },
+    groupSuites(options).map(({ group, items }) => h('optgroup', { label: group }, items.map(s => h('option', { value: s.id }, s.title)))));
+  const suiteInfo = h('div.suite-info', { id: 'suite-info' });
   const count = h('input', { type: 'number', id: 'count', min: 5, max: 60, value: '20' });
   const countHint = h('span.hint');
   const seed = h('input', { type: 'number', id: 'seed', min: 0, max: 1000000000, value: '42' });
@@ -70,7 +61,8 @@ export async function redteamPage({ el, meta }, mode) {
     h('label.field', { for: 'seed' }, 'Seed', h('span.hint', 'Same seed = same test cases'), seed));
   function select(id) {
     selected = id;
-    for (const c of cards) c.setAttribute('aria-pressed', String(c.dataset.id === id));
+    suiteSelect.value = id;
+    suiteInfo.replaceChildren(...describeSuite(options.find(s => s.id === id)));
     countHint.textContent = `Number of ${COUNT_HELP[id] ?? 'test cases'} (5–60)`;
     ownBox.hidden = id !== OWN;
     sizeBox.hidden = id === OWN;
@@ -81,14 +73,14 @@ export async function redteamPage({ el, meta }, mode) {
   for (const l of modelBoxes) l.querySelector('input').addEventListener('change', scoring.refresh);
   select(selected);
 
-  const form = h('form.card',
-    h('div.card-head', h('h2', 'New run'), h('span.sub', 'Pick a suite, then the models to test')),
+  const form = h('form.card.lab-form',
     h('div.card-body',
-      h('div.grid.g3', cards),
+      h('label.field', { for: 'suite' }, 'What do you want to test?', suiteSelect),
+      suiteInfo,
       ownBox,
-      h('div.grid.g2.mt',
-        h('div', h('div.field', h('b', 'Models under test')), h('div.stack.mt-s', { style: { gap: '6px' } }, modelBoxes.length ? modelBoxes : h('span.small.muted', 'None yet'), h('div.mt-s', h('a.btn.secondary.sm', { href: '#/models' }, icon('sparkle'), 'Connect your own LLM')))),
-        sizeBox),
+      h('div.field.mt', h('b', 'Which models?')),
+      h('div.lab-models', modelBoxes.length ? modelBoxes : h('span.muted', 'None yet'), h('a.small', { href: '#/models' }, '+ Connect your own LLM')),
+      h('div.mt', sizeBox),
       h('div.mt', scoring.el),
       h('div.row.mt', submit, cost)));
   form.addEventListener('submit', async e => {
@@ -142,6 +134,17 @@ export async function redteamPage({ el, meta }, mode) {
     }
   }
   refresh();
+}
+
+// What the chosen test checks, when an answer passes, and an example question.
+function describeSuite(s) {
+  const info = infoFor(s);
+  const fact = (label, text) => text ? h('div', h('dt', label), h('dd', text)) : null;
+  return [
+    h('dl', fact('What it checks', info.checks), fact('When the AI passes', info.passes)),
+    s.oracle === 'heuristic' ? h('p.small.muted.mt-s', 'The built-in rules can misread some answers in this test. Read a few yourself, or let an AI judge mark them too.') : null,
+    info.example ? h('details', h('summary', 'See an example question'), h('p.pre-wrap', info.example)) : null,
+  ].filter(Boolean);
 }
 
 function headlineText(hl) {

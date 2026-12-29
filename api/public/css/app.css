@@ -403,12 +403,28 @@ pre.diff .add .sign { color: var(--good-text); }
 pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 12.5px; }
 
 /* ---------- Red team ---------- */
-.suite-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); color: inherit; transition: border-color 0.12s, box-shadow 0.12s; }
-.suite-card:hover { border-color: var(--border-strong); }
-.suite-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
-.suite-card .cat { font-size: 11.5px; color: var(--text-3); font-weight: 500; }
-.suite-card h3 { font-size: 13.5px; }
-.suite-card p { font-size: 12.5px; color: var(--text-3); }
+/* The new-run form: one column, with larger text and controls than the rest of the app. */
+.lab-form .card-body { padding: 26px 28px 28px; }
+.lab-form label.field, .lab-form .field > b { font-size: 15.5px; font-weight: 600; }
+.lab-form .hint { font-size: 14px; }
+.lab-form .small { font-size: 14px; }
+.lab-form select, .lab-form input[type="number"] { height: 46px; padding: 0 14px; font-size: 16px; }
+.lab-form select { padding-right: 42px; appearance: none; background-repeat: no-repeat; background-position: right 14px center; background-size: 18px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+.lab-form textarea { font-size: 15px; font-weight: 400; }
+.lab-form #suite { height: 54px; font-size: 18px; font-weight: 600; }
+.lab-form select option, .lab-form select optgroup { font-size: 15px; }
+.lab-form select:disabled { opacity: 0.65; cursor: not-allowed; }
+.lab-form .mt { margin-top: 24px; }
+.lab-form .btn[type="submit"] { height: 46px; padding: 0 26px; font-size: 16px; }
+.suite-info { margin-top: 12px; padding: 18px 20px; border-radius: var(--radius); background: var(--surface-3); font-size: 15.5px; line-height: 1.55; }
+.suite-info dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 28px; margin: 0; }
+.suite-info dt { font-size: 13.5px; font-weight: 600; color: var(--text-3); }
+.suite-info dd { margin: 2px 0 0; }
+.suite-info details { margin-top: 14px; font-size: 14.5px; }
+.suite-info details p { margin-top: 8px; color: var(--text-2); }
+.lab-models { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 8px; }
+.lab-models .check { font-size: 15.5px; }
+.lab-models .check input { width: 17px; height: 17px; }
 .pass { color: var(--good-text); font-weight: 550; }
 .fail { color: var(--critical-text); font-weight: 550; }
 .run-grid { grid-template-columns: 270px minmax(0, 1fr); align-items: start; }
@@ -437,7 +453,6 @@ pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14p
 .qa-fact.ok { background: var(--good-soft); }
 .qa-fact.bad { background: var(--critical-soft); }
 .qa-judge { margin-top: 10px; }
-.suite-card:disabled { opacity: 0.5; cursor: not-allowed; }
 .own-row { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
 .own-row textarea { min-height: 64px; }
 .qa-value { font-size: 15px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }

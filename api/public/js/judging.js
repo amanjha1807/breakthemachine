@@ -24,11 +24,8 @@ export function scoringPicker({ judges, getTested, onchange }) {
   let value = 'rules';
   let allowed = ['rules', 'judge', 'both'];
   let touched = false; // the user picked the judge, so do not change it for them
-  const cards = Object.entries(SCORING).map(([id, s]) => {
-    const b = h('button.suite-card', { type: 'button', onclick: () => { value = id; draw(); } }, h('h3', s.name), h('p', s.text));
-    b.dataset.id = id;
-    return b;
-  });
+  const how = h('select', { id: 'scoring', onchange: () => { value = how.value; draw(); } },
+    Object.entries(SCORING).map(([id, s]) => h('option', { value: id }, s.name)));
   const select = judgeSelect(judges);
   select.addEventListener('change', () => { touched = true; draw(); });
   const note = h('div');
@@ -37,8 +34,9 @@ export function scoringPicker({ judges, getTested, onchange }) {
     ? [h('label.field', { for: 'judge' }, 'Judge model', h('span.hint', 'Use a stronger model than the one you test, ideally from another company.'), select),
       h('p.small.mt-s', 'Your judge is not in the list? ', h('a', { href: '#/models' }, 'Connect it'), ' the same way as a model to test.')]
     : noJudge);
-  const reason = h('p.small.muted.mt-s');
-  const el = h('div', h('div.field', h('b', 'Who marks the answers?')), h('div.grid.g3.mt-s', cards), reason, picker, note);
+  const about = h('p.small.muted.mt-s');
+  let why = '';
+  const el = h('div', h('label.field', { for: 'scoring' }, 'Who marks the answers?', how), about, picker, note);
 
   const sameModel = (a, b) => a && b && (a.id === b.id || a.model === b.model);
   const chosen = () => judges.find(j => j.id === select.value);
@@ -48,10 +46,9 @@ export function scoringPicker({ judges, getTested, onchange }) {
       const other = judges.find(j => !tested.some(t => sameModel(t, j)));
       if (other) select.value = other.id;
     }
-    for (const c of cards) {
-      c.setAttribute('aria-pressed', String(c.dataset.id === value));
-      c.disabled = !allowed.includes(c.dataset.id);
-    }
+    how.value = value;
+    how.disabled = allowed.length === 1;
+    about.textContent = why || SCORING[value].text;
     picker.hidden = value === 'rules';
     const own = value !== 'rules' && tested.find(t => sameModel(t, chosen()));
     note.replaceChildren(...(own ? [h('div.mt-s', alertBox('warning', 'This model would mark its own answers', `Models tend to be too kind to themselves. Choose a judge other than "${own.label}" if you can.`))] : []));
@@ -61,10 +58,10 @@ export function scoringPicker({ judges, getTested, onchange }) {
     el,
     refresh: draw,
     // Limits the choices for the selected questions, and says why.
-    allow(ids, why = '') {
+    allow(ids, because = '') {
       allowed = ids;
       if (!ids.includes(value)) value = ids[0];
-      reason.textContent = why;
+      why = because;
       draw();
     },
     get value() { return value; },
