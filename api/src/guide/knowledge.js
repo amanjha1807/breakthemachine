@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { Bm25Index } from '../rag/bm25.js';
 import { terms } from '../util/text.js';
+import { loadEmbedder, similarity } from './embed.js';
 
 // What the AI guide knows: the Markdown files in api/guide, cut into one passage
 // per "## Heading". The format is described in api/guide/README.md.
@@ -48,9 +49,15 @@ const KINDS = [
   [/^\s*(?:what|tell me about|explain)\b|\bkya hai\b|क्या है/i, /^Words explained|: What .* is$| test\b/],
 ];
 
+// Two searches are added up: by meaning (vectors) and by words (BM25). Vectors find
+// other ways to say the same; words find exact names such as JWT_SECRET.
+const CLOSE = 0.4; // a section this similar is about the question
+
 export class GuideIndex {
   constructor(sections = loadSections()) {
     this.sections = sections;
+    this.embed = loadEmbedder();
+    this.vectors = new Map(sections.map(s => [s, [this.embed(`${s.page}. ${s.heading}. ${s.words}`), this.embed(s.text)]]));
     this.byId = new Map(sections.map(s => [s.id, s]));
     this.index = new Bm25Index(sections.map(s => ({
       section: s,
@@ -60,11 +67,31 @@ export class GuideIndex {
 
   get(id) { return this.byId.get(id) ?? null; }
 
-  // [{ section, score, match }], best first. `match` is the share of the question's
-  // key words that the section has: below 0.5, it is probably about something else.
+  // [{ section, score, match }], best first. A `match` below 0.5 means that the
+  // section is probably about something else.
+  search(question, { k = 5, context = '' } = {}) {
+    const byWords = this.searchWords(question, { context });
+    const best = byWords[0] ? { score: byWords[0].score, sure: Math.min(1, 0.4 + byWords[0].match) } : null;
+    const words = new Map(byWords.map(f => [f.section, f]));
+    const asked = this.embed(question);
+    const before = context ? this.embed(context) : null;
+    const near = (v, [title, text]) => (similarity(v, title) + similarity(v, text)) / 2;
+    return [...this.vectors].map(([section, v]) => {
+      const alike = near(asked, v);
+      const w = words.get(section);
+      return {
+        section,
+        score: alike + (before ? 0.35 * near(before, v) : 0) + (w ? (w.score / best.score) * best.sure : 0),
+        match: Math.max(w?.match ?? 0, alike >= CLOSE ? 0.5 : 0),
+      };
+    }).sort((x, y) => y.score - x.score).slice(0, k);
+  }
+
+  // The same by words only. `match` is the share of the question's key words that
+  // the section has.
   // `context` is the question before this one. It helps with follow-ups such as
   // "and how do I start it?", but counts less.
-  search(question, { k = 5, context = '' } = {}) {
+  searchWords(question, { k = Infinity, context = '' } = {}) {
     const found = new Map();
     const add = (text, weight) => {
       const q = [...new Set(keywords(text))];

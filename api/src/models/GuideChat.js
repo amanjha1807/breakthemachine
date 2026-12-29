@@ -6,6 +6,7 @@ const messageSchema = new Schema(
   {
     role: { type: String, enum: ['user', 'guide'], required: true },
     text: { type: String, required: true },
+    en: { type: String, default: undefined }, // the English version of a Hindi or Hinglish message, never shown
     sources: { type: [Schema.Types.Mixed], default: undefined }, // knowledge-base sections used
     runs: { type: [String], default: undefined }, // red-team runs started or shown
     options: { type: [String], default: undefined }, // suggested replies

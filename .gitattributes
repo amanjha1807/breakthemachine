@@ -1,3 +1,5 @@
 # Keep dataset bytes identical on every OS, so their SHA-256 hashes match.
 *.jsonl text eol=lf
 *.json  text eol=lf
+api/embeddings/vectors.bin binary
+api/embeddings/vocab.txt text eol=lf

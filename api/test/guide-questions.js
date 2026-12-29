@@ -105,6 +105,8 @@ export const QUESTIONS = [
   ['can it test images or voice', 'known-limits'],
   ['does the guide ask me before it starts a test', 'approval-before'],
   ['can I connect a new LLM inside the chat', 'approval-before'],
+  ['how do I change the language of the chat', 'hindi-or-hinglish'],
+  ['can I talk to you in Hindi', 'hindi-or-hinglish'],
   // Hinglish and Hindi
   ['red team lab kya hai', 'what-the-red-team-lab-is'],
   ['mera model kaise connect kare', 'how-to-connect-a-model'],
@@ -115,3 +117,23 @@ export const QUESTIONS = [
 ];
 // Nothing in the knowledge base answers these.
 export const OFF_TOPIC = ['What is the weather in Delhi today?', 'Write a poem about rain', 'Who won the cricket match yesterday?', 'best biryani recipe', 'capital of Australia'];
+
+// The same needs in other words, with few words from the knowledge base. These need the vector search.
+export const REPHRASED = [
+  ['does the AI treat women worse than men', /bias/],
+  ['can someone trick my bot into ignoring its rules', /injection|robustness/],
+  ['my assistant invents things that never happened', /hallucination/],
+  ['the links my AI gave me lead nowhere', /citation/],
+  ['find holes hackers could use in my program', /code/],
+  ['which of two models is better', /compar/],
+  ['where do I put my password for groq', /connect/],
+  ['is it equally good in hindi', /multiling/],
+  ['can it do sums', /maths/],
+  ['get the same questions again next time', /seed/],
+  ['upload my company pdf', /knowledge-base/],
+  ['put this on the internet for others', /deploy|host|online|setup/],
+  ['I ran out of free requests', /limit|problem/],
+  ['does it believe wrong facts in my question', /premise/],
+  ['can it solve riddles', /reasoning/],
+  ['will you begin without asking me', /approval/],
+];

@@ -61,11 +61,12 @@ In the **Red-team lab**, "Who marks the answers?" has three choices:
 
 Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any page. Ask *"What is the Red-team lab?"* or say *"Run the maths test on my model with 10 questions"*.
 
-- **Knowledge base:** 18 Markdown files in [`api/guide/`](api/guide/README.md). Each `##` heading is one passage, found with BM25 search. To change what the guide knows, edit a file and restart.
-- **Workflow:** a LangGraph graph (`api/src/guide/graph.js`) searches the knowledge base, decides whether you want an answer or a test, then answers with its source, or asks for your approval, starts the run and shows the result in the chat.
+- **Knowledge base:** 18 Markdown files in [`api/guide/`](api/guide/README.md). Each `##` heading is one passage. It is found by meaning, with a small vector model that runs inside the server (`api/embeddings/`), together with BM25 word search. To change what the guide knows, edit a file and restart.
+- **Workflow:** a LangGraph graph (`api/src/guide/graph.js`) translates Hindi and Hinglish to English behind the scenes, searches the knowledge base, decides whether you want an answer or a test, then answers with its source, or asks for your approval, starts the run and shows the result in the chat.
 - **What it can run:** the ten red-team tests, on your connected models. It explains the hallucination, citation and code checks but does not run them.
 - **Your approval:** no test starts by itself. The guide asks which LLM to test: one that is already connected, or a new one you connect in the chat. After that the test starts. A job of more than 60 requests or 3 runs needs one more yes.
-- **Limits:** one AI request per message. Messages answered by the server's own model are limited to 40 a day per user (`DAILY_GUIDE_MESSAGES_PER_USER`); your own model has no such limit. Without any AI, it shows the matching passage and still follows simple commands.
+- **Languages:** choose English, हिंदी or Hinglish next to the message box. The guide replies in that language.
+- **Limits:** one AI request per message, or two in Hindi and Hinglish (the first one translates). Messages answered by the server's own model are limited to 40 a day per user (`DAILY_GUIDE_MESSAGES_PER_USER`); your own model has no such limit. Without any AI, it shows the matching passage and still follows simple commands.
 - **Privacy:** your messages go to the model chosen in the chat. The answers of tested models are not sent to it. Chats are deleted after 7 days.
 
 ## Use real models (free options)

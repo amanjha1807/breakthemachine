@@ -12,6 +12,7 @@ import { makeAsker } from '../redteam/runSuite.js';
 import { buildGuide } from '../guide/graph.js';
 import { guideIndex } from '../guide/knowledge.js';
 import { describeRun } from '../guide/results.js';
+import { LANGS, examples, pickLang } from '../guide/language.js';
 
 const router = Router();
 router.use(authenticate);
@@ -24,7 +25,7 @@ const limiter = rateLimit({
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 100;
-const WAIT_MS = 90_000; // then the guide answers without AI
+const WAIT_MS = 120_000; // then the guide answers without AI
 const RUN_FIELDS = 'suite count status targetId target scoring metrics judgeMetrics error createdAt';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -38,7 +39,8 @@ router.get('/', async (req, res, next) => {
   try {
     const [chat, models] = await Promise.all([GuideChat.findOne({ userId: req.userId }).lean(), listJudges(req.userId)]);
     res.json({
-      messages: chat?.messages ?? [],
+      messages: (chat?.messages ?? []).map(({ en, ...m }) => m),
+      examples: Object.fromEntries(LANGS.map(l => [l, examples(l)])),
       models: models.map(m => ({ id: m.id, label: m.label, mine: m.mine })),
       modelId: defaultModel(models)?.id ?? null,
       limit: { perDay: config.DAILY_GUIDE_MESSAGES_PER_USER, used: usedToday(chat) },
@@ -59,7 +61,7 @@ router.get('/sections/:id', (req, res) => {
 router.get('/runs', async (req, res, next) => {
   try {
     const ids = String(req.query.ids ?? '').split(',').slice(0, 100);
-    res.json({ items: (await myRuns(req.userId, ids)).map(describeRun) });
+    res.json({ items: (await myRuns(req.userId, ids)).map(r => describeRun(r, req.query.lang)) });
   } catch (err) {
     next(err);
   }
@@ -77,9 +79,9 @@ const timeLimit = (promise, ms) => {
 async function pickModel(modelId, chat, userId) {
   const models = await listJudges(userId);
   const chosen = modelId ? models.find(m => m.id === modelId) : defaultModel(models);
-  if (!chosen) return { noAi: modelId ? 'The chosen AI model is no longer connected.' : 'No AI model is set up for me yet.' };
+  if (!chosen) return { noAi: modelId ? 'noAiGone' : 'noAiSetUp' };
   if (!chosen.mine && usedToday(chat) >= config.DAILY_GUIDE_MESSAGES_PER_USER) {
-    return { noAi: 'You have used today\'s messages with the server\'s AI model. Choose your own model above to continue with AI.' };
+    return { noAi: 'noAiLimit' };
   }
   return { chosen };
 }
@@ -87,8 +89,8 @@ async function pickModel(modelId, chat, userId) {
 // The tested models' answers are never sent to the guide's model, only the numbers.
 async function withResults(messages, userId) {
   const runs = await myRuns(userId, messages.flatMap(m => m.runs ?? []));
-  const about = new Map(runs.map(describeRun).map(r => [r.id, `[${r.title} on ${r.model}: ${r.status}. ${r.lines.join(' ')}]`]));
-  return messages.map(m => ({ role: m.role, text: [...(m.runs ?? []).map(id => about.get(id)).filter(Boolean), m.text].join('\n') }));
+  const about = new Map(runs.map(r => describeRun(r)).map(r => [r.id, `[${r.title} on ${r.model}: ${r.status}. ${r.lines.join(' ')}]`]));
+  return messages.map(m => ({ role: m.role, text: [...(m.runs ?? []).map(id => about.get(id)).filter(Boolean), m.en ?? m.text].join('\n') }));
 }
 
 const answering = new Set(); // one message at a time per user, so nothing starts twice
@@ -98,15 +100,17 @@ router.post('/messages', limiter, async (req, res, next) => {
   if (answering.has(userId)) return res.status(409).json({ error: 'I am still working on your last message.' });
   answering.add(userId);
   try {
-    const { text, modelId, targetId } = GuideMessage.parse(req.body);
+    const { text, modelId, targetId, lang: chosenLang } = GuideMessage.parse(req.body);
     const chat = await GuideChat.findOne({ userId }).lean();
     const [targets, { chosen, noAi }] = await Promise.all([listTargets(userId), pickModel(modelId, chat, userId)]);
 
+    const lang = pickLang(chosenLang, text);
+    const until = Date.now() + WAIT_MS;
     let usedShared = false;
     const ask = chosen && (async prompt => {
       const model = await findJudge(chosen.id, userId);
       if (!chosen.mine) usedShared = true;
-      return (await timeLimit(makeAsker(model)(prompt), WAIT_MS)).text;
+      return (await timeLimit(makeAsker(model)(prompt), until - Date.now())).text;
     });
     const guide = buildGuide({
       index: guideIndex(),
@@ -117,9 +121,10 @@ router.post('/messages', limiter, async (req, res, next) => {
       start: (jobs, targetIds) => startRuns(userId, jobs, targetIds),
       recentRuns: suites => Run.find({ userId, ...(suites.length ? { suite: { $in: suites } } : {}) }).sort({ createdAt: -1 }).limit(5).select('_id').lean(),
     });
-    const { reply, steps, pending } = await guide.invoke({
+    const { reply, steps, pending, english } = await guide.invoke({
       userId,
       message: text,
+      lang,
       picked: targets.find(t => t.id === targetId)?.id ?? null,
       history: await withResults((chat?.messages ?? []).slice(-6), userId),
       pending: chat?.pending ?? null,
@@ -130,7 +135,7 @@ router.post('/messages', limiter, async (req, res, next) => {
     await GuideChat.updateOne(
       { userId },
       {
-        $push: { messages: { $each: [{ role: 'user', text, at: new Date() }, answer], $slice: -MAX_MESSAGES } },
+        $push: { messages: { $each: [{ role: 'user', text, ...(english && english !== text ? { en: english } : {}), at: new Date() }, answer], $slice: -MAX_MESSAGES } },
         $set: {
           pending: pending ?? null,
           expiresAt: new Date(Date.now() + KEEP_MS),

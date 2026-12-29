@@ -84,9 +84,9 @@ export function understand(text, targets = []) {
   return null;
 }
 
-const EXTRA = '(?:[, ]+(?:please|start|start it|go ahead|do it|run it|run them|karo|kar do|ji))*[ .!]*$';
-export const isYes = text => new RegExp(`^\\s*(?:yes|yep|yeah|y|ok|okay|sure|confirm|go ahead|start|start it|do it|run it|haa?n?|ji|हाँ|हां|जी)${EXTRA}`, 'i').test(text);
-export const isNo = text => /^\s*(?:no|nope|n|cancel|stop|don'?t|nahi+n?|mat|नहीं|मत)(?:[, ]+(?:thanks|thank you|cancel|stop|karo|start|it))*[ .!]*$/i.test(text);
+const EXTRA = '(?:[, ]+(?:please|start|start it|go ahead|do it|run it|run them|karo|karen|karein|kar do|kardo|chalao|chala do|shuru|start karo|ji|hai|बिल्कुल|जी|शुरू|करो|करें|कर दो|चलाओ|चला दो|है))*[ .!।]*$';
+export const isYes = text => new RegExp(`^\\s*(?:yes|yep|yeah|y|ok|okay|sure|confirm|go ahead|start|start it|do it|run it|haa?n?|ji|bilkul|theek|thik|shuru|chalao|हाँ|हां|जी|ठीक|बिल्कुल|शुरू|चलाओ)${EXTRA}`, 'i').test(text);
+export const isNo = text => /^\s*(?:no|nope|n|cancel|stop|don'?t|nahi+n?|mat|rehne do|नहीं|मत|रहने दो|रद्द)(?:[, ]+(?:thanks|thank you|cancel|stop|mat|मत|karo|karna|chalao|start|it|करो|करें|चलाओ|शुरू))*[ .!।]*$/i.test(text);
 
 // "Connect a new LLM", as a button or typed. A question about connecting is not one.
 export const isConnect = text => text.length < 80 && !isQuestion(text)

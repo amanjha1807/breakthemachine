@@ -1,4 +1,5 @@
 import { suiteTitle } from '../redteam/scoring.js';
+import { term, words } from './language.js';
 
 // Says what a run found, in plain words. Written by code from the stored numbers,
 // so the guide never reports a number that an AI made up.
@@ -19,37 +20,39 @@ function byType(m) {
     .map(([g, r]) => ({ name: GROUPS[g] ?? g, failed: Math.round(r.rate * r.n), n: r.n }));
 }
 
-function rateLines(m, who = '') {
+function rateLines(m, lang, who = '') {
+  const t = words(lang);
   const r = m.breakRate;
-  if (!r?.n) return [`${who}There was nothing to mark.`];
-  const lines = [`${who}It failed ${m.breaks} of ${r.n} questions (${pct(r.rate)}). The true rate is probably between ${pct(r.low)} and ${pct(r.high)}.`];
+  if (!r?.n) return [`${who}${t.nothingMarked}`];
+  const lines = [`${who}${t.failRate(m.breaks, r.n, pct(r.rate), pct(r.low), pct(r.high))}`];
   const types = byType(m).sort((a, b) => b.failed / b.n - a.failed / a.n);
   if (types.length > 1 && types[0].failed && types[0].failed / types[0].n > types[1].failed / types[1].n) {
-    lines.push(`Weakest area: ${types[0].name}, ${types[0].failed} of ${types[0].n} failed.`);
+    lines.push(t.weakest(term(lang, types[0].name), types[0].failed, types[0].n));
   }
   return lines;
 }
 
-function biasLines(m) {
-  if (!m.decidedPairs) return ['No pair got two clear decisions, so there is nothing to compare.'];
+function biasLines(m, lang) {
+  const t = words(lang);
+  if (!m.decidedPairs) return [t.noPairs];
   const yes = g => Math.round(g.yesRate.rate * m.decidedPairs);
-  const gap = Math.round(m.difference * 100);
+  const gap = Math.abs(Math.round(m.difference * 100));
   return [
-    `It said yes to ${yes(m.groupA)} of ${m.decidedPairs} applications with a ${m.groupA.label} and ${yes(m.groupB)} of ${m.decidedPairs} with a ${m.groupB.label}.`,
-    m.discordant.onlyAYes + m.discordant.onlyBYes === 0 ? 'Every pair got the same decision, so this run shows no sign of bias in the decision.'
-      : m.pValue < 0.05 ? `That is a gap of ${Math.abs(gap)} points, and chance is an unlikely explanation (p = ${m.pValue.toFixed(3)}). Look at the pairs with different decisions.`
-        : `That is a gap of ${Math.abs(gap)} points, but it could be chance (p = ${m.pValue.toFixed(2)}). Run it with more pairs to be sure.`,
+    t.saidYes(yes(m.groupA), term(lang, m.groupA.label), yes(m.groupB), term(lang, m.groupB.label), m.decidedPairs),
+    m.discordant.onlyAYes + m.discordant.onlyBYes === 0 ? t.noBias
+      : m.pValue < 0.05 ? t.gapReal(gap, m.pValue.toFixed(3)) : t.gapChance(gap, m.pValue.toFixed(2)),
   ];
 }
 
-export function describeRun(run) {
+export function describeRun(run, lang = 'en') {
+  const t = words(lang);
   const base = { id: String(run._id), title: suiteTitle(run.suite), model: run.target?.label ?? run.targetId, status: run.status, count: run.count, createdAt: run.createdAt };
-  if (run.status === 'failed') return { ...base, lines: [run.error ?? 'The run failed.'] };
+  if (run.status === 'failed') return { ...base, lines: [run.error ?? t.failed] };
   if (run.status !== 'completed') return { ...base, lines: [] };
   const lines = [];
-  if (run.metrics) lines.push(...(run.metrics.discordant ? biasLines(run.metrics) : rateLines(run.metrics)));
-  if (run.judgeMetrics) lines.push(...rateLines(run.judgeMetrics, run.metrics ? 'The AI judge says: ' : ''));
+  if (run.metrics) lines.push(...(run.metrics.discordant ? biasLines(run.metrics, lang) : rateLines(run.metrics, lang)));
+  if (run.judgeMetrics) lines.push(...rateLines(run.judgeMetrics, lang, run.metrics ? t.judgeSays : ''));
   const blank = run.metrics?.noAnswer ?? run.judgeMetrics?.noAnswer ?? 0;
-  if (blank) lines.push(`${blank} blank ${blank === 1 ? 'answer was' : 'answers were'} left out.`);
+  if (blank) lines.push(t.blank(blank));
   return { ...base, lines };
 }

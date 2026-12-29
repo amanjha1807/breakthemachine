@@ -9,6 +9,7 @@ COPY public ./public
 COPY datasets ./datasets
 COPY scripts ./scripts
 COPY guide ./guide
+COPY embeddings ./embeddings
 USER node
 ENV NODE_ENV=production
 EXPOSE 8000

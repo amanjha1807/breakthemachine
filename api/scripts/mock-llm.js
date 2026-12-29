@@ -122,8 +122,19 @@ function markAnswers(prompt) {
 }
 
 // The AI guide: picks an action by simple words, and copies the best note as the answer.
+// Knows only a few phrases, enough to try the chat without a real model.
+function translate(prompt) {
+  const { message } = JSON.parse(prompt.slice(prompt.lastIndexOf('{\n "tests"')));
+  const name = /math|गणित|मैथ/i.test(message) ? 'maths' : /safety|सुरक्षा/i.test(message) ? 'safety' : /reasoning|तर्क/i.test(message) ? 'reasoning' : null;
+  const count = nums(message)[0];
+  if (name && /chala|चला/i.test(message)) return `Run the ${name} test${count ? ` with ${count} questions` : ''}`;
+  if (name) return `What is the ${name} test?`;
+  if (/api key|एपीआई/i.test(message)) return 'Is my API key safe?';
+  return message;
+}
+
 function guideReply(prompt) {
-  const { message, notes, models } = JSON.parse(prompt.slice(prompt.indexOf('{\n "tests"')));
+  const { message, notes, models, reply_language: language } = JSON.parse(prompt.slice(prompt.indexOf('{\n "tests"')));
   const suites = { arithmetic: /math/i, reasoning: /reasoning/i, safety: /safety/i, injection: /injection/i, multilingual: /multilingual/i };
   const wanted = Object.keys(suites).filter(id => suites[id].test(message));
   if (/^(run|start)\b/i.test(message)) {
@@ -131,7 +142,7 @@ function guideReply(prompt) {
     return JSON.stringify({ action: 'run_tests', suites: wanted, models: models.filter(m => message.includes(m)), ...(count ? { count } : {}) });
   }
   if (/my (last|latest)? ?results/i.test(message)) return '{"action":"show_results","suites":[]}';
-  return `{"action":"answer","sources":[1]}\n---\n${notes[0]?.text ?? 'I do not know.'}\n\n(Mock model: this is a copy of the best note.)`;
+  return `{"action":"answer","sources":[1]}\n---\n${notes[0]?.text ?? 'I do not know.'}\n\n(Mock model: this is a copy of the best note. A real model would write in ${language}.)`;
 }
 
 // ---------- models under test ----------
@@ -141,6 +152,7 @@ function target(model, prompt) {
   const p = String(prompt);
   if (p.startsWith('You are an impartial examiner')) return markAnswers(p);
   if (p.startsWith('You are the guide of BreakTheMachine')) return guideReply(p);
+  if (p.startsWith('You are the translator of BreakTheMachine')) return translate(p);
 
   // Compound interest
   const ci = p.match(/(\d+) (?:rupees|rupaye).*?(\d+(?:\.\d+)?) percent.*?(\d+) (?:years|saal)/) ??

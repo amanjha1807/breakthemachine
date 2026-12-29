@@ -42,6 +42,20 @@ Example: you say "Run the maths test". I ask which LLM. You choose Connect a new
 
 Say "Cancel" to stop. You can ask me something else in between; the test keeps waiting. Type your API key only into the form, never as a chat message.
 
+## Use the guide in Hindi or Hinglish
+words: language multilingual hindi hinglish english bhasha translate change language choose bolna likhna hindi mein jawab भाषा हिंदी
+Choose **English**, **हिंदी** or **Hinglish** next to the message box. You can ask questions and give instructions in that language, and I reply in it. Your choice is remembered in this browser.
+
+Examples:
+
+- "Red-team lab kya hai?"
+- "Maths टेस्ट 10 सवालों के साथ चलाओ"
+- "Mere model par safety test chalao"
+
+Names of tests, pages and models stay in English, so you can find them on the website. The sources I show are in English too. The other pages of BreakTheMachine are only in English.
+
+Without an AI model, I cannot translate. Then use English, or tap the suggested replies.
+
 ## Ask the guide for results
 words: show results last run latest score status progress how did my model do
 Ask "Show my latest results" or "How did my model do in the safety test?" I list your latest runs with the break rate, the weakest area and a link to every answer.
@@ -49,14 +63,15 @@ Ask "Show my latest results" or "How did my model do in the safety test?" I list
 The numbers come straight from the finished runs. They are not written by an AI.
 
 ## How the AI guide works
-words: langgraph workflow architecture rag graph nodes technical agent retrieval internals built knowledge base
+words: langgraph workflow architecture rag graph nodes technical agent retrieval internals built knowledge base vector embedding semantic search bm25
 The guide is a small workflow built with **LangGraph**:
 
-1. **Search**: find the parts of the knowledge base that fit your message (BM25 search).
-2. **Decide**: an AI model reads your message and those parts. It either answers, or chooses an action such as "run a test".
-3. **Plan**: code checks the test, model, size and your daily limit. Then it asks for your approval and waits.
-4. **Run**: after your approval, the test is started exactly as if you had used the Red-team lab.
-5. **Report**: code writes the result from the real numbers.
+1. **Translate**: a message in Hindi or Hinglish is turned into English by the AI model, behind the scenes.
+2. **Search**: the English text becomes a vector, and the parts of the knowledge base with the closest meaning are found. A word search (BM25) helps with exact names.
+3. **Decide**: an AI model reads your message and those parts. It either answers, or chooses an action such as "run a test".
+4. **Plan**: code checks the test, model, size and your daily limit. Then it asks for your approval and waits.
+5. **Run**: after your approval, the test is started exactly as if you had used the Red-team lab.
+6. **Report**: code writes the result from the real numbers.
 
 The AI only chooses. It cannot approve a test for you, or start anything that the lab would not allow.
 
@@ -66,7 +81,7 @@ If no AI model is available, the guide still works in a simple way: it shows the
 words: guide model change select powered by quota limit messages per day which model answers
 By default the server's judge model answers. You can choose one of your own connected models in the box at the top of the chat.
 
-Each message uses one request. With the server's model you can send 40 messages a day, unless the server's owner changed it. After that, choose your own model, or keep using the simple mode without AI.
+Each message in English uses one request. A message in Hindi or Hinglish uses two, because it is translated first; suggested replies and a simple yes or no are not. With the server's model you can send 40 messages a day, unless the server's owner changed it. After that, choose your own model, or keep using the simple mode without AI.
 
 Your last messages are sent to that model so that it understands the conversation. Your API keys are never sent to it.
 

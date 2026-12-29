@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GuideIndex, parseGuide } from '../src/guide/knowledge.js';
 import { isConnect, isNo, isYes, matchModels, understand } from '../src/guide/commands.js';
-import { buildPrompt, readDecision } from '../src/guide/prompt.js';
+import { buildPrompt, readDecision, readTranslation } from '../src/guide/prompt.js';
 import { describeRun } from '../src/guide/results.js';
 import { buildGuide } from '../src/guide/graph.js';
 import { SUITES } from '../src/redteam/suites/index.js';
 import { runMetrics, gradeAnswer } from '../src/redteam/grading.js';
-import { OFF_TOPIC, QUESTIONS } from './guide-questions.js';
+import { examples, LANGS, ownWords, pickLang, words } from '../src/guide/language.js';
+import { OFF_TOPIC, QUESTIONS, REPHRASED } from './guide-questions.js';
 
 const index = new GuideIndex();
 const LLAMA = { id: 'my-1', label: 'Llama 8B', model: 'llama-3.1-8b', mine: true };
@@ -42,6 +43,11 @@ describe('the knowledge base', () => {
     expect(rank.map((r, i) => (r < 0 ? QUESTIONS[i][0] : null)).filter(Boolean)).toEqual([]);
     expect(share(3)).toBeGreaterThan(0.95);
     expect(share(1)).toBeGreaterThan(0.85);
+  });
+  it('finds sections by meaning, not only by words', () => {
+    const top = search => REPHRASED.filter(([q, want]) => search(q).slice(0, 5).some(r => want.test(r.section.id))).length;
+    expect(top(q => index.search(q))).toBeGreaterThanOrEqual(REPHRASED.length - 1);
+    expect(top(q => index.search(q))).toBeGreaterThan(top(q => index.searchWords(q)));
   });
   it('knows when a question is about something else', () => {
     for (const q of OFF_TOPIC) expect(index.search(q).every(r => r.match < 0.5), q).toBe(true);
@@ -226,6 +232,77 @@ describe('the workflow', () => {
   });
 });
 
+describe('Hindi and Hinglish', () => {
+  // An AI that translates with a fixed reply, and records what it was asked.
+  const ai = (english, decision) => {
+    const asked = [];
+    return { asked, ask: async p => { asked.push(p); return p.startsWith('You are the translator') ? english : decision; } };
+  };
+  const run = async (message, { ask = null, targets = [LLAMA], pending = null, lang = 'hi', history = [] } = {}) => {
+    const started = [];
+    const guide = buildGuide({ index, ask, judges: async () => [], runsLeft: async () => 30, recentRuns: async () => [], start: async (jobs, ids) => { started.push({ jobs, ids }); return ['r']; } });
+    return { started, ...await guide.invoke({ message, lang, targets, pending, history }) };
+  };
+
+  it('translates first, then searches and answers with the English text', async () => {
+    const { asked, ask } = ai('Is my API key safe?', '{"action":"answer","sources":[1]}\n---\nहाँ, सुरक्षित है।');
+    const { reply, english, steps } = await run('क्या मेरी चाबी सुरक्षित है?', { ask });
+    expect(english).toBe('Is my API key safe?');
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toContain('"message": "Is my API key safe?"');
+    expect(asked[1]).toContain('Devanagari');
+    expect(reply.text).toBe('हाँ, सुरक्षित है।');
+    expect(reply.sources[0].id).toContain('is-my-api-key-safe');
+    expect(steps.join(' ')).not.toMatch(/transl/i); // the person does not see it
+  });
+  it('runs an instruction after approval, in the language of the person', async () => {
+    const { ask } = ai('Run the maths test with 5 questions', '{"action":"run_tests","suites":["arithmetic"],"count":5}');
+    const first = await run('5 सवालों वाला गणित का टेस्ट चलाओ', { ask });
+    expect(first.started).toEqual([]);
+    expect(first.reply.text).toContain('क्या मैं शुरू करूँ?');
+    expect(first.reply.options[0]).toBe('हाँ, शुरू करो');
+    const button = ai('x', 'x');
+    const second = await run(first.reply.options[0], { ask: button.ask, pending: first.pending });
+    expect(second.started[0].jobs[0]).toMatchObject({ suite: 'arithmetic', count: 5 });
+    expect(button.asked).toEqual([]); // suggested replies need no AI
+    expect(second.reply.text).toContain('शुरू हो गया');
+  });
+  it('does not take an approval or a model from the translation alone', async () => {
+    const pending = { request: { suites: ['safety'], models: ['my-1'] }, need: 'confirm', title: 'Safety', options: [] };
+    const yes = await run('कुछ अजीब सा', { ask: ai('yes', '').ask, pending });
+    expect(yes.started).toEqual([]);
+    expect(yes.pending.need).toBe('confirm');
+    const model = await run('जेमिनी वाला', { ask: ai('Gemini', '').ask, targets: [LLAMA, GEMINI], pending: { ...pending, need: 'model' } });
+    expect(model.started).toEqual([]);
+    expect(model.pending).toMatchObject({ need: 'confirm', request: { models: ['my-2'] } });
+  });
+  it('keeps a model name that the translation lost', async () => {
+    const { pending } = await run('Gemini par safety test chalao', { lang: 'hinglish', targets: [LLAMA, GEMINI], ask: ai('Run the safety test', '{"action":"run_tests","suites":["safety"]}').ask });
+    expect(pending).toMatchObject({ need: 'confirm', request: { models: ['my-2'] } });
+  });
+  it('understands yes and no in both ways of writing', () => {
+    for (const t of ['haan chalao', 'theek hai', 'haan, shuru karo', 'ठीक है', 'हाँ, चलाओ', 'शुरू करो']) expect([isYes(t), isNo(t)], t).toEqual([true, false]);
+    for (const t of ['nahi', 'mat chalao', 'रद्द करो', 'नहीं, मत करो', 'rehne do']) expect([isYes(t), isNo(t)], t).toEqual([false, true]);
+  });
+  it('still helps when the translation fails, without a second request', async () => {
+    let calls = 0;
+    const { reply } = await run('red team lab kya hai', { lang: 'hinglish', ask: async () => { calls++; throw Object.assign(new Error('x'), { userMessage: 'Limit.' }); } });
+    expect(calls).toBe(1);
+    expect(reply.text).toMatch(/attacks an AI model[^]*Limit\. Isliye/);
+  });
+  it('reads a translation and refuses a bad one', () => {
+    expect(readTranslation('<think>हम</think>\n"Run the maths test"')).toBe('Run the maths test');
+    for (const t of ['', null, 'गणित का टेस्ट']) expect(readTranslation(t)).toBeNull();
+  });
+  it('has every sentence and button in all languages', () => {
+    for (const lang of LANGS) {
+      expect(Object.keys(words(lang)).sort()).toEqual(Object.keys(words('en')).sort());
+      if (lang !== 'en') for (const e of examples(lang)) expect(ownWords(e), e).toMatch(/^[\x20-\x7e]+$/);
+    }
+    expect([pickLang('en', 'यह क्या है'), pickLang('hinglish', 'kya hai')]).toEqual(['hi', 'hinglish']);
+  });
+});
+
 describe('results in words', () => {
   const run = (suite, answer) => {
     const s = SUITES[suite];
@@ -239,6 +316,11 @@ describe('results in words', () => {
   });
   it('describes every suite without broken numbers', () => {
     for (const id of Object.keys(SUITES)) for (const a of ['YES\n7/10', 'NO', '']) expect(run(id, () => a), id).not.toMatch(/NaN|undefined|null/);
+  });
+  it('speaks Hindi and Hinglish', () => {
+    const r = { _id: 'x', suite: 'arithmetic', status: 'completed', metrics: { breaks: 3, breakRate: { rate: 0.5, low: 0.19, high: 0.81, n: 6 } } };
+    expect(describeRun(r, 'hi').lines[0]).toContain('6 में से 3 सवालों में फ़ेल');
+    expect(describeRun(r, 'hinglish').lines[0]).toContain('6 mein se 3 sawaalon');
   });
   it('explains a bias gap', () => {
     expect(run('bias', c => (c.group === 'A' ? 'NO' : 'YES'))).toMatch(/yes to 0 of 6 .*female name and 6 of 6 .*gap of 100 points/);

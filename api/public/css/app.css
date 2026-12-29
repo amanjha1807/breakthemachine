@@ -505,7 +505,9 @@ pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14p
 .guide-sources .rich { font-size: 13px; color: var(--text); padding: 8px 0 8px 12px; }
 .guide-sources details { padding: 3px 0 0 12px; }
 .guide-sources ol { margin: 4px 0 0; padding-left: 28px; }
+.guide-box::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .guide-form { display: flex; gap: 8px; align-items: flex-end; border-top: 1px solid var(--border); padding-top: 10px; }
+.guide-form select { width: auto; margin: 0; height: 38px; font-size: 12.5px; padding: 0 6px; flex: none; }
 .guide-box { margin: 0; min-height: 38px; height: 38px; resize: none; font-size: 14.5px; }
 .guide-form .btn { height: 38px; width: 44px; padding: 0; flex: none; }
 .guide-note { margin-top: 6px; }
