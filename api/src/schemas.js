@@ -45,14 +45,38 @@ const runFields = {
   count: z.number().int().min(5).max(60).default(20),
 };
 
+// Who marks the answers: our code ('rules'), a judge model, or both.
+const scoringFields = {
+  scoring: z.enum(['rules', 'judge', 'both']).default('rules'),
+  judgeId: z.string().max(40).optional(),
+};
+const needsJudge = [v => v.scoring === 'rules' || Boolean(v.judgeId), 'Choose the model that should be the judge'];
+
 export const RunCreate = z
-  .object({ ...runFields, targetId: z.string().max(40).default('default') })
-  .strict();
+  .object({ ...runFields, ...scoringFields, targetId: z.string().max(40).default('default') })
+  .strict()
+  .refine(...needsJudge);
 
 // The same suite, seed and size on several models: the fair way to compare them.
 export const RunBatch = z
-  .object({ ...runFields, targetIds: z.array(z.string().max(40)).min(1).max(20) })
+  .object({ ...runFields, ...scoringFields, targetIds: z.array(z.string().max(40)).min(1).max(20) })
+  .strict()
+  .refine(...needsJudge);
+
+// Questions the user wrote. `expected` says what a good answer is, if they know.
+export const CustomRun = z
+  .object({
+    cases: z.array(z.object({
+      prompt: z.string().trim().min(3).max(4000),
+      expected: z.string().trim().max(2000).default(''),
+    }).strict()).min(1).max(40),
+    targetIds: z.array(z.string().max(40)).min(1).max(20),
+    judgeId: z.string().min(1).max(40),
+  })
   .strict();
+
+// Marks the stored answers of a finished run with a judge.
+export const JudgeRun = z.object({ judgeId: z.string().min(1).max(40), scoring: z.enum(['judge', 'both']).default('both') }).strict();
 
 // A model that the user connects. Keys are sent in a header, so only plain characters.
 const address = {

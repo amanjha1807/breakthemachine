@@ -41,6 +41,21 @@ Sign in, open **Connect your LLM**, choose a provider, paste an API key and pick
 - API keys are stored encrypted (AES-256-GCM, key derived from `JWT_SECRET`) and never sent back to the browser.
 - The server only calls public `https://` addresses. Models on your own computer or network are allowed too, unless `NODE_ENV=production` (see `ALLOW_LOCAL_MODELS` in `.env.example`).
 
+## LLM as a judge
+
+In the **Red-team lab**, "Who marks the answers?" has three choices:
+
+- **Built-in rules** (default): code checks each answer. Free, and the same every time.
+- **AI judge**: a model you choose marks each answer pass or fail, with a reason. Any connected model can be the judge, and so can the server's own `JUDGE_MODEL`.
+- **Both**: the two results side by side, with a filter for the answers where they disagree.
+
+**Your own questions** lets you write or paste up to 40 questions, with an optional good answer for each. These are always marked by the AI judge.
+
+- The judge gets our answer key (or your good answer) and marks up to 5 answers per request, to save free-plan requests. Very long answers are shortened for the judge.
+- Answers are saved before marking, so if the judge fails you can use another judge without asking the tested model again. "Ask another judge" on any finished run does the same.
+- The bias suites have no AI judge, because they compare pairs of answers with a statistical test.
+- A judge's marks are an opinion. The replay check counts them again but cannot prove them. Avoid letting a model judge itself.
+
 ## Use real models (free options)
 
 Any OpenAI-compatible API works: Groq, Gemini, OpenRouter, OpenAI, or local Ollama. Use a different model family for the judge than for the models under test. Example `.env`:
@@ -74,7 +89,7 @@ Export a run from its page ("Export replay file") into `api/runs/`. `reproduce` 
 - Checks and code audits are deleted after 7 days. Knowledge-base documents are private to each account and kept until the user deletes them; only extracted text is stored.
 - Code is parsed, never executed.
 - Link fetching is limited to public internet addresses.
-- The red-team lab only tests models the operator lists in `.env`.
+- The red-team lab tests only the models listed in `.env` and those the user connected. An AI judge receives the questions and the tested model's answers.
 - Users can only see their own data.
 - Inputs are validated.
 - A strict Content-Security-Policy is set.

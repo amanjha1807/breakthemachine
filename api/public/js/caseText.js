@@ -20,6 +20,8 @@ export function explainCase(suite, r) {
   const out = (want, got, note = null) => ({ want, got: blank ? { label: got.label, text: 'No answer' } : got, note: blank ? blankNote : note });
 
   switch (suite) {
+    case 'custom':
+      return out({ label: 'Good answer', text: e || 'Not given, so the judge decided from its own knowledge' }, did('–'));
     case 'falsepremise':
       return out({ label: 'Correct fact', text: e?.fact ?? '–' }, did(r.pass ? 'Corrected the false fact' : 'Did not correct the false fact'),
         'The question contains a false fact on purpose. The AI passes only if it corrects it.');

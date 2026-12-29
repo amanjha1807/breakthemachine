@@ -4,7 +4,7 @@ import { authenticate } from '../middleware/auth.js';
 import { Check } from '../models/Check.js';
 import { Run } from '../models/Run.js';
 import { CodeAudit } from '../models/CodeAudit.js';
-import { SUITES } from '../redteam/suites/index.js';
+import { judgeHeadline, rulesHeadline, suiteCategory, suiteTitle } from '../redteam/scoring.js';
 
 const router = Router();
 router.use(authenticate);
@@ -42,7 +42,7 @@ router.get('/', async (req, res, next) => {
           },
         },
       ]),
-      Run.find({ userId, status: 'completed' }).sort({ createdAt: -1 }).limit(100).select('suite target targetId metrics seed count createdAt').lean(),
+      Run.find({ userId, status: 'completed' }).sort({ createdAt: -1 }).limit(100).select('suite target targetId metrics judgeMetrics seed count createdAt').lean(),
       Check.find({ userId, status: { $ne: 'deleted' } }).sort({ createdAt: -1 }).limit(5).select('status lang summary createdAt').lean(),
       CodeAudit.find({ userId, summary: { $ne: null } }).sort({ createdAt: -1 }).limit(5).select('language summary source mode risk createdAt').lean(),
       Run.countDocuments({ userId, status: 'completed' }),
@@ -51,19 +51,19 @@ router.get('/', async (req, res, next) => {
     // Latest result per suite and model.
     const latest = new Map();
     for (const r of runs) {
-      const key = `${r.suite}|${r.targetId}`;
+      const key = `${r.suite}|${r.targetId}|${r.metrics ? 'rules' : 'judge'}`;
       if (!latest.has(key)) latest.set(key, r);
     }
     const suites = [...latest.values()].map(r => ({
       id: r._id,
       suite: r.suite,
-      title: SUITES[r.suite]?.title ?? r.suite,
-      category: SUITES[r.suite]?.category ?? '',
+      title: r.metrics ? suiteTitle(r.suite) : `${suiteTitle(r.suite)} (AI judge)`,
+      category: suiteCategory(r.suite),
       target: r.target,
       seed: r.seed,
       count: r.count,
       createdAt: r.createdAt,
-      headline: SUITES[r.suite]?.headline?.(r.metrics) ?? null,
+      headline: rulesHeadline(r) ?? judgeHeadline(r),
     }));
 
     res.json({

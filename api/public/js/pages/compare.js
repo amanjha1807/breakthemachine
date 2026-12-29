@@ -14,19 +14,21 @@ export async function comparePage({ el }) {
   const q = query();
   el.append(h('div.page-head', h('div', h('h1', 'Model comparison'),
     h('p.sub', 'The same suite, seed and size on every model: identical test cases, so differences come from the models, not the questions.'))));
-  const { suites, targets } = await api('/redteam/suites');
+  const { suites, targets, judges } = await api('/redteam/suites');
   let suite = q.get('suite') && suites.some(s => s.id === q.get('suite')) ? q.get('suite') : 'arithmetic';
 
   const pick = h('select', { id: 'suite' }, suites.map(s => h('option', { value: s.id, selected: s.id === suite }, `${s.category} · ${s.title}`)));
   const seed = h('input', { type: 'number', id: 'cseed', value: q.get('seed') ?? '42', min: 0 });
   const count = h('input', { type: 'number', id: 'ccount', value: q.get('count') ?? '20', min: 5, max: 60 });
   const runAll = h('button.btn', { type: 'button', disabled: targets.length < 1 }, icon('play'), `Run on all ${targets.length} model${targets.length === 1 ? '' : 's'}`);
+  const canJudge = suites.find(s => s.id === suite)?.canJudge && judges.length > 0;
+  const marker = h('select', { id: 'cmark', disabled: !canJudge }, h('option', { value: '' }, 'Built-in rules'), canJudge ? judges.map(j => h('option', { value: j.id }, `Rules + AI judge: ${j.label}`)) : null);
   const out = h('div.stack');
   pick.addEventListener('change', () => { suite = pick.value; go(`/compare?suite=${suite}`); });
   runAll.addEventListener('click', async () => {
     busy(runAll, true, 'Starting…');
     try {
-      await api('/redteam/runs/batch', { method: 'POST', body: { suite, seed: Number(seed.value), count: Number(count.value), targetIds: targets.map(t => t.id) } });
+      await api('/redteam/runs/batch', { method: 'POST', body: { suite, seed: Number(seed.value), count: Number(count.value), targetIds: targets.map(t => t.id), ...(marker.value ? { scoring: 'both', judgeId: marker.value } : {}) } });
       toast('Runs started. Results appear here when they finish.');
       setTimeout(() => location.reload(), 300);
     } catch (err) {
@@ -38,6 +40,7 @@ export async function comparePage({ el }) {
     h('label.field', { for: 'suite' }, 'Test suite', pick),
     h('label.field', { for: 'cseed' }, 'Seed', seed),
     h('label.field', { for: 'ccount' }, 'Size', count),
+    h('label.field', { for: 'cmark' }, 'Marked by', marker),
     h('div', { style: { alignSelf: 'end' } }, runAll))),
   h('div.mt', out));
   if (targets.length < 2) out.append(alertBox('info', 'Add a second model to compare', 'Then you can see them side by side, for example a Groq model and a Gemini model. ', h('a', { href: '#/models' }, 'Connect your own LLM')));
@@ -73,7 +76,7 @@ function groupCard(title, g) {
       }) : null,
       h('td.small.muted', when(r.createdAt)))))));
   return h('div.card',
-    h('div.card-head', h('h2', title), h('span.sub', `seed ${g.seed} · size ${g.count} · ${runs.length} model${runs.length === 1 ? '' : 's'}`)),
+    h('div.card-head', h('h2', title), h('span.sub', `seed ${g.seed} · size ${g.count} · ${runs.length} model${runs.length === 1 ? '' : 's'} · marked by ${g.judge ? `AI judge ${g.judge.label}` : 'built-in rules'}`)),
     h('div.card-body', chart, h('div', { class: chart ? 'mt' : '' }, table),
       runs.length > 1 && kind === 'rate' ? h('p.small.muted.mt', 'Overlapping confidence intervals mean the difference may be chance. Run more cases to narrow them.') : null));
 }
