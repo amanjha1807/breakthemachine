@@ -21,6 +21,8 @@ words: steps how to add model api key groq gemini openai configure setup kaise j
 
 Then click **Start testing**, or ask me "Run the reasoning test on my model".
 
+You can also do this in the AI guide's chat: say "Connect a new LLM" and the same form opens there.
+
 ## Supported providers
 words: groq gemini openrouter openai claude anthropic mistral deepseek ollama lm studio which providers free compatible huggingface azure other service
 These are filled in already:

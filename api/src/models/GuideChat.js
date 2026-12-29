@@ -9,6 +9,7 @@ const messageSchema = new Schema(
     sources: { type: [Schema.Types.Mixed], default: undefined }, // knowledge-base sections used
     runs: { type: [String], default: undefined }, // red-team runs started or shown
     options: { type: [String], default: undefined }, // suggested replies
+    connect: { type: Boolean, default: undefined }, // show the form that connects a new model
     steps: { type: [String], default: undefined }, // what the workflow did
     at: { type: Date, default: Date.now },
   },

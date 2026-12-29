@@ -98,7 +98,7 @@ router.post('/messages', limiter, async (req, res, next) => {
   if (answering.has(userId)) return res.status(409).json({ error: 'I am still working on your last message.' });
   answering.add(userId);
   try {
-    const { text, modelId } = GuideMessage.parse(req.body);
+    const { text, modelId, targetId } = GuideMessage.parse(req.body);
     const chat = await GuideChat.findOne({ userId }).lean();
     const [targets, { chosen, noAi }] = await Promise.all([listTargets(userId), pickModel(modelId, chat, userId)]);
 
@@ -120,6 +120,7 @@ router.post('/messages', limiter, async (req, res, next) => {
     const { reply, steps, pending } = await guide.invoke({
       userId,
       message: text,
+      picked: targets.find(t => t.id === targetId)?.id ?? null,
       history: await withResults((chat?.messages ?? []).slice(-6), userId),
       pending: chat?.pending ?? null,
       targets,

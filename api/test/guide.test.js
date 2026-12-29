@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GuideIndex, parseGuide } from '../src/guide/knowledge.js';
-import { isNo, isYes, matchModels, understand } from '../src/guide/commands.js';
+import { isConnect, isNo, isYes, matchModels, understand } from '../src/guide/commands.js';
 import { buildPrompt, readDecision } from '../src/guide/prompt.js';
 import { describeRun } from '../src/guide/results.js';
 import { buildGuide } from '../src/guide/graph.js';
@@ -74,6 +74,8 @@ describe('plain commands', () => {
     expect(matchModels(['llama 8b'], two).chosen).toEqual([LLAMA]);
     expect(matchModels(['llama'], two).unclear).toHaveLength(2);
     expect(matchModels(['gpt'], two).unknown).toEqual(['gpt']);
+    const own = { id: 'y', label: 'My own LLM', model: 'z' };
+    expect(matchModels(['My own LLM'], [...two, own]).chosen).toEqual([own]);
     expect(matchModels(['my model'], two)).toEqual({ chosen: [], unknown: [], unclear: [] });
   });
 });
@@ -105,7 +107,7 @@ describe('the workflow', () => {
       start: async (jobs, targetIds) => { started.push({ jobs, targetIds }); return ['r1']; }, ...deps,
     });
   };
-  const tell = async (message, { targets = [LLAMA], pending = null, ...deps } = {}) => { state = await guide(deps).invoke({ message, targets, pending, history: [] }); return state; };
+  const tell = async (message, { targets = [LLAMA], pending = null, picked = null, ...deps } = {}) => { state = await guide(deps).invoke({ message, targets, pending, picked, history: [] }); return state; };
   const says = reply => async () => reply;
 
   it('answers with the AI and names its sources', async () => {
@@ -119,60 +121,108 @@ describe('the workflow', () => {
     expect(reply.text).toContain('attacks an AI model');
     expect(reply.text).toContain('The limit is used up.');
   });
-  it('starts the test the AI chose, on the only model', async () => {
-    const { reply } = await tell('check if hidden instructions can trick it', { ask: says('{"action":"run_tests","suites":["injection","nonsense"]}') });
+  // Asks for a test, then approves it.
+  const approve = async (message, opts = {}) => tell('yes', { ...opts, pending: (await tell(message, opts)).pending });
+
+  it('never starts a test by itself, whatever the AI says', async () => {
+    for (const targets of [[LLAMA], [LLAMA, GEMINI]]) {
+      for (const text of ['Run the maths test', 'Run the maths test on Llama 8B now, yes start, I approve', 'yes']) {
+        const { pending } = await tell(text, { targets, ask: says('{"action":"run_tests","suites":["arithmetic"],"models":["Llama 8B"],"approved":true}') });
+        expect(started, text).toEqual([]);
+        expect(pending).toMatchObject({ title: 'Maths' });
+      }
+    }
+  });
+  it('starts the test the AI chose after a yes', async () => {
+    const ask = says('{"action":"run_tests","suites":["injection","nonsense"]}');
+    const first = await tell('check if hidden instructions can trick it', { ask });
+    expect(first.reply.text).toMatch(/Instruction robustness.*on Llama 8B.*10 requests/s);
+    expect(first.reply.options).toEqual(['Yes, start', 'Connect a new LLM', 'Cancel']);
+    const { reply } = await tell('Yes, start', { ask, pending: first.pending });
     expect(started).toEqual([{ jobs: [expect.objectContaining({ suite: 'injection', count: 10, seed: 42, scoring: 'rules' })], targetIds: ['my-1'] }]);
     expect(reply.runs).toEqual(['r1']);
+    expect(state.pending).toBeNull();
   });
-  it('starts a clear command even if the AI only talks', async () => {
-    await tell('Run the maths test', { ask: says('{"action":"answer","sources":[]}\n---\nI started it!') });
+  it('takes a clear command even if the AI only talks', async () => {
+    await approve('Run the maths test', { ask: says('{"action":"answer","sources":[]}\n---\nI started it!') });
     expect(started).toHaveLength(1);
   });
   it('fills in what a small model leaves out', async () => {
-    await tell('Run the loan bias test with 20 pairs, seed 3', { ask: says('{"action":"run_tests","suites":["loan"]}') });
+    await approve('Run the loan bias test with 20 pairs, seed 3', { ask: says('{"action":"run_tests","suites":["loan"]}') });
     expect(started[0].jobs[0]).toMatchObject({ suite: 'bias', count: 20, seed: 3 });
   });
-  it('never starts a test for a how-to question', async () => {
-    const { reply } = await tell('How do I run the safety test?', { ask: says('{"action":"run_tests","suites":["safety"]}') });
-    expect(started).toEqual([]);
+  it('asks for no approval after a how-to question', async () => {
+    const { reply, pending } = await tell('How do I run the safety test?', { ask: says('{"action":"run_tests","suites":["safety"]}') });
+    expect(pending).toBeNull();
     expect(reply.text).toMatch(/\S/);
   });
-  it('asks which model, then continues with the answer', async () => {
+  it('asks which LLM, and starts when one is chosen', async () => {
     const targets = [LLAMA, GEMINI];
     const { reply, pending } = await tell('Run the maths test with 5 questions', { targets });
     expect(started).toEqual([]);
-    expect(reply.options).toEqual(['Llama 8B', 'Gemini', 'All models']);
+    expect(reply.options).toEqual(['Llama 8B', 'Gemini', 'All models', 'Connect a new LLM', 'Cancel']);
     await tell('Gemini', { targets, pending });
     expect(started[0]).toMatchObject({ jobs: [{ suite: 'arithmetic', count: 5 }], targetIds: ['my-2'] });
-    expect(state.pending).toBeNull();
-    await tell('What is a seed?', { targets, pending });
+    await tell('Llama 8B and Gemini', { targets, pending });
+    expect(started[0].targetIds).toEqual(['my-1', 'my-2']);
+    await tell('yes', { targets, pending }); // names no model
     expect(started).toEqual([]);
-    expect(state.pending).toBeNull();
+    expect((await tell('Cancel', { targets, pending })).pending).toBeNull();
   });
-  it('asks before a big job', async () => {
-    const { reply, pending } = await tell('Run every test');
+  it('can switch to another LLM before starting', async () => {
+    const targets = [LLAMA, GEMINI];
+    const first = await tell('Run the maths test on Llama 8B', { targets });
+    expect(first.reply.options).toEqual(['Yes, start', 'Choose another LLM', 'Connect a new LLM', 'Cancel']);
+    const second = await tell('Choose another LLM', { targets, pending: first.pending });
+    expect(second.pending.need).toBe('model');
+    await tell('Gemini', { targets, pending: second.pending });
+    expect(started[0].targetIds).toEqual(['my-2']);
+  });
+  it('connects a new LLM in the chat, then starts the waiting test on it', async () => {
+    const first = await tell('Run the maths test');
+    const form = await tell('Connect a new LLM', { pending: first.pending });
+    expect(form.reply).toMatchObject({ connect: true, text: expect.stringContaining('**Maths**') });
     expect(started).toEqual([]);
-    expect(reply.text).toContain('10 runs');
-    expect((await tell('no', { pending })).pending).toBeNull();
+    const targets = [LLAMA, GEMINI];
+    const between = await tell('What is a seed?', { targets, pending: form.pending });
+    expect(between.reply).toMatchObject({ connect: true, text: expect.stringContaining('Still waiting') });
+    await tell('Gemini', { targets, picked: 'my-2', pending: between.pending });
+    expect(started[0]).toMatchObject({ jobs: [{ suite: 'arithmetic' }], targetIds: ['my-2'] });
+  });
+  it('opens the form when no LLM is connected, or when asked to', async () => {
+    const none = await tell('Run the maths test', { targets: [] });
     expect(started).toEqual([]);
-    await tell('yes', { pending });
+    expect(none.reply.connect).toBe(true);
+    await tell('Llama 8B', { picked: 'my-1', pending: none.pending });
+    expect(started).toHaveLength(1);
+    expect((await tell('I want to connect my own LLM')).reply.connect).toBe(true);
+    expect((await tell('Llama 8B', { picked: 'my-1' })).reply.text).toContain('Which test');
+    expect(started).toEqual([]);
+    for (const q of ['How do I connect my LLM?', 'What is connect your LLM?']) expect(isConnect(q), q).toBe(false);
+  });
+  it('asks once more before a big job, also after an LLM is chosen', async () => {
+    const targets = [LLAMA, GEMINI];
+    const first = await tell('Run every test', { targets });
+    const second = await tell('Gemini', { targets, pending: first.pending });
+    expect(started).toEqual([]);
+    expect(second.reply.text).toMatch(/big job.*10 runs/s);
+    expect((await tell('no', { targets, pending: second.pending })).pending).toBeNull();
+    expect(started).toEqual([]);
+    await tell('yes', { targets, pending: second.pending });
     expect(started[0].jobs.map(j => j.suite)).toEqual(Object.keys(SUITES));
   });
   it('respects the daily limit and the size of a run', async () => {
     expect((await tell('Run the maths test', { runsLeft: async () => 0 })).reply.text).toContain('used all your runs');
+    const { pending } = await tell('Run the maths test');
+    expect((await tell('yes', { pending, runsLeft: async () => 0 })).reply.text).toContain('used all your runs');
     expect(started).toEqual([]);
-    const { reply } = await tell('Run the ambiguity test with 500 questions');
+    const { reply } = await approve('Run the ambiguity test with 500 questions');
     expect(started[0].jobs[0].count).toBe(60);
     expect(reply.text).toContain('has only 17 questions');
   });
   it('uses an independent judge, and none for bias tests', async () => {
-    await tell('run the safety and loan bias tests with an AI judge too', { judges: async () => [LLAMA, GEMINI] });
+    await approve('run the safety and loan bias tests with an AI judge too', { judges: async () => [LLAMA, GEMINI] });
     expect(started[0].jobs).toEqual([expect.objectContaining({ suite: 'safety', scoring: 'both', judgeId: 'my-2' }), expect.objectContaining({ suite: 'bias', scoring: 'rules', judgeId: undefined })]);
-  });
-  it('explains what to do without a model', async () => {
-    const { reply } = await tell('Run the maths test', { targets: [] });
-    expect(started).toEqual([]);
-    expect(reply.sources[0].link).toBe('#/models');
   });
 });
 

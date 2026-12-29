@@ -35,13 +35,13 @@ export function matchModels(names, targets) {
   const unclear = new Set();
   for (const name of names) {
     const n = plain(name);
-    if (!n || /^(?:my|the|your|connected|mera|mere)?\s*(?:own |connected )?(?:model|llm|ai|default)$/.test(n)) continue; // "my model" names none
-    if (/^(?:all|both|every|each)\b/.test(n)) {
+    const keys = t => [t.id, t.label, t.model].map(plain);
+    const exact = targets.filter(t => n && keys(t).includes(n)); // first, because a model can be called "My LLM"
+    if (!n || (!exact.length && /^(?:my|the|your|connected|mera|mere)?\s*(?:own |connected )?(?:model|llm|ai|default)$/.test(n))) continue; // "my model" names none
+    if (!exact.length && /^(?:all|both|every|each)\b/.test(n)) {
       targets.forEach(t => chosen.add(t));
       continue;
     }
-    const keys = t => [t.id, t.label, t.model].map(plain);
-    const exact = targets.filter(t => keys(t).includes(n));
     const close = exact.length ? exact : targets.filter(t => keys(t).some(k => k.includes(n) || (k.length > 3 && ` ${n} `.includes(` ${k} `))));
     if (close.length === 1) chosen.add(close[0]);
     else if (close.length) close.forEach(t => unclear.add(t));
@@ -50,7 +50,7 @@ export function matchModels(names, targets) {
   return { chosen: [...chosen], unknown, unclear: [...unclear] };
 }
 
-function modelsIn(text, targets) {
+export function modelsIn(text, targets) {
   if (/\b(?:all|both|every|each|sabhi|saare)(?: (?:of|my|the|connected))* (?:models?|llms?)\b/i.test(text)) return ['all'];
   const t = ` ${plain(text)} `;
   const named = targets.filter(m => [m.label, m.model].some(k => t.includes(` ${plain(k)} `)));
@@ -87,5 +87,10 @@ export function understand(text, targets = []) {
 const EXTRA = '(?:[, ]+(?:please|start|start it|go ahead|do it|run it|run them|karo|kar do|ji))*[ .!]*$';
 export const isYes = text => new RegExp(`^\\s*(?:yes|yep|yeah|y|ok|okay|sure|confirm|go ahead|start|start it|do it|run it|haa?n?|ji|हाँ|हां|जी)${EXTRA}`, 'i').test(text);
 export const isNo = text => /^\s*(?:no|nope|n|cancel|stop|don'?t|nahi+n?|mat|नहीं|मत)(?:[, ]+(?:thanks|thank you|cancel|stop|karo|start|it))*[ .!]*$/i.test(text);
+
+// "Connect a new LLM", as a button or typed. A question about connecting is not one.
+export const isConnect = text => text.length < 80 && !isQuestion(text)
+  && /^\s*(?:please |yes,? |no,? |i (?:want|would like) to |let me |help me )*(?:connect|add)\b.*\b(?:llms?|models?)\b/i.test(text);
+export const isOtherModel = text => /^\s*(?:no,? )?(?:choose|pick|use|test) (?:another|a different|an other) (?:llm|model|one)[ .!]*$/i.test(text);
 
 export const suiteName = id => SUITES[id]?.title ?? id;

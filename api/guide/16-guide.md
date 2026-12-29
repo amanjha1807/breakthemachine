@@ -6,7 +6,7 @@ words: chatbot assistant you who are you what can you do help bot agent tum kaun
 I am the **AI guide**, the chat of BreakTheMachine. I do two things:
 
 - **Explain**: ask me about any page, test, word or result. For example "What is the Red-team lab?", "Which test fits a banking chatbot?" or "Why did my run fail?"
-- **Run tests**: tell me what to run and I start it on your connected model. For example "Run the maths test on my model with 10 questions".
+- **Run tests**: tell me what to run. I ask which LLM to test, and start only after you approve. For example "Run the maths test on my model with 10 questions".
 
 I also show the results of your runs and list your models.
 
@@ -23,11 +23,24 @@ Say which test to run. You can add the model, the number of questions, the seed 
 - "Run the false premise test and let an AI judge mark it too"
 - "Mere model par reasoning test chalao"
 
-If you leave something out, I use 10 questions, seed 42 and the built-in rules. If you have several models and name none, I ask which one.
+If you leave something out, I use 10 questions, seed 42 and the built-in rules.
 
-Before a big job, more than 60 requests or more than 3 runs, I ask you to confirm. The result appears in the chat when the run is finished.
+**I never start a test without your approval.** I ask which LLM to test: one that is already connected, or a new one that you connect in the chat. The result appears in the chat when the run is finished.
 
 I cannot start "Your own questions", because you have to write them in the Red-team lab.
+
+## Approval before a test starts
+words: approve permission confirm human in the loop ask before which llm choose already connected connect new in chat automatically start without asking cancel
+Every test you ask for in this chat waits for you first:
+
+- **You named no LLM and have several**: I list the connected ones. Choosing one is your approval, and the test starts.
+- **You named one, or have only one**: I say which test, which LLM and about how many requests, and ask "Shall I start?"
+- **You want another one**: choose **Connect a new LLM**. A form opens in the chat. When your LLM answers, the test starts on it.
+- **A big job**, more than 60 requests or more than 3 runs: I always ask "Shall I start?", also after you chose the LLM.
+
+Example: you say "Run the maths test". I ask which LLM. You choose Connect a new LLM, pick Groq, paste the key and choose a model. The maths test then starts on it.
+
+Say "Cancel" to stop. You can ask me something else in between; the test keeps waiting. Type your API key only into the form, never as a chat message.
 
 ## Ask the guide for results
 words: show results last run latest score status progress how did my model do
@@ -41,11 +54,11 @@ The guide is a small workflow built with **LangGraph**:
 
 1. **Search**: find the parts of the knowledge base that fit your message (BM25 search).
 2. **Decide**: an AI model reads your message and those parts. It either answers, or chooses an action such as "run a test".
-3. **Plan**: code checks the test, model, size and your daily limit. It asks you if something is missing or if the job is big.
-4. **Run**: the test is started exactly as if you had used the Red-team lab.
+3. **Plan**: code checks the test, model, size and your daily limit. Then it asks for your approval and waits.
+4. **Run**: after your approval, the test is started exactly as if you had used the Red-team lab.
 5. **Report**: code writes the result from the real numbers.
 
-The AI only chooses. It cannot start anything that the lab would not allow.
+The AI only chooses. It cannot approve a test for you, or start anything that the lab would not allow.
 
 If no AI model is available, the guide still works in a simple way: it shows the best part of its knowledge base, and understands plain commands such as "run the maths test".
 

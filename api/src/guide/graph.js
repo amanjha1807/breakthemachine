@@ -1,23 +1,30 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { SUITES } from '../redteam/suites/index.js';
 import { canJudge } from '../redteam/judge.js';
-import { isNo, isQuestion, isYes, matchModels, suiteName, understand } from './commands.js';
+import { isConnect, isNo, isOtherModel, isQuestion, isYes, matchModels, modelsIn, suiteName, understand } from './commands.js';
 import { buildPrompt, readDecision } from './prompt.js';
 
 // The AI guide as a LangGraph workflow. One message goes through it once:
 //
-//   START ─┬─ (reply to the guide's own question) ───────────────► plan ─┬─► run ─► END
-//          └─► search ─► decide ─┬─► answer ─► END                 ▲     └─► END (asks something)
+//   START ─┬─ (the person approves, or picks a model) ───────────► plan ─┬─► run ─► END
+//          ├─ (wants to connect a model) ─► connect ─► END         ▲     └─► END (asks for approval)
+//          └─► search ─► decide ─┬─► answer ─► END                 │
 //                                ├─► results ─► END                │
 //                                ├─► models ─► END                 │
 //                                └─► run_tests ────────────────────┘
 //
-// The AI is used only in "decide". It cannot start anything itself: "plan" checks
-// its choice in code, and "run" uses the same function as the red-team lab.
+// No test starts without the person's approval. A request always ends in a question
+// ("Which LLM?" or "Shall I start?"), which is saved as `pending`. Only the person's
+// reply to it can reach "run". The AI is used only in "decide", so it cannot approve.
 
 export const DEFAULTS = { count: 10, seed: 42 };
-const MAX_REQUESTS = 60; // more than this, or more runs than MAX_RUNS: ask first
+const MAX_REQUESTS = 60; // more than this, or more runs than MAX_RUNS, is a big job
 const MAX_RUNS = 3;
+
+const CONNECT = 'Connect a new LLM';
+const OTHER = 'Choose another LLM';
+const TESTS = ['Run the maths test', 'Run the reasoning test', 'Run the safety test', 'Run the prompt injection test'];
+const KEY_NOTE = 'Your API key goes only into this form. Please do not type it in the chat.';
 
 const last = () => Annotation({ reducer: (_, b) => b, default: () => null });
 const State = Annotation.Root({
@@ -25,7 +32,8 @@ const State = Annotation.Root({
   userId: last(),
   message: last(),
   history: last(), // earlier messages: [{ role, text }]
-  pending: last(), // what the guide asked in its last message: { request, need }
+  picked: last(), // id of the model the person has just connected in the chat
+  pending: last(), // the test that waits for approval: { request, need: 'model' or 'confirm', title, options, connect }
   targets: last(), // models that can be tested
   // Filled in on the way.
   notes: last(),
@@ -46,7 +54,9 @@ const requestsFor = (suite, { seed, count }) => SUITES[suite].build({ seed, coun
 // deps: { index, ask(prompt) or null, judges(), runsLeft(), start(jobs, targetIds), recentRuns(suites) }
 // They come from routes/guide.js, and from the tests.
 export function buildGuide(deps) {
-  const connect = () => ({ sources: [source({ section: deps.index.get('connect-your-llm-how-to-connect-a-model-step-by-step') })] });
+  const howTo = () => ({ sources: [source({ section: deps.index.get('connect-your-llm-how-to-connect-a-model-step-by-step') })] });
+  // A test that waits for approval keeps waiting while the person asks something else.
+  const stillWaiting = (reply, p) => (p?.title ? { ...reply, text: `${reply.text}\n\nStill waiting for you: **${p.title}**. ${p.connect ? 'Connect your LLM below.' : p.need === 'confirm' ? 'Shall I start it?' : 'Which LLM should I test?'}`, options: p.options, connect: p.connect } : reply);
 
   // ---------- search: find the parts of the knowledge base that fit ----------
   async function search({ message, history }) {
@@ -80,8 +90,7 @@ export function buildGuide(deps) {
     }
     decision ??= plain ?? { action: 'answer', text: '', sources: [] };
     const what = { answer: 'answer a question', run_tests: 'run a test', show_results: 'show results', list_models: 'list models' }[decision.action];
-    // A question the guide asked before is dropped: the person moved on.
-    return { decision, problem, pending: null, steps: [`Decided to ${what}${problem ? ' (without AI)' : ''}`] };
+    return { decision, problem, steps: [`Decided to ${what}${problem ? ' (without AI)' : ''}`] };
   }
 
   // ---------- answer ----------
@@ -104,42 +113,55 @@ export function buildGuide(deps) {
     };
   }
 
-  // ---------- plan: turn the choice into runs that may be started ----------
-  async function plan({ message, pending, decision, targets }) {
+  // ---------- plan: turn the choice into runs, and get the person's approval ----------
+  async function plan({ message, pending, picked, decision, targets }) {
     let request = decision;
-    let confirmed = false;
-    if (!decision && pending) {
+    let approved = false; // said yes to exactly this job
+    let choseModel = false; // answered "Which LLM?", which is approval too, unless the job is big
+    if (!decision) {
+      if (!pending) return { ...say('Your LLM is connected. Which test should I run on it?', { options: TESTS }), steps: ['Connected the model'] };
       request = pending.request;
-      if (pending.need === 'confirm') confirmed = true;
-      else request = { ...request, models: [message] };
+      if (picked) {
+        request = { ...request, models: [picked] };
+        choseModel = true;
+      } else if (isOtherModel(message)) request = { ...request, models: [], choose: true };
+      else if (pending.need === 'confirm' && isYes(message)) approved = true;
+      else {
+        const named = matchModels([message], targets).chosen.length ? [] : modelsIn(message, targets);
+        request = { ...request, models: named.length ? named : [message] };
+        choseModel = true;
+      }
     }
     const checked = async () => {
-      if (!targets.length) return say('There is no model to test yet. Connect your model first, and then ask me again.', connect());
-
       const wanted = request.suites.includes('all') ? Object.keys(SUITES) : [...new Set(request.suites)].filter(id => Object.hasOwn(SUITES, id));
-      if (!wanted.length) {
-        return say('Which test should I run? You can pick one, or tell me what your AI is used for.',
-          { options: ['Run the maths test', 'Run the reasoning test', 'Run the safety test', 'Run the prompt injection test'] });
-      }
-
-      // Which model? Asked only when there is a real choice.
-      const { chosen, unknown, unclear } = matchModels(request.models ?? [], targets);
-      const mine = targets.filter(t => t.mine);
-      const models = chosen.length ? chosen : targets.length === 1 ? targets : mine.length === 1 ? mine : [];
-      if (unknown.length || unclear.length || !models.length) {
-        const from = unclear.length ? unclear : targets;
-        const why = unknown.length ? `I do not know a model called ${list(unknown.map(u => `"${u}"`))}. ` : '';
-        return {
-          ...say(`${why}Which model should I test with ${list(wanted.map(suiteName))}?`, { options: [...from.slice(0, 6).map(t => t.label), ...(from.length > 1 && !unclear.length ? ['All models'] : [])] }),
-          pending: { request: { ...request, suites: wanted }, need: 'model' },
-        };
-      }
+      if (!wanted.length) return say('Which test should I run? You can pick one, or tell me what your AI is used for.', { options: TESTS });
+      const left = await deps.runsLeft();
+      if (!left) return say('You have used all your runs for the current 24 hours. Try again later.');
 
       const notes = [];
       const asked = request.count ?? DEFAULTS.count;
       const count = Math.min(60, Math.max(5, asked));
       if (count !== asked) notes.push(`A run can have 5 to 60 questions, so I use ${count}.`);
       const seed = request.seed ?? DEFAULTS.seed;
+      const title = wanted.length === Object.keys(SUITES).length ? `all ${wanted.length} tests` : list(wanted.map(suiteName));
+      const size = `${count} ${wanted.every(id => id.startsWith('bias')) ? 'pairs' : 'questions'}${wanted.length > 1 ? ' each' : ''}`;
+      // Ends the message with a question. Only the person's reply can go on from here.
+      const ask = (text, need, options, models, connect) => ({
+        ...say(text, { options, connect }),
+        pending: { request: { ...request, choose: undefined, suites: wanted, models }, need, title, options, connect },
+      });
+
+      if (!targets.length) return ask(`You asked for **${title}**, ${size}. You have no LLM connected yet. Connect one here, and I start the test on it.\n\n${KEY_NOTE}`, 'model', ['Cancel'], [], true);
+
+      // Which model? The person decides, also when only one is connected.
+      const { chosen, unknown, unclear } = matchModels(request.models ?? [], targets);
+      const models = chosen.length ? chosen : targets.length === 1 && !request.choose ? targets : [];
+      if (unknown.length || unclear.length || !models.length) {
+        const from = unclear.length ? unclear : targets;
+        const why = unknown.length ? `I do not know a model called ${list(unknown.map(u => `"${u}"`))}. ` : '';
+        return ask(`${why}You asked for **${title}**, ${size}. Which LLM should I test? Choose one that is already connected, or connect a new one.`, 'model',
+          [...from.slice(0, 6).map(t => t.label), ...(from.length > 1 && !unclear.length ? ['All models'] : []), CONNECT, 'Cancel'], []);
+      }
 
       // Who marks: a judge only where the test allows one.
       let judge = null;
@@ -157,22 +179,32 @@ export function buildGuide(deps) {
       for (const j of sizes) if (j.requests < count) notes.push(`${suiteName(j.suite)} has only ${j.requests} questions, so all of them are asked.`);
       const requests = sizes.reduce((s, j) => s + j.requests + (j.judgeId ? Math.ceil(j.requests / 5) : 0), 0) * models.length;
       const runs = jobs.length * models.length;
-      const left = await deps.runsLeft();
-      if (runs > left) {
-        return say(left ? `That would be ${runs} runs, but you can start only ${left} more in the current 24 hours. Choose fewer tests or models.`
-          : 'You have used all your runs for the current 24 hours. Try again later.');
-      }
-      const what = `${list(wanted.map(suiteName))} on ${list(models.map(m => m.label))}`;
-      if (!confirmed && (requests > MAX_REQUESTS || runs > MAX_RUNS)) {
-        return {
-          ...say(`This is a big job: ${what}, ${count} questions each. That is ${runs} run${runs === 1 ? '' : 's'} and about ${requests} requests to the AI provider. On a free plan it can take a while, or use up the daily limit. Shall I start?`, { options: ['Yes, start', 'No'] }),
-          pending: { request: { ...request, suites: wanted, models: models.map(m => m.id) }, need: 'confirm' },
-        };
+      if (runs > left) return say(`That would be ${runs} runs, but you can start only ${left} more in the current 24 hours. Choose fewer tests or models.`);
+
+      const what = `${title} on ${list(models.map(m => m.label))}`;
+      const big = requests > MAX_REQUESTS || runs > MAX_RUNS;
+      if (!approved && (big || !choseModel)) {
+        return ask([
+          `${big ? 'This is a big job. ' : ''}You asked for **${what}**: ${size}, ${runs > 1 ? `${runs} runs and ` : ''}about ${requests} requests to the AI provider.${big ? ' On a free plan it can take a while, or use up the daily limit.' : ''}`,
+          ...notes,
+          'Shall I start?',
+        ].join('\n\n'), 'confirm', ['Yes, start', ...(targets.length > 1 ? [OTHER] : []), CONNECT, 'Cancel'], models.map(m => m.id));
       }
       return { plan: { jobs, targetIds: models.map(m => m.id), what, count, seed, requests, judge: jobs.some(j => j.judgeId) ? judge : null, marker: request.marker, notes } };
     };
-    // Whatever was asked before is settled now, unless this step asks again.
-    return { pending: null, ...(await checked()), steps: ['Checked the test, model, size and daily limit'] };
+    // Whatever waited before is settled now, unless this step asks again.
+    const result = { pending: null, ...(await checked()) };
+    return { ...result, steps: ['Checked the test, model, size and daily limit', result.plan ? 'You approved it' : result.pending ? 'Waiting for your approval' : 'Nothing to start'] };
+  }
+
+  // ---------- connect: the form for a new model, in the chat ----------
+  async function connect({ pending }) {
+    const text = pending ? `Connect your LLM here. When it answers, I start **${pending.title}** on it.` : 'Connect your LLM here. After that, tell me which test to run on it.';
+    return {
+      ...say(`${text}\n\n${KEY_NOTE}`, { connect: true, options: pending ? ['Cancel'] : [] }),
+      pending: pending && { ...pending, need: 'model', connect: true, options: ['Cancel'] },
+      steps: ['Opened the form to connect a model'],
+    };
   }
 
   // ---------- run ----------
@@ -204,31 +236,40 @@ export function buildGuide(deps) {
   }
 
   async function models({ targets }) {
-    if (!targets.length) return say('You have not connected a model yet.', connect());
+    if (!targets.length) return say('You have not connected a model yet.', { ...howTo(), options: [CONNECT] });
     return say(`You can test ${targets.length === 1 ? 'this model' : 'these models'}:\n\n${targets.map(t => `- **${t.label}** (${t.model})${t.mine ? '' : ', set up on this server'}`).join('\n')}`,
       { options: [`Run the reasoning test on ${targets[0].label}`] });
   }
 
   // ---------- wiring ----------
-  function begin({ message, pending, targets }) {
+  const keepWaiting = node => async state => {
+    const out = await node(state);
+    return { ...out, reply: stillWaiting(out.reply, state.pending) };
+  };
+
+  function begin({ message, pending, picked, targets }) {
+    if (picked) return 'plan';
+    if (isConnect(message) && !understand(message, targets)) return 'connect';
     if (!pending) return 'search';
-    if (pending.need === 'confirm') return isYes(message) ? 'plan' : isNo(message) ? 'cancel' : 'search';
-    // The guide asked "Which model?". Anything that names no model is a new message.
     if (isNo(message)) return 'cancel';
+    if (isOtherModel(message) || (pending.need === 'confirm' && isYes(message))) return 'plan';
+    // Anything that names no model is a new message.
+    if (isQuestion(message) || understand(message, targets) || message.length >= 100) return 'search';
     const { chosen, unclear } = matchModels([message], targets);
-    return (chosen.length || unclear.length) && !understand(message, targets) && message.length < 100 ? 'plan' : 'search';
+    return chosen.length || unclear.length ? 'plan' : 'search';
   }
 
   return new StateGraph(State)
     .addNode('search', search)
     .addNode('decide', decide)
-    .addNode('answer', answer)
+    .addNode('answer', keepWaiting(answer))
     .addNode('make_plan', plan)
     .addNode('run', run)
-    .addNode('results', results)
-    .addNode('models', models)
+    .addNode('results', keepWaiting(results))
+    .addNode('models', keepWaiting(models))
+    .addNode('connect', connect)
     .addNode('cancel', async () => ({ ...say('Okay, I did not start anything.'), pending: null }))
-    .addConditionalEdges(START, begin, { search: 'search', plan: 'make_plan', cancel: 'cancel' })
+    .addConditionalEdges(START, begin, { search: 'search', plan: 'make_plan', connect: 'connect', cancel: 'cancel' })
     .addEdge('search', 'decide')
     .addConditionalEdges('decide', s => s.decision.action, { answer: 'answer', run_tests: 'make_plan', show_results: 'results', list_models: 'models' })
     .addConditionalEdges('make_plan', s => (s.plan ? 'run' : 'done'), { run: 'run', done: END })
@@ -236,6 +277,7 @@ export function buildGuide(deps) {
     .addEdge('run', END)
     .addEdge('results', END)
     .addEdge('models', END)
+    .addEdge('connect', END)
     .addEdge('cancel', END)
     .compile();
 }

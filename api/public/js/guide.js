@@ -1,7 +1,8 @@
 import { api } from './api.js';
 import { h, icon, toast, alertBox, statusBadge } from './dom.js';
 import { richText } from './richtext.js';
-import { go, pageName } from './app.js';
+import { go, loadMeta, pageName } from './app.js';
+import { connectForm } from './connectForm.js';
 
 // The AI guide: one chat, shown on its own page and in a panel on every other page.
 
@@ -92,19 +93,49 @@ export function guideChat() {
         m.steps?.length ? h('details.guide-sources', h('summary', 'What I did'), h('ol', m.steps.map(s => h('li', s)))) : null),
       m.options?.length ? h('div.guide-options', m.options.map(o => h('button.chip-btn', { type: 'button', onclick: () => send(o) }, o))) : null);
   }
-  function add(m) {
+  function add(m, isLast = true) {
     log.querySelectorAll('.guide-options').forEach(o => o.remove()); // only the last message offers replies
     log.append(bubble(m));
+    if (m.role !== 'user' && isLast) placeConnect(m);
     toEnd();
+  }
+
+  // The form that connects a model, under the last message. It is moved, not made
+  // again, when the person asks something in between, so what they typed stays.
+  let connectBox = null;
+  function placeConnect(m) {
+    if (!m.connect) {
+      connectBox?.remove();
+      connectBox = null;
+      return;
+    }
+    if (!connectBox) {
+      const mine = h('div.guide-connect', h('span.small.muted', 'Loading the form…'));
+      connectBox = mine;
+      api('/models').then(({ allowLocal }) => {
+        mine.replaceChildren(connectForm({ allowLocal, prefix: 'guide-m' }, connected).form);
+        if (log.lastChild?.contains(mine)) log.lastChild.scrollIntoView({ block: 'start' });
+      }).catch(err => mine.replaceChildren(alertBox('critical', null, err.message)));
+    }
+    log.lastChild.querySelector('.guide-bubble').after(connectBox);
+  }
+  async function connected(saved) {
+    if (saved.warning) toast(saved.warning, 'error');
+    connectBox?.remove();
+    connectBox = null;
+    loadMeta().catch(() => {});
+    loadModels().catch(() => {});
+    while (sending) await new Promise(r => setTimeout(r, 300));
+    await send(saved.label, saved.id); // goes on with the test that was waiting
   }
   function welcome() {
     log.replaceChildren(h('div.guide-msg',
-      h('div.guide-bubble', richText('Hello! I am the AI guide. Ask me anything about BreakTheMachine, or tell me which test to run on your model.\n\nYou can write in English, Hindi or Hinglish.')),
+      h('div.guide-bubble', richText('Hello! I am the AI guide. Ask me anything about BreakTheMachine, or tell me which test to run. I always ask for your approval before a test starts.\n\nYou can write in English, Hindi or Hinglish.')),
       h('div.guide-options', EXAMPLES.map(o => h('button.chip-btn', { type: 'button', onclick: () => send(o) }, o)))));
   }
 
   // ---------- sending ----------
-  async function send(text) {
+  async function send(text, targetId) {
     const message = text.trim();
     if (!message || sending) return;
     sending = true;
@@ -116,7 +147,7 @@ export function guideChat() {
     log.append(wait);
     toEnd();
     try {
-      const { message: answer } = await api('/guide/messages', { method: 'POST', body: { text: message, ...(model.value ? { modelId: model.value } : {}) } });
+      const { message: answer } = await api('/guide/messages', { method: 'POST', body: { text: message, ...(model.value ? { modelId: model.value } : {}), ...(targetId ? { targetId } : {}) } });
       wait.remove();
       add(answer);
       if (answer.runs?.length) {
@@ -155,6 +186,7 @@ export function guideChat() {
     try {
       await api('/guide', { method: 'DELETE' });
       cards.clear();
+      placeConnect({});
       welcome();
       box.focus();
     } catch (err) {
@@ -162,16 +194,20 @@ export function guideChat() {
     }
   });
 
-  async function load() {
+  async function loadModels() {
     const d = await api('/guide');
     const saved = sessionStorage.getItem(MODEL_KEY);
     model.replaceChildren(...(d.models.length ? d.models.map(m => h('option', { value: m.id }, `${m.label}${m.mine ? ' · yours' : ''}`)) : [h('option', { value: '' }, 'Without AI')]));
     model.value = d.models.some(m => m.id === saved) ? saved : d.modelId ?? '';
+    return d;
+  }
+  async function load() {
+    const d = await loadModels();
     cards.clear();
     welcome();
     if (d.messages.length) {
       log.replaceChildren();
-      d.messages.forEach(add);
+      d.messages.forEach((m, i) => add(m, i === d.messages.length - 1));
       followRuns();
     }
   }

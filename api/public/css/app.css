@@ -497,6 +497,10 @@ pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14p
 .guide-runs { display: grid; gap: 8px; margin-top: 10px; }
 .guide-run { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; display: grid; gap: 4px; }
 .guide-run .row { justify-content: space-between; }
+.guide-connect { margin-top: 8px; }
+.guide-connect .card { background: var(--surface); }
+.guide-connect .g2 { grid-template-columns: 1fr; }
+.guide-connect .providers { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .guide-sources { margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
 .guide-sources .rich { font-size: 13px; color: var(--text); padding: 8px 0 8px 12px; }
 .guide-sources details { padding: 3px 0 0 12px; }

@@ -79,7 +79,7 @@ export const CustomRun = z
 export const JudgeRun = z.object({ judgeId: z.string().min(1).max(40), scoring: z.enum(['judge', 'both']).default('both') }).strict();
 
 // A message to the AI guide. Without modelId, the server's judge model answers.
-export const GuideMessage = z.object({ text: z.string().trim().min(1).max(1000), modelId: z.string().max(40).optional() }).strict();
+export const GuideMessage = z.object({ text: z.string().trim().min(1).max(1000), modelId: z.string().max(40).optional(), targetId: z.string().max(40).optional() }).strict(); // targetId: a model just connected in the chat
 
 // A model that the user connects. Keys are sent in a header, so only plain characters.
 const address = {

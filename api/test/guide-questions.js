@@ -103,6 +103,8 @@ export const QUESTIONS = [
   ['how many checks can I do per day', 'daily-limits'],
   ['cannot reach the server', 'common-problems'],
   ['can it test images or voice', 'known-limits'],
+  ['does the guide ask me before it starts a test', 'approval-before'],
+  ['can I connect a new LLM inside the chat', 'approval-before'],
   // Hinglish and Hindi
   ['red team lab kya hai', 'what-the-red-team-lab-is'],
   ['mera model kaise connect kare', 'how-to-connect-a-model'],

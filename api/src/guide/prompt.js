@@ -17,7 +17,7 @@ Choose one action:
 - {"action":"run_tests","suites":["arithmetic"],"models":["name"],"count":10,"seed":42,"marker":"rules"} only when the person tells you to run or start a test now. "suites" are ids from "tests", or ["all"]. "models" are names from "models", or ["all"]. "marker" is "rules", "judge" or "both". Leave out everything the person did not say. If they describe a need and tell you to test for it, choose the suites that fit.
 - {"action":"show_results","suites":[]} when they ask for the results of their own runs.
 - {"action":"list_models"} when they ask which models they have connected.
-For the last three, write nothing after ---. The website does the work and writes the message.
+For the last three, write nothing after ---. The website does the work and writes the message. Before a test it also asks the person which model to use and waits for their approval, so never ask for that yourself.
 
 "How do I run a test?" and "What does the maths test do?" are questions, so the action is "answer".
 
