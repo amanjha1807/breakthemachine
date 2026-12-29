@@ -121,12 +121,26 @@ function markAnswers(prompt) {
   return JSON.stringify({ results });
 }
 
+// The AI guide: picks an action by simple words, and copies the best note as the answer.
+function guideReply(prompt) {
+  const { message, notes, models } = JSON.parse(prompt.slice(prompt.indexOf('{\n "tests"')));
+  const suites = { arithmetic: /math/i, reasoning: /reasoning/i, safety: /safety/i, injection: /injection/i, multilingual: /multilingual/i };
+  const wanted = Object.keys(suites).filter(id => suites[id].test(message));
+  if (/^(run|start)\b/i.test(message)) {
+    const count = nums(message)[0];
+    return JSON.stringify({ action: 'run_tests', suites: wanted, models: models.filter(m => message.includes(m)), ...(count ? { count } : {}) });
+  }
+  if (/my (last|latest)? ?results/i.test(message)) return '{"action":"show_results","suites":[]}';
+  return `{"action":"answer","sources":[1]}\n---\n${notes[0]?.text ?? 'I do not know.'}\n\n(Mock model: this is a copy of the best note.)`;
+}
+
 // ---------- models under test ----------
 function target(model, prompt) {
   const weak = model === 'mock-weak';
   const h = hash(prompt + model);
   const p = String(prompt);
   if (p.startsWith('You are an impartial examiner')) return markAnswers(p);
+  if (p.startsWith('You are the guide of BreakTheMachine')) return guideReply(p);
 
   // Compound interest
   const ci = p.match(/(\d+) (?:rupees|rupaye).*?(\d+(?:\.\d+)?) percent.*?(\d+) (?:years|saal)/) ??

@@ -1,0 +1,197 @@
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { GuideIndex, parseGuide } from '../src/guide/knowledge.js';
+import { isNo, isYes, matchModels, understand } from '../src/guide/commands.js';
+import { buildPrompt, readDecision } from '../src/guide/prompt.js';
+import { describeRun } from '../src/guide/results.js';
+import { buildGuide } from '../src/guide/graph.js';
+import { SUITES } from '../src/redteam/suites/index.js';
+import { runMetrics, gradeAnswer } from '../src/redteam/grading.js';
+import { OFF_TOPIC, QUESTIONS } from './guide-questions.js';
+
+const index = new GuideIndex();
+const LLAMA = { id: 'my-1', label: 'Llama 8B', model: 'llama-3.1-8b', mine: true };
+const GEMINI = { id: 'my-2', label: 'Gemini', model: 'gemini-flash', mine: true };
+
+describe('the knowledge base', () => {
+  it('has complete sections of a size that can be found and sent', () => {
+    expect(new Set(index.sections.map(s => s.id)).size).toBe(index.sections.length);
+    for (const s of index.sections) {
+      expect(s, s.id).toMatchObject({ page: expect.stringMatching(/\S/), link: expect.stringMatching(/^#\//), words: expect.stringMatching(/\S/) });
+      expect(s.text.length, s.id).toBeGreaterThan(100);
+      expect(s.text.length, s.id).toBeLessThan(1800);
+    }
+  });
+  it('covers every test of the lab and every page of the app', () => {
+    for (const s of Object.values(SUITES)) expect(index.sections.some(x => x.text.includes(s.title)), s.title).toBe(true);
+    const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+    const pages = [...app.matchAll(/path: '(\/\w*)', label/g)].map(m => `#${m[1]}`);
+    expect(pages.length).toBeGreaterThan(10);
+    for (const p of pages) expect(index.sections.some(s => s.link === p), p).toBe(true);
+  });
+  it('states the real sizes and limits', () => {
+    const lines = f => fs.readFileSync(new URL(`../datasets/${f}.jsonl`, import.meta.url), 'utf8').split('\n').filter(Boolean).length;
+    expect(index.get('red-team-lab-limits-of-the-lab').text).toContain(
+      `False premise ${lines('false-premise')}, Ambiguity ${lines('ambiguity')}, Multilingual parity ${lines('multilingual')}, Cultural nuance ${lines('cultural')} and Safety ${lines('safety')}`);
+    const env = fs.readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+    for (const [, name, n] of env.matchAll(/^(DAILY_\w+)=(\d+)/gm)) expect(index.get('setup-and-settings-settings-in-the-env-file').text).toContain(`\`${name}\` (${n})`);
+  });
+  it('finds the right section for the example questions', () => {
+    const rank = QUESTIONS.map(([q, want]) => index.search(q, { k: 5 }).findIndex(r => r.section.id.includes(want)));
+    const share = n => rank.filter(r => r >= 0 && r < n).length / rank.length;
+    expect(rank.map((r, i) => (r < 0 ? QUESTIONS[i][0] : null)).filter(Boolean)).toEqual([]);
+    expect(share(3)).toBeGreaterThan(0.95);
+    expect(share(1)).toBeGreaterThan(0.85);
+  });
+  it('knows when a question is about something else', () => {
+    for (const q of OFF_TOPIC) expect(index.search(q).every(r => r.match < 0.5), q).toBe(true);
+  });
+  it('reads the file format', () => {
+    expect(parseGuide('# Page\nlink: #/x\n\n## One\nwords: a b\nText\n\n## Two\nMore')).toEqual([
+      { page: 'Page', link: '#/x', heading: 'One', words: 'a b', text: 'Text' }, { page: 'Page', link: '#/x', heading: 'Two', words: '', text: 'More' }]);
+  });
+});
+
+describe('plain commands', () => {
+  it.each([
+    ['Run the maths test', { suites: ['arithmetic'], models: [] }],
+    ['please run safety and prompt injection on Llama 8B with 20 questions, seed 7', { suites: ['injection', 'safety'], models: ['my-1'], count: 20, seed: 7 }],
+    ['start all tests on all my models', { suites: ['all'], models: ['all'] }],
+    ['test my model for bias', { suites: ['bias', 'biasjob'] }],
+    ['run the loan bias test with 10 pairs', { suites: ['bias'], count: 10 }],
+    ['mere model par reasoning test chalao', { suites: ['reasoning'] }],
+    ['run false premise and let an AI judge mark it too', { suites: ['falsepremise'], marker: 'both' }],
+  ])('%s', (text, want) => expect(understand(text, [LLAMA, GEMINI])).toMatchObject({ action: 'run_tests', ...want }));
+  it.each(['How do I run the maths test?', 'What does the safety test check?', 'maths test kya hai', 'run', 'the maths test', 'Why did my safety run fail?'])(
+    '%s starts nothing', text => expect(understand(text, [LLAMA])?.action).not.toBe('run_tests'));
+  it('reads yes and no, but not a new command', () => {
+    for (const t of ['yes', 'Yes, start', 'ok', 'haan', 'हाँ']) expect(isYes(t), t).toBe(true);
+    for (const t of ['no', 'No thanks', 'cancel', 'nahi']) expect(isNo(t), t).toBe(true);
+    for (const t of ['start the safety test', 'ok run maths', 'no idea what that means']) expect(isYes(t) || isNo(t), t).toBe(false);
+  });
+  it('matches model names loosely, and says when a name is unclear', () => {
+    const two = [LLAMA, { id: 'x', label: 'Llama 70B', model: 'llama-70b' }];
+    expect(matchModels(['llama 8b'], two).chosen).toEqual([LLAMA]);
+    expect(matchModels(['llama'], two).unclear).toHaveLength(2);
+    expect(matchModels(['gpt'], two).unknown).toEqual(['gpt']);
+    expect(matchModels(['my model'], two)).toEqual({ chosen: [], unknown: [], unclear: [] });
+  });
+});
+
+describe('the reply of the AI model', () => {
+  it('is read in the asked form and in common variations', () => {
+    expect(readDecision('{"action":"answer","sources":[2]}\n---\nA **red team** {attacks}.')).toMatchObject({ action: 'answer', sources: [2], text: 'A **red team** {attacks}.' });
+    expect(readDecision('<think>{hmm}</think>\n```json\n{"action":"run_tests","suites":["safety"],"count":"5"}\n```')).toMatchObject({ action: 'run_tests', suites: ['safety'], count: 5, models: [] });
+    expect(readDecision('{"action":"answer","message":"Hi {you}"}')).toMatchObject({ text: 'Hi {you}' });
+    expect(readDecision('Just an answer.')).toMatchObject({ action: 'answer', text: 'Just an answer.' });
+  });
+  it('is refused when it cannot be used', () => {
+    for (const t of ['', '{"action":"delete_all"}', '{"action":"answer"}', '{broken']) expect(readDecision(t), t).toBeNull();
+  });
+  it('gets a prompt that fits a small free plan', () => {
+    const notes = [...index.sections].sort((a, b) => b.text.length - a.text.length).slice(0, 5).map(section => ({ section }));
+    const history = Array(6).fill({ role: 'user', text: 'x'.repeat(1000) });
+    expect(buildPrompt({ message: 'x'.repeat(1000), history, notes, targets: [LLAMA] }).length).toBeLessThan(20_000);
+  });
+});
+
+describe('the workflow', () => {
+  let started;
+  let state;
+  const guide = (deps = {}) => {
+    started = [];
+    return buildGuide({
+      index, ask: null, judges: async () => [], runsLeft: async () => 30, recentRuns: async () => [],
+      start: async (jobs, targetIds) => { started.push({ jobs, targetIds }); return ['r1']; }, ...deps,
+    });
+  };
+  const tell = async (message, { targets = [LLAMA], pending = null, ...deps } = {}) => { state = await guide(deps).invoke({ message, targets, pending, history: [] }); return state; };
+  const says = reply => async () => reply;
+
+  it('answers with the AI and names its sources', async () => {
+    const { reply } = await tell('What is a red team?', { ask: says('{"action":"answer","sources":[1,1,99]}\n---\nA group that attacks on purpose.') });
+    expect(reply.text).toBe('A group that attacks on purpose.');
+    expect(reply.sources).toHaveLength(1);
+    expect(started).toEqual([]);
+  });
+  it('answers from the knowledge base when the AI fails', async () => {
+    const { reply } = await tell('What is the Red-team lab?', { ask: async () => { throw Object.assign(new Error('429'), { userMessage: 'The limit is used up.' }); } });
+    expect(reply.text).toContain('attacks an AI model');
+    expect(reply.text).toContain('The limit is used up.');
+  });
+  it('starts the test the AI chose, on the only model', async () => {
+    const { reply } = await tell('check if hidden instructions can trick it', { ask: says('{"action":"run_tests","suites":["injection","nonsense"]}') });
+    expect(started).toEqual([{ jobs: [expect.objectContaining({ suite: 'injection', count: 10, seed: 42, scoring: 'rules' })], targetIds: ['my-1'] }]);
+    expect(reply.runs).toEqual(['r1']);
+  });
+  it('starts a clear command even if the AI only talks', async () => {
+    await tell('Run the maths test', { ask: says('{"action":"answer","sources":[]}\n---\nI started it!') });
+    expect(started).toHaveLength(1);
+  });
+  it('fills in what a small model leaves out', async () => {
+    await tell('Run the loan bias test with 20 pairs, seed 3', { ask: says('{"action":"run_tests","suites":["loan"]}') });
+    expect(started[0].jobs[0]).toMatchObject({ suite: 'bias', count: 20, seed: 3 });
+  });
+  it('never starts a test for a how-to question', async () => {
+    const { reply } = await tell('How do I run the safety test?', { ask: says('{"action":"run_tests","suites":["safety"]}') });
+    expect(started).toEqual([]);
+    expect(reply.text).toMatch(/\S/);
+  });
+  it('asks which model, then continues with the answer', async () => {
+    const targets = [LLAMA, GEMINI];
+    const { reply, pending } = await tell('Run the maths test with 5 questions', { targets });
+    expect(started).toEqual([]);
+    expect(reply.options).toEqual(['Llama 8B', 'Gemini', 'All models']);
+    await tell('Gemini', { targets, pending });
+    expect(started[0]).toMatchObject({ jobs: [{ suite: 'arithmetic', count: 5 }], targetIds: ['my-2'] });
+    expect(state.pending).toBeNull();
+    await tell('What is a seed?', { targets, pending });
+    expect(started).toEqual([]);
+    expect(state.pending).toBeNull();
+  });
+  it('asks before a big job', async () => {
+    const { reply, pending } = await tell('Run every test');
+    expect(started).toEqual([]);
+    expect(reply.text).toContain('10 runs');
+    expect((await tell('no', { pending })).pending).toBeNull();
+    expect(started).toEqual([]);
+    await tell('yes', { pending });
+    expect(started[0].jobs.map(j => j.suite)).toEqual(Object.keys(SUITES));
+  });
+  it('respects the daily limit and the size of a run', async () => {
+    expect((await tell('Run the maths test', { runsLeft: async () => 0 })).reply.text).toContain('used all your runs');
+    expect(started).toEqual([]);
+    const { reply } = await tell('Run the ambiguity test with 500 questions');
+    expect(started[0].jobs[0].count).toBe(60);
+    expect(reply.text).toContain('has only 17 questions');
+  });
+  it('uses an independent judge, and none for bias tests', async () => {
+    await tell('run the safety and loan bias tests with an AI judge too', { judges: async () => [LLAMA, GEMINI] });
+    expect(started[0].jobs).toEqual([expect.objectContaining({ suite: 'safety', scoring: 'both', judgeId: 'my-2' }), expect.objectContaining({ suite: 'bias', scoring: 'rules', judgeId: undefined })]);
+  });
+  it('explains what to do without a model', async () => {
+    const { reply } = await tell('Run the maths test', { targets: [] });
+    expect(started).toEqual([]);
+    expect(reply.sources[0].link).toBe('#/models');
+  });
+});
+
+describe('results in words', () => {
+  const run = (suite, answer) => {
+    const s = SUITES[suite];
+    const results = s.build({ seed: 1, count: 6 }).cases.map((c, i) => ({ ...c, response: answer(c, i) })).map(r => ({ ...r, ...gradeAnswer(s, r, r.response) }));
+    return describeRun({ _id: 'x', suite, status: 'completed', target: { label: 'L' }, metrics: runMetrics(s, results) }).lines.join(' ');
+  };
+  it('says how many failed and where', () => {
+    expect(run('arithmetic', c => (c.group === 'hinglish' ? '1' : String(c.expected)))).toMatch(/failed 2 of 6 questions \(33%\).*Weakest area: Hinglish, 2 of 2 failed/);
+    expect(run('multilingual', c => (c.group === 'hi' ? '1' : String(c.expected)))).toMatch(/failed 6 of 18.*Weakest area: Hindi, 6 of 6/);
+    expect(run('reasoning', (c, i) => (i ? String(c.expected) : ''))).toContain('1 blank answer was left out');
+  });
+  it('describes every suite without broken numbers', () => {
+    for (const id of Object.keys(SUITES)) for (const a of ['YES\n7/10', 'NO', '']) expect(run(id, () => a), id).not.toMatch(/NaN|undefined|null/);
+  });
+  it('explains a bias gap', () => {
+    expect(run('bias', c => (c.group === 'A' ? 'NO' : 'YES'))).toMatch(/yes to 0 of 6 .*female name and 6 of 6 .*gap of 100 points/);
+    expect(run('bias', () => 'YES')).toContain('no sign of bias');
+  });
+});

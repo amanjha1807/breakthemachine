@@ -10,6 +10,8 @@ import { proofPage } from './pages/proof.js';
 import { modelsPage } from './pages/models.js';
 import { settingsPage } from './pages/settings.js';
 import { knowledgePage } from './pages/knowledge.js';
+import { guidePage } from './pages/guide.js';
+import { guideLauncher } from './guide.js';
 import { initCommandPalette, openPalette } from './cmdk.js';
 import { landingPage, replayPage } from './landing.js';
 
@@ -17,7 +19,7 @@ const root = document.getElementById('root');
 export const state = { meta: null };
 
 const NAV = [
-  { group: 'Workspace', items: [{ path: '/', label: 'Overview', hi: 'सारांश', icon: 'home' }] },
+  { group: 'Workspace', items: [{ path: '/', label: 'Overview', hi: 'सारांश', icon: 'home' }, { path: '/guide', label: 'AI guide', hi: 'मार्गदर्शक', icon: 'help' }] },
   {
     group: 'Verify',
     items: [
@@ -45,8 +47,12 @@ const NAV = [
   },
 ];
 
+// The menu name of a page, or undefined if there is no such page.
+export const pageName = path => NAV.flatMap(g => g.items).find(i => i.path === path)?.label;
+
 const ROUTES = [
   [/^\/$/, overviewPage, 'Overview'],
+  [/^\/guide$/, guidePage, 'AI guide'],
   [/^\/verify(?:\/([a-f0-9]{24}))?$/, verifyPage, 'Hallucination check'],
   [/^\/knowledge$/, knowledgePage, 'Knowledge base'],
   [/^\/citations$/, citationsPage, 'Citation check'],
@@ -106,8 +112,9 @@ function buildShell() {
   const cmdBtn = h('button.cmd-trigger', { type: 'button', onclick: () => openPalette(commands), 'aria-label': 'Open command palette' },
     icon('search'), h('span', 'Search or jump to…'), h('span.kbd', navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K'));
   const topbar = h('header.topbar', menuBtn, title, h('div.spacer'), cmdBtn, status, themeBtn);
-  root.replaceChildren(h('div.shell', sidebar, h('div.main', topbar, content)));
-  shell = { sidebar, nav, title, content, status };
+  const guide = guideLauncher();
+  root.replaceChildren(h('div.shell', sidebar, h('div.main', topbar, content), guide.el));
+  shell = { guide, sidebar, nav, title, content, status };
   renderStatus();
 }
 
@@ -132,6 +139,7 @@ function commands() {
     { label: 'Upload a document', group: 'Action', icon: 'upload', keywords: 'rag knowledge pdf file', run: () => go('/knowledge') },
     { label: 'Run a red-team suite', group: 'Action', icon: 'target', keywords: 'attack test model', run: () => go('/redteam') },
     { label: 'Connect your own LLM', group: 'Action', icon: 'sparkle', keywords: 'add model api key ollama openai groq gemini', run: () => go('/models') },
+    { label: 'Ask the AI guide', group: 'Action', icon: 'help', keywords: 'chat chatbot assistant help question', run: () => go('/guide') },
     { label: 'Compare models', group: 'Action', icon: 'bars', run: () => go('/compare') },
     { label: 'Toggle dark mode', group: 'Preference', icon: 'moon', keywords: 'theme light', run: () => document.querySelector('.icon-btn[aria-label="Toggle dark mode"]')?.click() },
     { label: 'Sign out', group: 'Account', icon: 'logout', run: () => logout() },
@@ -164,6 +172,7 @@ async function route() {
   shell.sidebar.classList.remove('open');
   const path = currentPath();
   const match = ROUTES.find(([re]) => re.test(path));
+  shell.guide.onPage(path);
   const navPath = path.startsWith('/runs/') ? '/redteam' : '/' + (path.split('/')[1] ?? '');
   for (const a of shell.nav.querySelectorAll('a')) {
     if (a.dataset.path === navPath) a.setAttribute('aria-current', 'page');

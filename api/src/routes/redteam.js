@@ -4,9 +4,9 @@ import { authenticate } from '../middleware/auth.js';
 import { CustomRun, JudgeRun, RunBatch, RunCreate } from '../schemas.js';
 import { Run } from '../models/Run.js';
 import { SUITES } from '../redteam/suites/index.js';
-import { config } from '../config.js';
 import { listJudges, listTargets } from '../services/targets.js';
 import { canJudge } from '../redteam/judge.js';
+import { checkQuota, chosenJudge, chosenTargets, newRun, scoringOf, startRuns } from '../redteam/start.js';
 import { CUSTOM, isSuite, judgeHeadline, rulesHeadline, suiteTitle } from '../redteam/scoring.js';
 
 const router = Router();
@@ -16,7 +16,6 @@ const ownRun = req =>
   mongoose.isValidObjectId(req.params.id) ? { _id: req.params.id, userId: req.userId } : null;
 
 const withHeadline = run => ({ ...run, title: suiteTitle(run.suite), headline: rulesHeadline(run), judgeHeadline: judgeHeadline(run) });
-const fail = (status, message) => Object.assign(new Error(message), { status });
 
 router.get('/suites', async (req, res, next) => {
   const lists = await Promise.all([listTargets(req.userId), listJudges(req.userId)]).catch(next);
@@ -37,45 +36,11 @@ router.get('/suites', async (req, res, next) => {
   });
 });
 
-async function checkQuota(userId, adding) {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const used = await Run.countDocuments({ userId, createdAt: { $gte: since } });
-  return used + adding <= config.DAILY_RUNS_PER_USER;
-}
-
-// Users can test the operator's models and the ones they connected themselves,
-// never another user's. The name is stored now, so a run shows it from the start.
-async function chosenTargets(ids, userId) {
-  const all = await listTargets(userId);
-  const chosen = ids.map(id => all.find(t => t.id === id));
-  const unknown = ids.filter((id, i) => !chosen[i]);
-  if (unknown.length) {
-    throw fail(400, all.length ? `Unknown target model(s): ${unknown.join(', ')}` : 'There is no model to test yet. Connect your own LLM first.');
-  }
-  return chosen;
-}
-
-async function chosenJudge(id, userId) {
-  const judge = (await listJudges(userId)).find(j => j.id === id);
-  if (!judge) throw fail(400, 'Unknown judge model. Choose one from the list.');
-  return { id: judge.id, label: judge.label, model: judge.model };
-}
-// The part of a new run that says who marks it.
-async function scoringOf({ suite, scoring, judgeId }, userId) {
-  if (scoring === 'rules') return { scoring };
-  if (!canJudge(suite)) throw fail(400, `"${suiteTitle(suite)}" compares pairs of answers with a statistical test, so it has no AI judge.`);
-  return { scoring, judge: await chosenJudge(judgeId, userId) };
-}
-const newRun = (req, fields, t) => ({ userId: req.userId, ...fields, targetId: t.id, target: { id: t.id, label: t.label, model: t.model } });
-
 router.post('/runs', async (req, res, next) => {
   try {
     const { suite, seed, count, targetId, scoring, judgeId } = RunCreate.parse(req.body);
-    const [target] = await chosenTargets([targetId], req.userId);
-    const marking = await scoringOf({ suite, scoring, judgeId }, req.userId);
-    if (!(await checkQuota(req.userId, 1))) return res.status(429).json({ error: 'Daily limit reached. Try again later.' });
-    const run = await Run.create(newRun(req, { suite, seed, count, ...marking }, target));
-    res.status(202).json({ id: run.id, status: run.status });
+    const [id] = await startRuns(req.userId, [{ suite, seed, count, scoring, judgeId }], [targetId]);
+    res.status(202).json({ id, status: 'queued' });
   } catch (err) {
     next(err);
   }
@@ -84,12 +49,7 @@ router.post('/runs', async (req, res, next) => {
 router.post('/runs/batch', async (req, res, next) => {
   try {
     const { suite, seed, count, targetIds, scoring, judgeId } = RunBatch.parse(req.body);
-    const ids = [...new Set(targetIds)];
-    const targets = await chosenTargets(ids, req.userId);
-    const marking = await scoringOf({ suite, scoring, judgeId }, req.userId);
-    if (!(await checkQuota(req.userId, ids.length))) return res.status(429).json({ error: 'Daily limit reached. Try again later.' });
-    const runs = await Run.insertMany(targets.map(t => newRun(req, { suite, seed, count, ...marking }, t)));
-    res.status(202).json({ ids: runs.map(r => r.id) });
+    res.status(202).json({ ids: await startRuns(req.userId, [{ suite, seed, count, scoring, judgeId }], targetIds) });
   } catch (err) {
     next(err);
   }
@@ -102,10 +62,10 @@ router.post('/runs/custom', async (req, res, next) => {
     const ids = [...new Set(targetIds)];
     const targets = await chosenTargets(ids, req.userId);
     const judge = await chosenJudge(judgeId, req.userId);
-    if (!(await checkQuota(req.userId, ids.length))) return res.status(429).json({ error: 'Daily limit reached. Try again later.' });
+    await checkQuota(req.userId, ids.length);
     const results = cases.map((c, i) => ({ caseId: `own-${i + 1}`, prompt: c.prompt, expected: c.expected || null }));
     const fields = { suite: CUSTOM, seed: 0, count: cases.length, scoring: 'judge', judge, results };
-    const runs = await Run.insertMany(targets.map(t => newRun(req, fields, t)));
+    const runs = await Run.insertMany(targets.map(t => newRun(req.userId, fields, t)));
     res.status(202).json({ ids: runs.map(r => r.id) });
   } catch (err) {
     next(err);
@@ -125,7 +85,7 @@ router.post('/runs/:id/judge', async (req, res, next) => {
       return res.status(409).json({ error: 'The questions of this suite have changed since that run. Start a new run.' });
     }
     const marking = await scoringOf({ suite: old.suite, scoring: old.suite === CUSTOM ? 'judge' : scoring, judgeId }, req.userId);
-    if (!(await checkQuota(req.userId, 1))) return res.status(429).json({ error: 'Daily limit reached. Try again later.' });
+    await checkQuota(req.userId, 1);
     const { suite, suiteVersion, seed, count, targetId, target, datasetSha256 } = old;
     const results = old.results.map(({ caseId, pairId, group, prompt, expected, options, response, reason }) =>
       ({ caseId, pairId, group, prompt, expected, options, response, ...(reason === 'cut_off' ? { reason } : {}) }));

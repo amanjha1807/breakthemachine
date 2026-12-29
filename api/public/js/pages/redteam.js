@@ -120,7 +120,8 @@ export async function redteamPage({ el, meta }, mode) {
 
   let timer;
   let stopped = false;
-  onLeave(() => { stopped = true; clearTimeout(timer); });
+  window.addEventListener('btm:runs', refresh); // the AI guide started a run
+  onLeave(() => { stopped = true; clearTimeout(timer); window.removeEventListener('btm:runs', refresh); });
   async function refresh() {
     clearTimeout(timer);
     try {

@@ -13,6 +13,7 @@ An AI reliability platform that **verifies** AI output and **attacks** AI models
 | 4. Automated red team | 10 seeded suites: maths, reasoning, false premise, ambiguity, multilingual parity, cultural nuance, prompt injection, safety, loan bias, job bias | Red-team lab |
 | 5. Bias & fairness | Paired applications that differ only in an Indian first name; decision, score and reasoning length; exact McNemar / sign tests | Bias & fairness |
 | 6. Model comparison | Same suite, seed and size on several models, side by side with 95% CIs | Model comparison |
+| AI guide | Chatbot that explains every part of the platform from its own knowledge base, and runs a red-team test on your connected model when you tell it to | AI guide |
 | Proof | Live code-auditor benchmark, verifier benchmarks, offline replay of every red-team run | Benchmarks & reproduce |
 
 ## Run it on a laptop (no Docker, no API keys)
@@ -56,6 +57,16 @@ In the **Red-team lab**, "Who marks the answers?" has three choices:
 - The bias suites have no AI judge, because they compare pairs of answers with a statistical test.
 - A judge's marks are an opinion. The replay check counts them again but cannot prove them. Avoid letting a model judge itself.
 
+## AI guide (RAG chatbot and agent)
+
+Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any page. Ask *"What is the Red-team lab?"* or say *"Run the maths test on my model with 10 questions"*.
+
+- **Knowledge base:** 18 Markdown files in [`api/guide/`](api/guide/README.md). Each `##` heading is one passage, found with BM25 search. To change what the guide knows, edit a file and restart.
+- **Workflow:** a LangGraph graph (`api/src/guide/graph.js`) searches the knowledge base, decides whether you want an answer or a test, then answers with its source or starts the run and shows the result in the chat.
+- **What it can run:** the ten red-team tests, on your connected models. It explains the hallucination, citation and code checks but does not run them. It asks first when a job needs more than 60 requests or 3 runs.
+- **Limits:** one AI request per message. Messages answered by the server's own model are limited to 40 a day per user (`DAILY_GUIDE_MESSAGES_PER_USER`); your own model has no such limit. Without any AI, it shows the matching passage and still follows simple commands.
+- **Privacy:** your messages go to the model chosen in the chat. The answers of tested models are not sent to it. Chats are deleted after 7 days.
+
 ## Use real models (free options)
 
 Any OpenAI-compatible API works: Groq, Gemini, OpenRouter, OpenAI, or local Ollama. Use a different model family for the judge than for the models under test. Example `.env`:
@@ -72,7 +83,7 @@ WIKI_CONTACT=https://your-project-page   # Wikimedia asks clients for contact de
 
 ```powershell
 cd btm/api
-npm test                    # 96 unit tests
+npm test                    # all unit tests
 npm run measure code        # code-auditor catch rate (offline, no key)
 npm run measure factuality  # verifier catch rate (needs the judge)
 npm run reproduce           # re-grades every exported run in api/runs/ offline

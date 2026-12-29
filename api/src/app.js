@@ -14,6 +14,7 @@ import replayRouter from './routes/replay.js';
 import codeRouter from './routes/code.js';
 import benchmarksRouter from './routes/benchmarks.js';
 import dashboardRouter from './routes/dashboard.js';
+import guideRouter from './routes/guide.js';
 import knowledgeRouter from './routes/knowledge.js';
 import { judgeConfigured } from './services/llm.js';
 import { eslintAvailable } from './codeaudit/eslint.js';
@@ -75,6 +76,7 @@ export function createApp() {
   app.use('/api/v1/citations', citationsRouter);
   app.use('/api/v1/models', modelsRouter);
   app.use('/api/v1/redteam', redteamRouter);
+  app.use('/api/v1/guide', guideRouter);
   app.use('/api/v1/code', codeRouter);
   app.use('/api/v1/benchmarks', benchmarksRouter);
   app.use('/api/v1/dashboard', dashboardRouter);

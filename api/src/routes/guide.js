@@ -1,0 +1,158 @@
+import { Router } from 'express';
+import mongoose from 'mongoose';
+import rateLimit from 'express-rate-limit';
+import { authenticate } from '../middleware/auth.js';
+import { GuideMessage } from '../schemas.js';
+import { GuideChat } from '../models/GuideChat.js';
+import { Run } from '../models/Run.js';
+import { config } from '../config.js';
+import { SERVER_JUDGE, findJudge, listJudges, listTargets } from '../services/targets.js';
+import { runsLeft, startRuns } from '../redteam/start.js';
+import { makeAsker } from '../redteam/runSuite.js';
+import { buildGuide } from '../guide/graph.js';
+import { guideIndex } from '../guide/knowledge.js';
+import { describeRun } from '../guide/results.js';
+
+const router = Router();
+router.use(authenticate);
+
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: req => req.userId,
+  message: { error: 'Too many messages. Wait a few minutes and try again.' },
+});
+
+const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_MESSAGES = 100;
+const WAIT_MS = 90_000; // then the guide answers without AI
+const RUN_FIELDS = 'suite count status targetId target scoring metrics judgeMetrics error createdAt';
+
+const today = () => new Date().toISOString().slice(0, 10);
+const usedToday = chat => (chat?.usage?.day === today() ? chat.usage.count : 0);
+const myRuns = (userId, ids) => Run.find({ userId, _id: { $in: ids.filter(id => mongoose.isValidObjectId(id)) } }).select(RUN_FIELDS).lean();
+
+// The models that can power the guide. The server's own comes first.
+const defaultModel = models => models.find(m => m.id === SERVER_JUDGE) ?? models.find(m => m.mine) ?? models[0] ?? null;
+
+router.get('/', async (req, res, next) => {
+  try {
+    const [chat, models] = await Promise.all([GuideChat.findOne({ userId: req.userId }).lean(), listJudges(req.userId)]);
+    res.json({
+      messages: chat?.messages ?? [],
+      models: models.map(m => ({ id: m.id, label: m.label, mine: m.mine })),
+      modelId: defaultModel(models)?.id ?? null,
+      limit: { perDay: config.DAILY_GUIDE_MESSAGES_PER_USER, used: usedToday(chat) },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The text of one section, shown when a source is opened.
+router.get('/sections/:id', (req, res) => {
+  const s = guideIndex().get(req.params.id);
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  res.json({ id: s.id, page: s.page, title: s.heading, link: s.link, text: s.text });
+});
+
+// The state of the runs shown in the chat, with the result in plain words.
+router.get('/runs', async (req, res, next) => {
+  try {
+    const ids = String(req.query.ids ?? '').split(',').slice(0, 100);
+    res.json({ items: (await myRuns(req.userId, ids)).map(describeRun) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const timeLimit = (promise, ms) => {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { userMessage: 'The AI model is busy and took too long.' })), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
+
+// Which model answers this message, or why none can.
+async function pickModel(modelId, chat, userId) {
+  const models = await listJudges(userId);
+  const chosen = modelId ? models.find(m => m.id === modelId) : defaultModel(models);
+  if (!chosen) return { noAi: modelId ? 'The chosen AI model is no longer connected.' : 'No AI model is set up for me yet.' };
+  if (!chosen.mine && usedToday(chat) >= config.DAILY_GUIDE_MESSAGES_PER_USER) {
+    return { noAi: 'You have used today\'s messages with the server\'s AI model. Choose your own model above to continue with AI.' };
+  }
+  return { chosen };
+}
+
+// The tested models' answers are never sent to the guide's model, only the numbers.
+async function withResults(messages, userId) {
+  const runs = await myRuns(userId, messages.flatMap(m => m.runs ?? []));
+  const about = new Map(runs.map(describeRun).map(r => [r.id, `[${r.title} on ${r.model}: ${r.status}. ${r.lines.join(' ')}]`]));
+  return messages.map(m => ({ role: m.role, text: [...(m.runs ?? []).map(id => about.get(id)).filter(Boolean), m.text].join('\n') }));
+}
+
+const answering = new Set(); // one message at a time per user, so nothing starts twice
+
+router.post('/messages', limiter, async (req, res, next) => {
+  const { userId } = req;
+  if (answering.has(userId)) return res.status(409).json({ error: 'I am still working on your last message.' });
+  answering.add(userId);
+  try {
+    const { text, modelId } = GuideMessage.parse(req.body);
+    const chat = await GuideChat.findOne({ userId }).lean();
+    const [targets, { chosen, noAi }] = await Promise.all([listTargets(userId), pickModel(modelId, chat, userId)]);
+
+    let usedShared = false;
+    const ask = chosen && (async prompt => {
+      const model = await findJudge(chosen.id, userId);
+      if (!chosen.mine) usedShared = true;
+      return (await timeLimit(makeAsker(model)(prompt), WAIT_MS)).text;
+    });
+    const guide = buildGuide({
+      index: guideIndex(),
+      ask,
+      noAi,
+      judges: () => listJudges(userId),
+      runsLeft: () => runsLeft(userId),
+      start: (jobs, targetIds) => startRuns(userId, jobs, targetIds),
+      recentRuns: suites => Run.find({ userId, ...(suites.length ? { suite: { $in: suites } } : {}) }).sort({ createdAt: -1 }).limit(5).select('_id').lean(),
+    });
+    const { reply, steps, pending } = await guide.invoke({
+      userId,
+      message: text,
+      history: await withResults((chat?.messages ?? []).slice(-6), userId),
+      pending: chat?.pending ?? null,
+      targets,
+    });
+
+    const answer = { role: 'guide', ...reply, steps, at: new Date() };
+    await GuideChat.updateOne(
+      { userId },
+      {
+        $push: { messages: { $each: [{ role: 'user', text, at: new Date() }, answer], $slice: -MAX_MESSAGES } },
+        $set: {
+          pending: pending ?? null,
+          expiresAt: new Date(Date.now() + KEEP_MS),
+          ...(usedShared ? { usage: { day: today(), count: usedToday(chat) + 1 } } : {}),
+        },
+      },
+      { upsert: true }
+    );
+    res.json({ message: answer });
+  } catch (err) {
+    next(err);
+  } finally {
+    answering.delete(userId);
+  }
+});
+
+router.delete('/', async (req, res, next) => {
+  try {
+    await GuideChat.updateOne({ userId: req.userId }, { $set: { messages: [], pending: null } });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;

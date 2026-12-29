@@ -41,6 +41,8 @@ const Env = z.object({
   DAILY_CHECKS_PER_USER: z.coerce.number().int().positive().default(20),
   DAILY_RUNS_PER_USER: z.coerce.number().int().positive().default(30),
   DAILY_AUDITS_PER_USER: z.coerce.number().int().positive().default(50),
+  // Messages to the AI guide that use this server's own judge model.
+  DAILY_GUIDE_MESSAGES_PER_USER: z.coerce.number().int().positive().default(40),
   // Optional: raises GitHub's limit from 60 to 5,000 requests an hour and allows private repos the token can read.
   GITHUB_TOKEN: z.string().default(''),
   // How many of a project's riskiest files the AI agent investigates in depth.
