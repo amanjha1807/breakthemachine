@@ -1,5 +1,6 @@
 // h('div.card', { onclick }, child, ...) builds DOM safely: text is always set as
 // text, never parsed as HTML, so content from users or models cannot inject markup.
+import { locale, t } from './i18n.js';
 export function h(tag, props, ...children) {
   const [name, ...classes] = tag.split('.');
   const el = document.createElement(name || 'div');
@@ -100,9 +101,9 @@ export function toast(message, kind = 'info') {
     box = h('div.toasts', { role: 'status', 'aria-live': 'polite' });
     document.body.append(box);
   }
-  const t = h(`div.toast${kind === 'error' ? '.error' : ''}`, message);
-  box.append(t);
-  setTimeout(() => t.remove(), kind === 'error' ? 7000 : 4000);
+  const note = h(`div.toast${kind === 'error' ? '.error' : ''}`, message);
+  box.append(note);
+  setTimeout(() => note.remove(), kind === 'error' ? 7000 : 4000);
 }
 
 export const alertBox = (kind, title, ...body) =>
@@ -113,7 +114,7 @@ export function busy(button, on, label) {
   if (on) {
     saved.set(button, [...button.childNodes]);
     button.disabled = true;
-    button.replaceChildren(h('span.spinner'), label ?? 'Working…');
+    button.replaceChildren(h('span.spinner'), label ?? t('Working…'));
   } else {
     button.disabled = false;
     if (saved.has(button)) button.replaceChildren(...saved.get(button));
@@ -126,34 +127,34 @@ export const empty = (ico, title, sub) => h('div.empty', icon(ico), h('div', h('
 // ---------- Formatting ----------
 export const bytes = n => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 export const pct = (x, digits = 0) => (x === null || x === undefined || Number.isNaN(x) ? '–' : `${(x * 100).toFixed(digits)}%`);
-export const pp = x => (x === null || x === undefined ? '–' : `${x > 0 ? '+' : ''}${(x * 100).toFixed(0)} pts`);
+export const pp = x => (x === null || x === undefined ? '–' : t`${x > 0 ? '+' : ''}${(x * 100).toFixed(0)} pts`);
 export const ci = r => (r && r.rate !== null && r.rate !== undefined ? `${pct(r.low)}–${pct(r.high)}` : '–');
 export const pval = p => (p === null || p === undefined ? '–' : p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`);
 export function when(d) {
-  const t = new Date(d);
-  const diff = (Date.now() - t) / 1000;
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
-  return t.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = new Date(d);
+  const diff = (Date.now() - date) / 1000;
+  if (diff < 60) return t('just now');
+  if (diff < 3600) return t`${Math.floor(diff / 60)} min ago`;
+  if (diff < 86400) return t`${Math.floor(diff / 3600)} h ago`;
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export const VERDICT = {
-  SUPPORTED: { label: 'Supported', hi: 'प्रमाण समर्थन करता है', kind: 'good', icon: 'check' },
-  CONTRADICTED: { label: 'Contradicted', hi: 'प्रमाण विरोध करता है', kind: 'critical', icon: 'x' },
-  INSUFFICIENT_EVIDENCE: { label: 'Could not verify', hi: 'पुष्टि नहीं हो सकी', kind: 'warning', icon: 'help' },
-  NOT_CHECKABLE: { label: 'Not checkable', hi: 'जाँच योग्य नहीं', kind: '', icon: 'minus' },
+  SUPPORTED: { label: t('Supported'), kind: 'good', icon: 'check' },
+  CONTRADICTED: { label: t('Contradicted'), kind: 'critical', icon: 'x' },
+  INSUFFICIENT_EVIDENCE: { label: t('Could not verify'), kind: 'warning', icon: 'help' },
+  NOT_CHECKABLE: { label: t('Not checkable'), kind: '', icon: 'minus' },
 };
 export const verdictBadge = v => {
   const m = VERDICT[v] ?? VERDICT.NOT_CHECKABLE;
-  return h(`span.badge${m.kind ? `.${m.kind}` : ''}`, { title: m.hi }, icon(m.icon), m.label);
+  return h(`span.badge${m.kind ? `.${m.kind}` : ''}`, icon(m.icon), m.label);
 };
 
 export const SEVERITY = {
-  critical: { label: 'Critical', kind: 'critical', icon: 'alert' },
-  high: { label: 'High', kind: 'serious', icon: 'alert' },
-  medium: { label: 'Medium', kind: 'warning', icon: 'info' },
-  low: { label: 'Low', kind: '', icon: 'info' },
+  critical: { label: t('Critical'), kind: 'critical', icon: 'alert' },
+  high: { label: t('High'), kind: 'serious', icon: 'alert' },
+  medium: { label: t('Medium'), kind: 'warning', icon: 'info' },
+  low: { label: t('Low'), kind: '', icon: 'info' },
 };
 export const severityBadge = s => {
   const m = SEVERITY[s] ?? SEVERITY.low;
@@ -162,8 +163,8 @@ export const severityBadge = s => {
 
 export const statusBadge = s =>
   ({
-    queued: h('span.badge', icon('clock'), 'Queued'),
-    processing: h('span.badge.info', h('span.spinner', { style: { width: '11px', height: '11px' } }), 'Running'),
-    completed: h('span.badge.good', icon('check'), 'Completed'),
-    failed: h('span.badge.critical', icon('x'), 'Failed'),
+    queued: h('span.badge', icon('clock'), t('Queued')),
+    processing: h('span.badge.info', h('span.spinner', { style: { width: '11px', height: '11px' } }), t('Running')),
+    completed: h('span.badge.good', icon('check'), t('Completed')),
+    failed: h('span.badge.critical', icon('x'), t('Failed')),
   })[s] ?? h('span.badge', s);

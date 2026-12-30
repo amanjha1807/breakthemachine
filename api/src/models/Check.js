@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { jobFields, addJobIndexes } from './jobFields.js';
+import { REPLY_LANGS } from '../replyLanguage.js';
 
 const { Schema, Types } = mongoose;
 
@@ -40,6 +41,7 @@ const checkSchema = new Schema(
     userId: { type: Types.ObjectId, ref: 'User', required: true },
     text: { type: String, required: true, maxlength: 12000 },
     lang: { type: String, enum: ['en', 'hi'], default: 'en' },
+    replyLang: { type: String, enum: REPLY_LANGS, default: 'en' }, // the language of sentences written by the AI
     evidenceMode: { type: String, enum: ['auto', 'wikipedia', 'documents'], default: 'wikipedia' },
     knowledge: { type: Schema.Types.Mixed, default: null },
     ...jobFields,

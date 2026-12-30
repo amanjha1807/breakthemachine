@@ -1,6 +1,7 @@
 import { wilson } from '../stats.js';
 import { parseJsonLoose } from '../util/json.js';
 import { isBlank } from './grading.js';
+import { languageName } from '../replyLanguage.js';
 
 // LLM as a judge: a model the user picks reads each answer and marks it pass or
 // fail with a reason. Its marks are an opinion, so they are always stored apart
@@ -112,12 +113,13 @@ export function readVerdicts(text, count) {
 // Marks every answer with ask(prompt), which calls the judge model. Blank answers
 // are not sent. Returns { results, snapshot }; each result gets
 // judge: { pass, reason }, where pass is null when there is no clear verdict.
-export async function judgeAnswers(suite, results, ask) {
+export async function judgeAnswers(suite, results, ask, replyLang = 'en') {
+  const instructions = INSTRUCTIONS.replace('plain English', languageName(replyLang)); // only the reasons change language
   let snapshot = null;
   const verdicts = new Map();
   const send = async batch => {
     const items = batch.map((b, i) => ({ id: i + 1, ...b.item }));
-    const answer = await ask(INSTRUCTIONS + JSON.stringify(items, null, 1));
+    const answer = await ask(instructions + JSON.stringify(items, null, 1));
     snapshot ??= answer.snapshot;
     const read = readVerdicts(answer.text, batch.length);
     batch.forEach((b, i) => { if (read.has(i + 1)) verdicts.set(b.index, read.get(i + 1)); });

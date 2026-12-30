@@ -8,6 +8,7 @@ export async function processAudit(audit) {
   const files = audit.files?.length ? audit.files : [{ path: 'snippet', language: audit.language, code: audit.code }];
   const report = await auditProject(files, {
     mode: audit.mode,
+    replyLang: audit.replyLang,
     onStep: step => CodeAudit.updateOne({ _id: audit._id, status: 'processing' }, { $push: { trace: { ...step, at: new Date().toISOString() } } }),
   });
   await CodeAudit.updateOne({ _id: audit._id, status: 'processing' }, { $set: { status: 'completed', error: null, auditorVersion: 'code-audit-v2', ...report } });

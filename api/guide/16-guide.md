@@ -46,7 +46,7 @@ Say "Cancel" to stop. You can ask me something else in between; the test keeps w
 words: language multilingual hindi hinglish english bhasha translate change language choose bolna likhna hindi mein jawab भाषा हिंदी
 I reply in the language of your question: English, Hindi or Hinglish. You do not have to choose anything, and you can switch at any time.
 
-The choice next to the message box follows your last message. It sets the texts around the chat, and it decides when a message does not show a language, such as "ok" or the name of a model.
+The language of the whole site is changed at the top of the page, and this chat starts in it. The choice next to the message box follows your last message. It sets the texts around the chat, and it decides when a message does not show a language, such as "ok" or the name of a model.
 
 Examples:
 

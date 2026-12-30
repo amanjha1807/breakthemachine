@@ -5,6 +5,7 @@ import { dailyQuota } from '../middleware/quota.js';
 import { Check } from '../models/Check.js';
 import { CheckCreate } from '../schemas.js';
 import { config } from '../config.js';
+import { replyLang } from '../replyLanguage.js';
 import { KnowledgeDoc } from '../models/KnowledgeDoc.js';
 
 const router = Router();
@@ -30,6 +31,7 @@ router.post('/', dailyQuota(Check, config.DAILY_CHECKS_PER_USER), async (req, re
       text,
       lang,
       evidenceMode,
+      replyLang: replyLang(req),
       expiresAt: new Date(Date.now() + RETENTION_MS),
     });
     // The worker picks it up. The client polls GET /:id for the result.

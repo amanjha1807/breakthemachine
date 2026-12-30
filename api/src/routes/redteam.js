@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { authenticate } from '../middleware/auth.js';
 import { CustomRun, JudgeRun, RunBatch, RunCreate } from '../schemas.js';
 import { Run } from '../models/Run.js';
+import { replyLang } from '../replyLanguage.js';
 import { SUITES } from '../redteam/suites/index.js';
 import { listJudges, listTargets } from '../services/targets.js';
 import { canJudge } from '../redteam/judge.js';
@@ -39,7 +40,7 @@ router.get('/suites', async (req, res, next) => {
 router.post('/runs', async (req, res, next) => {
   try {
     const { suite, seed, count, targetId, scoring, judgeId } = RunCreate.parse(req.body);
-    const [id] = await startRuns(req.userId, [{ suite, seed, count, scoring, judgeId }], [targetId]);
+    const [id] = await startRuns(req.userId, [{ suite, seed, count, scoring, judgeId, replyLang: replyLang(req) }], [targetId]);
     res.status(202).json({ id, status: 'queued' });
   } catch (err) {
     next(err);
@@ -49,7 +50,7 @@ router.post('/runs', async (req, res, next) => {
 router.post('/runs/batch', async (req, res, next) => {
   try {
     const { suite, seed, count, targetIds, scoring, judgeId } = RunBatch.parse(req.body);
-    res.status(202).json({ ids: await startRuns(req.userId, [{ suite, seed, count, scoring, judgeId }], targetIds) });
+    res.status(202).json({ ids: await startRuns(req.userId, [{ suite, seed, count, scoring, judgeId, replyLang: replyLang(req) }], targetIds) });
   } catch (err) {
     next(err);
   }
@@ -64,7 +65,7 @@ router.post('/runs/custom', async (req, res, next) => {
     const judge = await chosenJudge(judgeId, req.userId);
     await checkQuota(req.userId, ids.length);
     const results = cases.map((c, i) => ({ caseId: `own-${i + 1}`, prompt: c.prompt, expected: c.expected || null }));
-    const fields = { suite: CUSTOM, seed: 0, count: cases.length, scoring: 'judge', judge, results };
+    const fields = { suite: CUSTOM, seed: 0, count: cases.length, scoring: 'judge', judge, results, replyLang: replyLang(req) };
     const runs = await Run.insertMany(targets.map(t => newRun(req.userId, fields, t)));
     res.status(202).json({ ids: runs.map(r => r.id) });
   } catch (err) {
@@ -89,7 +90,7 @@ router.post('/runs/:id/judge', async (req, res, next) => {
     const { suite, suiteVersion, seed, count, targetId, target, datasetSha256 } = old;
     const results = old.results.map(({ caseId, pairId, group, prompt, expected, options, response, reason }) =>
       ({ caseId, pairId, group, prompt, expected, options, response, ...(reason === 'cut_off' ? { reason } : {}) }));
-    const run = await Run.create({ userId: req.userId, suite, suiteVersion, seed, count, targetId, target, datasetSha256, results, answered: true, ...marking });
+    const run = await Run.create({ userId: req.userId, suite, suiteVersion, seed, count, targetId, target, datasetSha256, results, answered: true, replyLang: replyLang(req), ...marking });
     res.status(202).json({ id: run.id });
   } catch (err) {
     next(err);

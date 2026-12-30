@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { jobFields, addJobIndexes } from './jobFields.js';
+import { REPLY_LANGS } from '../replyLanguage.js';
 
 const { Schema, Types } = mongoose;
 
@@ -31,6 +32,7 @@ const runSchema = new Schema(
     seed: { type: Number, required: true },
     count: { type: Number, required: true },
     ...jobFields,
+    replyLang: { type: String, enum: REPLY_LANGS, default: 'en' }, // the language of sentences written by the AI
     targetId: { type: String, default: 'default' },
     target: {
       id: { type: String, default: null },

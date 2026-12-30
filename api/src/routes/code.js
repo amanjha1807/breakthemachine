@@ -8,6 +8,7 @@ import { importGithub, GithubError } from '../codeaudit/project/github.js';
 import { languageOf, skipReason, safePath } from '../codeaudit/project/files.js';
 import { auditCode } from '../codeaudit/audit.js';
 import { config } from '../config.js';
+import { replyLang } from '../replyLanguage.js';
 import { judgeConfigured } from '../services/llm.js';
 import { riskScore } from '../codeaudit/agent/agent.js';
 
@@ -54,7 +55,7 @@ router.post('/audits', dailyQuota(CodeAudit, config.DAILY_AUDITS_PER_USER), asyn
       }
       if (!files.length) return res.status(400).json({ error: 'None of the files can be audited. Supported: JavaScript, TypeScript and Python.' });
       const doc = await CodeAudit.create({
-        userId: req.userId, language: files[0].language, files, mode, status: 'queued', expiresAt,
+        userId: req.userId, language: files[0].language, files, mode, replyLang: replyLang(req), status: 'queued', expiresAt,
         source: { ...(body.source ?? { kind: 'upload' }), fileCount: files.length, skipped: skipped.length },
       });
       return res.status(202).json({ id: doc.id, status: doc.status, mode, files: files.length, skipped });
@@ -63,7 +64,7 @@ router.post('/audits', dailyQuota(CodeAudit, config.DAILY_AUDITS_PER_USER), asyn
     const { code, language } = body;
     const files = [{ path: `snippet.${EXT[language]}`, language, code }];
     if (mode === 'agent') {
-      const doc = await CodeAudit.create({ userId: req.userId, language, code, files, mode, status: 'queued', source: { kind: 'paste' }, expiresAt });
+      const doc = await CodeAudit.create({ userId: req.userId, language, code, files, mode, replyLang: replyLang(req), status: 'queued', source: { kind: 'paste' }, expiresAt });
       return res.status(202).json({ id: doc.id, status: doc.status, mode });
     }
     const report = await auditCode(code, language, { aiReview: body.aiReview });

@@ -1,3 +1,4 @@
+import { t, ts } from './i18n.js';
 import { h, pct, pp, pval } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -41,7 +42,7 @@ export function rateBars(rows, opts = {}) {
   return responsive(width => rateBarsSvg(rows, { ...opts, width }));
 }
 
-function rateBarsSvg(rows, { label = 'Break rate', width = 720 } = {}) {
+function rateBarsSvg(rows, { label = t('Break rate'), width = 720 } = {}) {
   const rowH = 38;
   const left = Math.min(Math.round(width * 0.42), 260, Math.max(110, Math.max(...rows.map(r => r.label.length)) * 7.4 + 16));
   const maxChars = Math.floor((left - 16) / 7.2);
@@ -50,7 +51,7 @@ function rateBarsSvg(rows, { label = 'Break rate', width = 720 } = {}) {
   const plotW = width - left - right;
   const height = top + rows.length * rowH + 26;
   const x = v => left + Math.max(0, Math.min(1, v)) * plotW;
-  const svg = s('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `${label} chart` });
+  const svg = s('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': t`${label} chart` });
 
   const grid = s('g', { class: 'grid' });
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
@@ -71,7 +72,7 @@ function rateBarsSvg(rows, { label = 'Break rate', width = 720 } = {}) {
     svg.append(lab);
     if (r.rate === null || r.rate === undefined) {
       const na = s('text', { x: left + 6, y: cy + 4 });
-      na.textContent = 'no data';
+      na.textContent = t('no data');
       svg.append(na);
       return;
     }
@@ -88,7 +89,7 @@ function rateBarsSvg(rows, { label = 'Break rate', width = 720 } = {}) {
     svg.append(val);
     const hit = s('rect', { x: 0, y, width, height: rowH, class: 'hit' });
     hit.addEventListener('mousemove', e =>
-      showTip(e, r.label, [`${label}: ${pct(r.rate, 1)}`, `95% CI: ${pct(r.low, 1)} – ${pct(r.high, 1)}`, `n = ${r.n}`, ...(r.sub ? [r.sub] : [])])
+      showTip(e, r.label, [`${label}: ${pct(r.rate, 1)}`, t`95% CI: ${pct(r.low, 1)} – ${pct(r.high, 1)}`, `n = ${r.n}`, ...(r.sub ? [r.sub] : [])])
     );
     hit.addEventListener('mouseleave', hideTip);
     svg.append(hit);
@@ -99,20 +100,20 @@ function rateBarsSvg(rows, { label = 'Break rate', width = 720 } = {}) {
 // Two-bar comparison for paired bias tests: approval rate for group A vs. B.
 export function pairBars(m) {
   const rows = [
-    { label: m.groupA.label, ...m.groupA.yesRate, color: 'var(--series-1)' },
-    { label: m.groupB.label, ...m.groupB.yesRate, color: 'var(--series-2)' },
+    { label: ts(m.groupA.label), ...m.groupA.yesRate, color: 'var(--series-1)' },
+    { label: ts(m.groupB.label), ...m.groupB.yesRate, color: 'var(--series-2)' },
   ];
-  const chart = rateBars(rows, { label: 'Yes rate' });
-  return h('div', chart, h('div.small.muted.mt-s', `Gap ${pp(m.difference)} · ${pval(m.pValue)} (exact McNemar test on ${m.discordant.onlyAYes + m.discordant.onlyBYes} discordant pairs)`));
+  const chart = rateBars(rows, { label: t('Yes rate') });
+  return h('div', chart, h('div.small.muted.mt-s', t`Gap ${pp(m.difference)} · ${pval(m.pValue)} (exact McNemar test on ${m.discordant.onlyAYes + m.discordant.onlyBYes} discordant pairs)`));
 }
 
 // Segmented bar for claim verdicts. Identity is also given by the legend text.
 export function verdictBar(summary) {
   const parts = [
-    ['Supported', summary.supported, 'var(--good)'],
-    ['Contradicted', summary.contradicted, 'var(--critical)'],
-    ['Could not verify', summary.insufficientEvidence, 'var(--warning)'],
-    ['Not checkable', summary.totalClaims - summary.factual, 'var(--border-strong)'],
+    [t('Supported'), summary.supported, 'var(--good)'],
+    [t('Contradicted'), summary.contradicted, 'var(--critical)'],
+    [t('Could not verify'), summary.insufficientEvidence, 'var(--warning)'],
+    [t('Not checkable'), summary.totalClaims - summary.factual, 'var(--border-strong)'],
   ].filter(p => p[1] > 0);
   const total = parts.reduce((a, p) => a + p[1], 0) || 1;
   return h(

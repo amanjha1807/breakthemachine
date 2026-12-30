@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { h, icon } from './dom.js';
 
 // Command palette: Ctrl/Cmd + K opens it from anywhere. Type to filter pages
@@ -25,7 +26,7 @@ function show(commands) {
   if (!commands.length) return;
   let sel = 0;
   let shown = commands;
-  const input = h('input', { type: 'text', placeholder: 'Search pages and actions…', 'aria-label': 'Command', autocomplete: 'off' });
+  const input = h('input', { type: 'text', placeholder: t('Search pages and actions…'), 'aria-label': t('Command'), autocomplete: 'off' });
   const list = h('ul', { role: 'listbox' });
   const render = () => {
     list.replaceChildren(...shown.map((c, i) => {
@@ -34,7 +35,7 @@ function show(commands) {
       li.addEventListener('click', () => run(c));
       return li;
     }));
-    if (!shown.length) list.append(h('li', { 'aria-disabled': 'true' }, h('span.muted', 'No matches')));
+    if (!shown.length) list.append(h('li', { 'aria-disabled': 'true' }, h('span.muted', t('No matches'))));
     list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   };
   const run = c => { close(); c.run(); };
@@ -49,8 +50,8 @@ function show(commands) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); render(); }
     else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); run(shown[sel]); }
   });
-  const box = h('div.cmdk', { role: 'dialog', 'aria-label': 'Command palette' }, input, list,
-    h('div.foot', h('span', h('span.kbd', '↑↓'), ' move'), h('span', h('span.kbd', 'Enter'), ' open'), h('span', h('span.kbd', 'Esc'), ' close')));
+  const box = h('div.cmdk', { role: 'dialog', 'aria-label': t('Command palette') }, input, list,
+    h('div.foot', h('span', h('span.kbd', '↑↓'), t(' move')), h('span', h('span.kbd', 'Enter'), t(' open')), h('span', h('span.kbd', 'Esc'), t(' close'))));
   open = h('div.cmdk-backdrop', box);
   open.addEventListener('mousedown', e => { if (e.target === open) close(); });
   document.body.append(open);

@@ -292,6 +292,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .source { margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 13px; border: 1px solid var(--border); }
 .source a { font-weight: 550; }
 .source blockquote { margin: 6px 0 0; color: var(--text-2); }
+.source a svg { width: 14px; height: 14px; vertical-align: -2px; }
 .source .row svg, td .row svg { width: 14px; height: 14px; color: var(--text-3); }
 .steps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .step { font-size: 12px; height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 6px; background: var(--surface-3); color: var(--text-3); }
@@ -813,3 +814,39 @@ details > summary { cursor: pointer; font-weight: 500; }
 .provider:hover { border-color: var(--border-strong); background: var(--surface-2); }
 .provider b { font-size: 13.5px; font-weight: 600; }
 .provider[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+
+/* ---------- Language switch (js/i18n.js) ---------- */
+.lang-switch { flex: none; }
+.lnav-links a, .lnav .signin, .lnav .pill { white-space: nowrap; }
+.lang-switch .short { display: none; }
+.lang-switch button { white-space: nowrap; line-height: 1; }
+.lnav .lang-switch { background: rgba(255, 255, 255, 0.1); }
+.lnav .lang-switch button { color: #d6dbe6; }
+.lnav .lang-switch button[aria-pressed="true"] { background: #fff; color: #14213a; box-shadow: none; }
+.auth-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 1180px) {
+  .lang-switch .full { display: none; }
+  .lang-switch .short { display: inline; }
+  .lang-switch button { padding: 0 8px; }
+  .auth-tools .lang-switch .full { display: inline; }
+  .auth-tools .lang-switch .short { display: none; }
+}
+
+/* Devanagari has marks above and below the letters, so it needs more line height
+   and no tight or wide letter spacing. */
+:root:lang(hi) { --font: "Inter", "Segoe UI", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif; }
+:root:lang(hi) body { line-height: 1.6; }
+:root:lang(hi) :is(h1, h2, h3, h4, .kicker, .eyebrow, .nav-label, .brand-name, .stat .value, .l-mod .n, .rv-title) { letter-spacing: 0; }
+:root:lang(hi) :is(h1, h2, h3, h4) { line-height: 1.4; }
+:root:lang(hi) .l-hero h1 { font-size: clamp(38px, 6vw, 72px); line-height: 1.25; }
+:root:lang(hi) :is(.l-head h2, .l-cta h2, .auth-hero h1, .pub-verify h1) { line-height: 1.32; }
+/* The menu of the public pages is longer in Hindi and Hinglish. */
+:root:is(:lang(hi), :lang(hi-Latn)) .lnav .lang-switch .full { display: none; }
+:root:is(:lang(hi), :lang(hi-Latn)) .lnav .lang-switch .short { display: inline; }
+:root:is(:lang(hi), :lang(hi-Latn)) .lnav-links { margin-left: 4px; gap: 0; }
+@media (max-width: 1240px) { .lnav-links { display: none; } }
+@media (max-width: 620px) { .lnav-in { gap: 10px; padding-left: 12px; } .lnav .brand-name { display: none; } }
+:root:is(:lang(hi), :lang(hi-Latn)) .lnav-links a { padding: 8px 9px; font-size: 13.5px; }
+@media (max-width: 620px) { .topbar .kbd { display: none; } }
+:root:lang(hi-Latn) .top-status { gap: 6px; flex-wrap: nowrap; }
+.top-status .badge { white-space: nowrap; }

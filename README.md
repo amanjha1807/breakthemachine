@@ -70,6 +70,16 @@ Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any p
 - **Limits:** one AI request per message, or two in Hindi and Hinglish (the first one translates). Messages answered by the server's own model are limited to 40 a day per user (`DAILY_GUIDE_MESSAGES_PER_USER`); your own model has no such limit. Without any AI, it shows the matching passage and still follows simple commands.
 - **Privacy:** your messages go to the model chosen in the chat. The answers of tested models are not sent to it. Chats are deleted after 7 days.
 
+## Languages
+
+The whole site works in **English, Hindi and Hinglish**. The switch is at the top of every page, also before signing in.
+
+- **Texts:** the English text in the code is the key, as in `t('Sign in')` or `` t`${n} files selected` ``. The translations are in `api/public/js/lang/hi.js` and `hinglish.js`. To improve one, change only its right side and reload the page.
+- **Server texts:** test names, code findings and errors leave the server in English and are translated in the browser with `ts()`. They are in the `server` part of the same files.
+- **AI-written explanations:** the browser sends its language (`X-Language`), and the judge and the security agent are asked to explain in it (`api/src/replyLanguage.js`). English prompts are unchanged. A finished report keeps its language.
+- **Never translated:** test questions, model answers, evidence and code.
+- `npm test` fails when a text has no translation, or when a translation loses a value such as `{0}`.
+
 ## Use real models (free options)
 
 Any OpenAI-compatible API works: Groq, Gemini, OpenRouter, OpenAI, or local Ollama. Use a different model family for the judge than for the models under test. Example `.env`:

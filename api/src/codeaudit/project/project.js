@@ -23,7 +23,7 @@ function stats(files, findings) {
   });
 }
 
-export async function auditProject(files, { mode = 'static', onStep = async () => {} } = {}) {
+export async function auditProject(files, { mode = 'static', replyLang = 'en', onStep = async () => {} } = {}) {
   const started = Date.now();
   const perFile = await scanProject(files);
   let findings = perFile.flatMap(p => p.findings);
@@ -42,6 +42,7 @@ export async function auditProject(files, { mode = 'static', onStep = async () =
       const path = p.file.path;
       await onStep({ n: ++n, tool: 'open', file: path, thought: `Investigating ${path} (${p.findings.length} scanner signal${p.findings.length === 1 ? '' : 's'}).`, result: `${p.file.code.split('\n').length} lines · ${p.file.language}`, ok: true, ms: 0 });
       const r = await runAgent(p.file.code, p.file.language, {
+        replyLang,
         maxSteps: targets.length > 1 ? 10 : 14,
         onStep: s => onStep({ ...s, n: ++n, file: path }),
       });

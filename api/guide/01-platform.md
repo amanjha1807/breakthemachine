@@ -74,12 +74,15 @@ The Overview is the first page after you sign in. It shows:
 If the server has no judge model, or there is no model to test, a warning at the top says what is missing.
 
 ## Languages supported
-words: hindi hinglish english bhasha language translate multilingual support indian languages
-- **Checking facts**: the text can be English, Hindi or Hinglish. Evidence comes from English or Hindi Wikipedia, or your own documents. Verdict labels are shown in English and Hindi.
-- **Testing models**: the tests use English, Hindi and Hinglish questions.
-- **AI guide**: ask in English, Hindi or Hinglish. The guide replies in your language when an AI model is available.
+words: hindi hinglish english bhasha language translate multilingual support indian languages site change switch menu buttons भाषा हिंदी
+The whole site works in **English, Hindi and Hinglish**. Click the language you want at the top of any page: **English**, **हिंदी** or **Hinglish**. All menus, buttons, help texts, reports and error messages change at once, and your choice is remembered in this browser.
 
-The buttons and menus are in English.
+- **Reports**: an explanation that an AI writes, for example why a claim is wrong, is written in the language the site had when you started the check, audit or run. Older reports keep theirs.
+- **Checking facts**: the text can be English, Hindi or Hinglish. Evidence comes from English or Hindi Wikipedia, or your own documents.
+- **Testing models**: the tests use English, Hindi and Hinglish questions. The questions and the model's answers are never translated, because they are the evidence.
+- **AI guide**: it replies in the language of your question.
+
+After a change of language the page loads again. The text you typed is kept, but a chosen file, a password or an API key has to be entered again.
 
 ## Hackathon background
 words: ghci problem statement theme human centered ai challenge break the machine

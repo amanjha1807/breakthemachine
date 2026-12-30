@@ -8,6 +8,7 @@ import { Run } from '../models/Run.js';
 import { config } from '../config.js';
 import { SERVER_JUDGE, findJudge, listJudges, listTargets } from '../services/targets.js';
 import { runsLeft, startRuns } from '../redteam/start.js';
+import { replyLang } from '../replyLanguage.js';
 import { makeAsker } from '../redteam/runSuite.js';
 import { buildGuide } from '../guide/graph.js';
 import { guideIndex } from '../guide/knowledge.js';
@@ -147,7 +148,7 @@ router.post('/messages', limiter, async (req, res, next) => {
       judges: () => listJudges(userId),
       results: () => latestResults(userId),
       runsLeft: () => runsLeft(userId),
-      start: (jobs, targetIds) => startRuns(userId, jobs, targetIds),
+      start: (jobs, targetIds) => startRuns(userId, jobs.map(j => ({ ...j, replyLang: replyLang(req) })), targetIds),
       recentRuns: suites => Run.find({ userId, ...(suites.length ? { suite: { $in: suites } } : {}) }).sort({ createdAt: -1 }).limit(5).select('_id').lean(),
     });
     const { reply, steps, pending, english, lang } = await guide.invoke({

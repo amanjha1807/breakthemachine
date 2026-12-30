@@ -1,9 +1,10 @@
+import { t, ts } from '../i18n.js';
 import { api, saveJson } from '../api.js';
-import { h, icon, busy, toast, alertBox, empty, severityBadge, statusBadge, when, bytes } from '../dom.js';
+import { h, icon, busy, toast, alertBox, empty, severityBadge, SEVERITY, statusBadge, when, bytes } from '../dom.js';
 import { go, onLeave } from '../app.js';
 
 const SAMPLES = {
-  'Express API (AI-written)': ['javascript', `const express = require('express');
+  [t('Express API (AI-written)')]: ['javascript', `const express = require('express');
 const app = express();
 app.use(express.json());
 
@@ -23,7 +24,7 @@ app.get('/search', async (req, res) => {
   const rows = await db.query("SELECT * FROM products WHERE name = '" + req.query.q + "'");
   res.send('<h1>Results for ' + req.query.q + '</h1>' + JSON.stringify(rows));
 });`],
-  'Flask app (AI-written)': ['python', `from flask import Flask, request, jsonify
+  [t('Flask app (AI-written)')]: ['python', `from flask import Flask, request, jsonify
 import sqlite3, pickle
 
 app = Flask(__name__)
@@ -41,7 +42,7 @@ def restore():
 
 if __name__ == '__main__':
     app.run(debug=True)`],
-  'Safe version': ['javascript', `import { Router } from 'express';
+  [t('Safe version')]: ['javascript', `import { Router } from 'express';
 import { authenticate } from './auth.js';
 
 const router = Router();
@@ -58,17 +59,17 @@ router.get('/notes/:id', async (req, res, next) => {
 });`],
 };
 
-const SOURCE = { rules: 'Rule scanner', eslint: 'ESLint security', ai: 'AI review', agent: 'AI agent' };
+const SOURCE = { rules: t('Rule scanner'), eslint: t('ESLint security'), ai: t('AI review'), agent: t('AI agent') };
 const TOOL = {
-  open: ['file', 'Open file'], outline: ['bars', 'Map the code'], scan: ['shield', 'Run scanners'], read: ['file', 'Read code'],
-  search: ['search', 'Search'], trace: ['target', 'Trace user input'], report: ['bug', 'Report finding'],
-  finish: ['check', 'Finish'], error: ['alert', 'Stopped'],
+  open: ['file', t('Open file')], outline: ['bars', t('Map the code')], scan: ['shield', t('Run scanners')], read: ['file', t('Read code')],
+  search: ['search', t('Search')], trace: ['target', t('Trace user input')], report: ['bug', t('Report finding')],
+  finish: ['check', t('Finish')], error: ['alert', t('Stopped')],
 };
 const FIX = {
-  verified: ['good', 'Fix verified by re-scan'],
-  review: ['warning', 'Fix needs human review'],
-  not_verified: ['critical', 'Fix did not pass re-scan'],
-  invalid: ['critical', 'Invalid patch'],
+  verified: ['good', t('Fix verified by re-scan')],
+  review: ['warning', t('Fix needs human review')],
+  not_verified: ['critical', t('Fix did not pass re-scan')],
+  invalid: ['critical', t('Invalid patch')],
 };
 const SEV = ['critical', 'high', 'medium', 'low'];
 
@@ -77,16 +78,16 @@ const LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'jav
 const SKIP_DIRS = /(^|\/)(node_modules|\.git|dist|build|out|coverage|vendor|\.next|\.nuxt|\.venv|venv|env|__pycache__|site-packages|bower_components|\.cache|\.turbo|target)(\/|$)/i;
 const SKIP_FILE = /(\.min\.(js|css)$|\.bundle\.js$|\.map$|\.d\.ts$)/i;
 const langOf = p => LANG[p.split('.').pop().toLowerCase()] ?? null;
-const skipWhy = (p, size) => SKIP_DIRS.test(p) ? 'Dependency or build folder' : SKIP_FILE.test(p) ? 'Generated or minified' : !langOf(p) ? null : size > 200_000 ? 'Larger than 200 KB' : '';
+const skipWhy = (p, size) => SKIP_DIRS.test(p) ? t('Dependency or build folder') : SKIP_FILE.test(p) ? t('Generated or minified') : !langOf(p) ? null : size > 200_000 ? t('Larger than 200 KB') : '';
 const LIMIT = { files: 150, chars: 1_500_000 };
-const LANG_LABEL = { javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', other: 'Other' };
+const LANG_LABEL = { javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', other: t('Other') };
 
 export async function codePage({ el, params, meta }) {
   const [id] = params;
   el.append(h('div.page-head',
-    h('div', h('h1', 'Code security audit'),
-      h('p.sub', 'Audit a snippet, uploaded files, a whole folder or a GitHub repository. The AI security agent traces user input into dangerous calls, proves each finding with real code and proposes patches that are verified by re-scanning. Code is never executed.')),
-    h('div.actions', id ? h('a.btn.secondary', { href: '#/code' }, icon('play'), 'New audit') : null)));
+    h('div', h('h1', t('Code security audit')),
+      h('p.sub', t('Audit a snippet, uploaded files, a whole folder or a GitHub repository. The AI security agent traces user input into dangerous calls, proves each finding with real code and proposes patches that are verified by re-scanning. Code is never executed.'))),
+    h('div.actions', id ? h('a.btn.secondary', { href: '#/code' }, icon('play'), t('New audit')) : null)));
 
   if (id) {
     const col = h('div.stack');
@@ -108,7 +109,7 @@ function auditForm(meta) {
   let mode = agentReady ? 'agent' : 'static';
 
   // ---- Paste
-  const code = h('textarea.code-input', { id: 'code', spellcheck: false, maxlength: 20000, placeholder: '// Paste code here', wrap: 'off', 'aria-label': 'Code' });
+  const code = h('textarea.code-input', { id: 'code', spellcheck: false, maxlength: 20000, placeholder: t('// Paste code here'), wrap: 'off', 'aria-label': t('Code') });
   const gutter = h('div.gutter', '1');
   const sync = () => {
     const n = code.value.split('\n').length;
@@ -123,9 +124,9 @@ function auditForm(meta) {
   const language = h('select', { id: 'language' }, Object.entries(LANG_LABEL).map(([v, l]) => h('option', { value: v }, l)));
   const pastePanel = h('div',
     h('div.editor', gutter, code),
-    h('div.row.mt-s', h('span.small.muted', 'Try a sample:'), Object.entries(SAMPLES).map(([label, [lang, src]]) =>
+    h('div.row.mt-s', h('span.small.muted', t('Try a sample:')), Object.entries(SAMPLES).map(([label, [lang, src]]) =>
       h('button.chip-btn', { type: 'button', onclick: () => { code.value = src; language.value = lang; sync(); } }, label))),
-    h('div.form-row.mt', h('label.field', { for: 'language' }, 'Language', language)));
+    h('div.form-row.mt', h('label.field', { for: 'language' }, t('Language'), language)));
 
   // ---- Upload files / folder
   const listBox = h('div');
@@ -134,9 +135,9 @@ function auditForm(meta) {
   const drop = (folder) => {
     const z = h('div.dropzone', { tabindex: 0, role: 'button' },
       h('div.ico', icon(folder ? 'folder' : 'upload')),
-      h('b', folder ? 'Choose a project folder' : 'Drop files here or click to browse'),
-      h('div.small.muted.mt-s', folder ? 'node_modules, build output and minified files are skipped automatically.' : 'JavaScript, TypeScript and Python · up to 150 files · 200 KB per file'),
-      h('div.small.muted', 'You can also drag a whole folder onto this box.'));
+      h('b', folder ? t('Choose a project folder') : t('Drop files here or click to browse')),
+      h('div.small.muted.mt-s', folder ? t('node_modules, build output and minified files are skipped automatically.') : t('JavaScript, TypeScript and Python · up to 150 files · 200 KB per file')),
+      h('div.small.muted', t('You can also drag a whole folder onto this box.')));
     z.addEventListener('click', () => (folder ? pickFolder : pickFiles).click());
     z.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (folder ? pickFolder : pickFiles).click(); } });
     z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('over'); });
@@ -167,24 +168,24 @@ function auditForm(meta) {
       kept.push({ file, path });
     }
     if (!kept.length) {
-      toast(skippedDeps ? 'Only dependency or generated files were found.' : 'No JavaScript, TypeScript or Python files found.', 'error');
+      toast(skippedDeps ? t('Only dependency or generated files were found.') : t('No JavaScript, TypeScript or Python files found.'), 'error');
       return;
     }
     const files = await Promise.all(kept.map(async ({ file, path }) => ({ path, content: await file.text(), language: langOf(path), size: file.size, on: true })));
     files.sort((a, b) => a.path.localeCompare(b.path));
-    setProject({ files, source: { ...src, name: src.name ?? (files.length === 1 ? files[0].path : `${files.length} files`) }, skipped: skippedDeps });
+    setProject({ files, source: { ...src, name: src.name ?? (files.length === 1 ? files[0].path : t`${files.length} files`) }, skipped: skippedDeps });
   }
 
   // ---- GitHub
   const repoUrl = h('input', { type: 'url', id: 'repo', placeholder: 'https://github.com/owner/repository', autocomplete: 'off' });
-  const branch = h('input', { type: 'text', id: 'branch', placeholder: 'Default branch' });
-  const importBtn = h('button.btn.secondary', { type: 'button' }, icon('github'), 'Import repository');
+  const branch = h('input', { type: 'text', id: 'branch', placeholder: t('Default branch') });
+  const importBtn = h('button.btn.secondary', { type: 'button' }, icon('github'), t('Import repository'));
   importBtn.addEventListener('click', async () => {
-    if (!repoUrl.value.trim()) return toast('Paste a GitHub repository link first.', 'error');
-    busy(importBtn, true, 'Importing…');
+    if (!repoUrl.value.trim()) return toast(t('Paste a GitHub repository link first.'), 'error');
+    busy(importBtn, true, t('Importing…'));
     try {
       const r = await api('/code/github', { method: 'POST', body: { url: repoUrl.value.trim(), ...(branch.value.trim() ? { branch: branch.value.trim() } : {}) } });
-      if (!r.files.length) throw new Error('No JavaScript, TypeScript or Python files were found in this repository.');
+      if (!r.files.length) throw new Error(t('No JavaScript, TypeScript or Python files were found in this repository.'));
       setProject({ files: r.files.map(f => ({ ...f, size: f.content.length, on: true })), source: r.source, skipped: Object.values(r.skipped).reduce((a, b) => a + b, 0), failed: r.failed });
     } catch (err) {
       toast(err.message, 'error');
@@ -194,9 +195,9 @@ function auditForm(meta) {
   });
   const githubPanel = h('div',
     h('div.form-row', { style: { gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 1fr)' } },
-      h('label.field', { for: 'repo' }, 'Repository', h('span.hint', 'Public repository, or a folder link like …/tree/main/src'), repoUrl),
-      h('label.field', { for: 'branch' }, 'Branch or tag', h('span.hint', 'Optional'), branch)),
-    h('div.row.mt', importBtn, h('span.small.muted', 'Files are read at a fixed commit, so the audit can be reproduced.')));
+      h('label.field', { for: 'repo' }, t('Repository'), h('span.hint', t('Public repository, or a folder link like …/tree/main/src')), repoUrl),
+      h('label.field', { for: 'branch' }, t('Branch or tag'), h('span.hint', t('Optional')), branch)),
+    h('div.row.mt', importBtn, h('span.small.muted', t('Files are read at a fixed commit, so the audit can be reproduced.'))));
 
   function setProject(p) {
     project = p;
@@ -210,18 +211,18 @@ function auditForm(meta) {
     const src = project.source;
     listBox.replaceChildren(h('div.stack.mt', { style: { gap: '10px' } },
       src.kind === 'github'
-        ? h('div.repo-card', icon('github'), h('div', h('b', src.repo), h('div.tiny.muted', `${src.ref} · commit ${src.commit.slice(0, 7)}${src.folder ? ` · folder ${src.folder}` : ''}`)),
-            h('a.btn.ghost.sm', { href: src.url, target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: 'auto' } }, 'View on GitHub'))
+        ? h('div.repo-card', icon('github'), h('div', h('b', src.repo), h('div.tiny.muted', t`${src.ref} · commit ${src.commit.slice(0, 7)}${src.folder ? t` · folder ${src.folder}` : ''}`)),
+            h('a.btn.ghost.sm', { href: src.url, target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: 'auto' } }, t('View on GitHub')))
         : null,
-      h('div.row', h('b.small', `${on.length} of ${project.files.length} files selected`), h('span.small.muted', `${bytes(chars)}`),
-        project.skipped ? h('span.badge', `${project.skipped} dependency/build files skipped`) : null,
-        project.failed ? h('span.badge.warning', `${project.failed} files could not be downloaded`) : null,
+      h('div.row', h('b.small', t`${on.length} of ${project.files.length} files selected`), h('span.small.muted', `${bytes(chars)}`),
+        project.skipped ? h('span.badge', t`${project.skipped} dependency/build files skipped`) : null,
+        project.failed ? h('span.badge.warning', t`${project.failed} files could not be downloaded`) : null,
         h('span', { style: { marginLeft: 'auto' } },
-          h('button.btn.ghost.sm', { type: 'button', onclick: () => { project.files.forEach(f => { f.on = true; }); renderList(); } }, 'Select all'),
-          h('button.btn.ghost.sm', { type: 'button', onclick: () => { project = null; renderList(); } }, 'Clear'))),
-      over ? alertBox('warning', 'Too large', `Select at most ${LIMIT.files} files and 1.5 million characters.`) : null,
+          h('button.btn.ghost.sm', { type: 'button', onclick: () => { project.files.forEach(f => { f.on = true; }); renderList(); } }, t('Select all')),
+          h('button.btn.ghost.sm', { type: 'button', onclick: () => { project = null; renderList(); } }, t('Clear')))),
+      over ? alertBox('warning', t('Too large'), t`Select at most ${LIMIT.files} files and 1.5 million characters.`) : null,
       h('div.file-list', project.files.map(f => {
-        const cb = h('input', { type: 'checkbox', checked: f.on, 'aria-label': `Include ${f.path}` });
+        const cb = h('input', { type: 'checkbox', checked: f.on, 'aria-label': t`Include ${f.path}` });
         cb.addEventListener('change', () => { f.on = cb.checked; renderList(); });
         return h(`label.frow${f.on ? '' : '.off'}`, cb, h('span.path', { title: f.path }, f.path), h('span.tiny.muted', LANG_LABEL[f.language]), h('span.tiny.muted.num', bytes(f.size)));
       }))));
@@ -229,8 +230,8 @@ function auditForm(meta) {
 
   // ---- Source tabs
   const panels = { paste: pastePanel, upload: h('div', drop(false), pickFiles), folder: h('div', drop(true), pickFolder), github: githubPanel };
-  const tabs = h('div.source-tabs', { role: 'tablist', 'aria-label': 'Code source' });
-  [['paste', 'code', 'Paste code'], ['upload', 'file', 'Upload files'], ['folder', 'folder', 'Upload folder'], ['github', 'github', 'GitHub repository']].forEach(([k, ico, label]) => {
+  const tabs = h('div.source-tabs', { role: 'tablist', 'aria-label': t('Code source') });
+  [['paste', 'code', t('Paste code')], ['upload', 'file', t('Upload files')], ['folder', 'folder', t('Upload folder')], ['github', 'github', t('GitHub repository')]].forEach(([k, ico, label]) => {
     const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === source) }, icon(ico), label);
     b.addEventListener('click', () => {
       if (source === k) return;
@@ -251,36 +252,36 @@ function auditForm(meta) {
     b.addEventListener('click', () => {
       mode = value;
       modes.querySelectorAll('.mode-card').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      submit.lastChild.textContent = mode === 'agent' ? 'Start agent audit' : 'Run static scan';
+      submit.lastChild.textContent = mode === 'agent' ? t('Start agent audit') : t('Run static scan');
     });
     return b;
   };
   const modes = h('div.grid.g2',
-    modeCard('agent', 'sparkle', 'AI security agent', agentReady ? 'Investigates the riskiest files step by step, reports with proof and writes verified patches.' : 'Needs the judge model. See Settings.'),
-    modeCard('static', 'shield', 'Static scan', 'Rule engine and ESLint security plugin on every file. Fast and needs no model.'));
-  const submit = h('button.btn', { type: 'submit' }, icon('play'), mode === 'agent' ? 'Start agent audit' : 'Run static scan');
+    modeCard('agent', 'sparkle', t('AI security agent'), agentReady ? t('Investigates the riskiest files step by step, reports with proof and writes verified patches.') : t('Needs the judge model. See Settings.')),
+    modeCard('static', 'shield', t('Static scan'), t('Rule engine and ESLint security plugin on every file. Fast and needs no model.')));
+  const submit = h('button.btn', { type: 'submit' }, icon('play'), mode === 'agent' ? t('Start agent audit') : t('Run static scan'));
 
   const form = h('form.card',
-    h('div.card-head', h('h2', 'New audit'), h('span.sub', 'Choose where the code comes from')),
+    h('div.card-head', h('h2', t('New audit')), h('span.sub', t('Choose where the code comes from'))),
     h('div.card-body', tabs, panelBox, listBox,
-      h('div.field.mt', h('b', 'Audit mode'), h('div.mt-s', modes)),
-      h('div.row.mt', submit, h('span.small.muted', 'Code is stored only for this audit and deleted after 7 days.'))));
+      h('div.field.mt', h('b', t('Audit mode')), h('div.mt-s', modes)),
+      h('div.row.mt', submit, h('span.small.muted', t('Code is stored only for this audit and deleted after 7 days.')))));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     let body;
     if (source === 'paste') {
-      if (code.value.trim().length < 10) return toast('Paste some code first.', 'error');
+      if (code.value.trim().length < 10) return toast(t('Paste some code first.'), 'error');
       body = { code: code.value, language: language.value, mode };
     } else {
       const on = project?.files.filter(f => f.on) ?? [];
-      if (!on.length) return toast(source === 'github' ? 'Import a repository first.' : 'Choose some files first.', 'error');
+      if (!on.length) return toast(source === 'github' ? t('Import a repository first.') : t('Choose some files first.'), 'error');
       const { kind, name, repo, url, ref, commit, folder } = project.source;
       body = { files: on.map(f => ({ path: f.path, content: f.content })), source: Object.fromEntries(Object.entries({ kind, name, repo, url, ref, commit, folder }).filter(([, v]) => v !== undefined)), mode };
     }
-    busy(submit, true, mode === 'agent' ? 'Starting agent…' : 'Scanning…');
+    busy(submit, true, mode === 'agent' ? t('Starting agent…') : t('Scanning…'));
     try {
       const r = await api('/code/audits', { method: 'POST', body });
-      if (r.skipped?.length) toast(`${r.skipped.length} file${r.skipped.length === 1 ? ' was' : 's were'} skipped.`);
+      if (r.skipped?.length) toast(t`${r.skipped.length} file${r.skipped.length === 1 ? ' was' : 's were'} skipped.`);
       go(`/code/${r.id}`);
     } catch (err) {
       toast(err.message, 'error');
@@ -316,7 +317,7 @@ async function readEntries(entries, prefix = '') {
 async function follow(col, id) {
   const list = h('ol.trace');
   const live = h('div.card',
-    h('div.card-head', h('span.pulse'), h('h2', 'Audit in progress'), h('span.sub', 'Each step appears as it happens')),
+    h('div.card-head', h('span.pulse'), h('h2', t('Audit in progress')), h('span.sub', t('Each step appears as it happens'))),
     h('div.card-body', list));
   let shown = false;
   let stopped = false;
@@ -326,16 +327,16 @@ async function follow(col, id) {
     try {
       a = await api(`/code/audits/${id}`);
     } catch (err) {
-      col.replaceChildren(alertBox('critical', 'Could not load this audit', err.message));
+      col.replaceChildren(alertBox('critical', t('Could not load this audit'), err.message));
       return;
     }
     if (stopped) return;
     const status = a.status ?? 'completed';
     if (status === 'completed') return col.replaceChildren(renderReport(a));
-    if (status === 'failed') return col.replaceChildren(alertBox('critical', 'The audit failed', a.error ?? 'Unknown error'), a.trace?.length ? traceCard(a.trace, true) : null);
+    if (status === 'failed') return col.replaceChildren(alertBox('critical', t('The audit failed'), ts(a.error) ?? t('Unknown error')), a.trace?.length ? traceCard(a.trace, true) : null);
     if (!shown) { col.replaceChildren(live); shown = true; }
     list.replaceChildren(...traceItems(a.trace ?? []), h('li.step-item.running', h('span.step-ico', h('span.spinner')),
-      h('div', h('b', status === 'queued' ? 'Waiting for a worker…' : a.mode === 'agent' ? 'Agent is working…' : `Scanning ${a.files?.length ?? 1} file${a.files?.length === 1 ? '' : 's'}…`))));
+      h('div', h('b', status === 'queued' ? t('Waiting for a worker…') : a.mode === 'agent' ? t('Agent is working…') : t`Scanning ${a.files?.length ?? 1} file${a.files?.length === 1 ? '' : 's'}…`))));
     await new Promise(r => setTimeout(r, 900));
     if (stopped) return;
   }
@@ -350,13 +351,13 @@ function traceItems(trace) {
         h('div.row', { style: { gap: '8px' } }, h('b', s.tool === 'open' ? s.file : label), s.tool !== 'open' ? h('code.tool', s.tool) : null,
           s.file && s.tool !== 'open' ? h('span.tiny.muted.mono', s.file) : null,
           h('span.tiny.muted', `#${s.n}${s.ms ? ` · ${(s.ms / 1000).toFixed(1)} s` : ''}`)),
-        s.thought ? h('div.small.muted', s.thought) : null,
-        s.result ? h('div.step-result', s.result) : null));
+        s.thought ? h('div.small.muted', ts(s.thought)) : null,
+        s.result ? h('div.step-result', ts(s.result)) : null));
   });
 }
 
 const traceCard = (trace, open = false) => h('details.card', open ? { open: true } : {},
-  h('summary.card-head', h('h2', 'Agent trace'), h('span.sub', `${trace.length} steps · every tool call and what it returned`), h('span.right.small.muted', 'Show')),
+  h('summary.card-head', h('h2', t('Agent trace')), h('span.sub', t`${trace.length} steps · every tool call and what it returned`), h('span.right.small.muted', t('Show'))),
   h('div.card-body', h('ol.trace', traceItems(trace))));
 
 function historyCard() {
@@ -367,18 +368,18 @@ function historyCard() {
           h('td', h('div.row', { style: { gap: '8px', flexWrap: 'nowrap' } },
             a.risk?.before ? h(`span.grade.sm.g-${a.risk.before.grade}`, a.risk.before.grade) : h('span.grade.sm', { style: { background: 'var(--surface-3)', color: 'var(--text-3)' } }, '–'),
             h('div', { style: { minWidth: 0 } }, h('div.small', { style: { fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '170px' } }, sourceLabel(a.source, a.language)),
-              h('div.tiny.muted', `${a.mode === 'agent' ? 'Agent' : 'Static'} · ${when(a.createdAt)}`)))),
+              h('div.tiny.muted', `${a.mode === 'agent' ? t('Agent') : t('Static')} · ${when(a.createdAt)}`)))),
           h('td.small.num', (a.status ?? 'completed') !== 'completed' ? statusBadge(a.status)
-            : a.summary?.blocking ? h('span.fail', `${a.summary.blocking} blocking`) : a.summary?.total ? `${a.summary.total} minor` : h('span.pass', 'Clean')))))))
-      : h('div.card-body', empty('code', 'No audits yet', 'Your audits appear here.')));
-  }).catch(() => list.replaceChildren(h('span.small.muted', 'Could not load history.')));
-  return h('div.card', h('div.card-head', h('h2', 'Recent audits')), list);
+            : a.summary?.blocking ? h('span.fail', t`${a.summary.blocking} blocking`) : a.summary?.total ? t`${a.summary.total} minor` : h('span.pass', t('Clean'))))))))
+      : h('div.card-body', empty('code', t('No audits yet'), t('Your audits appear here.'))));
+  }).catch(() => list.replaceChildren(h('span.small.muted', t('Could not load history.'))));
+  return h('div.card', h('div.card-head', h('h2', t('Recent audits'))), list);
 }
 
 function sourceLabel(src, language) {
-  if (!src || src.kind === 'paste') return `${LANG_LABEL[language] ?? 'Code'} snippet`;
+  if (!src || src.kind === 'paste') return t`${LANG_LABEL[language] ?? t('Code')} snippet`;
   if (src.kind === 'github') return src.repo + (src.folder ? `/${src.folder}` : '');
-  return src.name ?? `${src.fileCount} files`;
+  return src.name ?? t`${src.fileCount} files`;
 }
 
 const gradeBox = (risk, label) => h('div.grade-box',
@@ -408,27 +409,27 @@ function renderReport(r) {
   const tile = (sev, label) => h('div.card.stat', h('div.label', severityBadge(sev)), h('div.value', s.bySeverity[sev]), h('div.foot', label));
 
   const head = h('div.card',
-    h('div.card-head', title, h('span.badge.outline', r.mode === 'agent' ? 'AI security agent' : 'Static scan'),
-      h('span.badge.outline', `${files.length} file${files.length === 1 ? '' : 's'}`),
-      s.blocking ? h('span.badge.critical', icon('alert'), `${s.blocking} blocking`) : s.total ? h('span.badge.warning', 'Only minor issues') : h('span.badge.good', icon('check'), 'No issues found'),
+    h('div.card-head', title, h('span.badge.outline', r.mode === 'agent' ? t('AI security agent') : t('Static scan')),
+      h('span.badge.outline', t`${files.length} file${files.length === 1 ? '' : 's'}`),
+      s.blocking ? h('span.badge.critical', icon('alert'), t`${s.blocking} blocking`) : s.total ? h('span.badge.warning', t('Only minor issues')) : h('span.badge.good', icon('check'), t('No issues found')),
       h('div.right',
         r.patchDiff ? h('button.btn.secondary.sm.no-print', { onclick: () => downloadText(r.patchDiff, `btm-fixes-${r._id}.patch`) }, icon('download'), '.patch') : null,
         h('button.btn.secondary.sm.no-print', { onclick: () => window.print() }, icon('printer'), 'PDF'),
         h('button.btn.secondary.sm.no-print', { onclick: () => saveJson({ ...r, files: undefined, code: undefined }, `code-audit-${r._id ?? 'report'}.json`) }, icon('download'), 'JSON'))),
     h('div.card-body',
       h('div.risk-row',
-        r.risk?.before ? gradeBox(r.risk.before, 'Security grade') : null,
+        r.risk?.before ? gradeBox(r.risk.before, t('Security grade')) : null,
         r.risk?.after ? h('div.risk-arrow', icon('arrow')) : null,
-        r.risk?.after ? gradeBox(r.risk.after, 'After verified fixes') : null,
+        r.risk?.after ? gradeBox(r.risk.after, t('After verified fixes')) : null,
         h('div.agent-facts',
-          ag ? fact('Model', ag.model ?? '–') : fact('Scanners', ['Rules', r.scanners?.eslint ? 'ESLint' : null].filter(Boolean).join(' + ')),
-          fact('Files scanned', String(files.length)),
-          ag ? fact('Agent steps', String(r.trace?.length ?? '–')) : null,
-          ag ? fact('Findings', `${ag.reported} kept · ${ag.rejected} rejected`) : fact('Findings', String(s.total)),
-          ag ? fact('Fixes verified', `${ag.fixes.verified} of ${ag.fixes.proposed}`) : null,
-          fact('Duration', `${(((ag?.durationMs ?? r.durationMs) || 0) / 1000).toFixed(1)} s`))),
-      ag?.summary ? h('div.mt', alertBox('info', 'Agent summary', h('div.pre-wrap', ag.summary))) : null,
-      r.parseErrors?.length ? h('p.small.muted.mt-s', `ESLint could not parse ${r.parseErrors.length} file${r.parseErrors.length === 1 ? '' : 's'}; rule checks still ran.`) : r.parseError ? h('p.small.muted.mt-s', `ESLint could not parse the code (${r.parseError}). Rule checks still ran.`) : null));
+          ag ? fact(t('Model'), ag.model ?? '–') : fact(t('Scanners'), [t('Rules'), r.scanners?.eslint ? 'ESLint' : null].filter(Boolean).join(' + ')),
+          fact(t('Files scanned'), String(files.length)),
+          ag ? fact(t('Agent steps'), String(r.trace?.length ?? '–')) : null,
+          ag ? fact(t('Findings'), t`${ag.reported} kept · ${ag.rejected} rejected`) : fact(t('Findings'), String(s.total)),
+          ag ? fact(t('Fixes verified'), t`${ag.fixes.verified} of ${ag.fixes.proposed}`) : null,
+          fact(t('Duration'), `${(((ag?.durationMs ?? r.durationMs) || 0) / 1000).toFixed(1)} s`))),
+      ag?.summary ? h('div.mt', alertBox('info', t('Agent summary'), h('div.pre-wrap', ag.summary))) : null,
+      r.parseErrors?.length ? h('p.small.muted.mt-s', t`ESLint could not parse ${r.parseErrors.length} file${r.parseErrors.length === 1 ? '' : 's'}; rule checks still ran.`) : r.parseError ? h('p.small.muted.mt-s', t`ESLint could not parse the code (${r.parseError}). Rule checks still ran.`) : null));
 
   // Findings, filterable by file and severity.
   let fileSel = null;
@@ -445,39 +446,39 @@ function renderReport(r) {
     return b;
   };
   const renderNav = () => fileNav.replaceChildren(
-    h('div.card-head', { style: { minHeight: '42px', padding: '8px 12px' } }, h('h2', 'Files'), h('span.sub', String(files.length))),
-    navBtn(null, 'All files', s),
+    h('div.card-head', { style: { minHeight: '42px', padding: '8px 12px' } }, h('h2', t('Files')), h('span.sub', String(files.length))),
+    navBtn(null, t('All files'), s),
     ...[...stats].sort((a, b) => b.risk?.score - a.risk?.score || a.path.localeCompare(b.path)).map(st => navBtn(st.path, st.path, st.summary)));
-  const sevSeg = h('div.seg', { role: 'group', 'aria-label': 'Severity' }, [null, ...SEV].map(v => {
-    const b = h('button', { type: 'button', 'aria-pressed': String(v === sevSel) }, v ? `${v[0].toUpperCase()}${v.slice(1)} ${s.bySeverity[v]}` : `All ${s.total}`);
+  const sevSeg = h('div.seg', { role: 'group', 'aria-label': t('Severity') }, [null, ...SEV].map(v => {
+    const b = h('button', { type: 'button', 'aria-pressed': String(v === sevSel) }, v ? `${SEVERITY[v].label} ${s.bySeverity[v]}` : t`All ${s.total}`);
     b.addEventListener('click', () => { sevSel = v; sevSeg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderList(); });
     return b;
   }));
   function renderList() {
     const shown = r.findings.filter(f => (!fileSel || fileOf(f) === fileSel) && (!sevSel || f.severity === sevSel));
     listBox.replaceChildren(
-      h('div.row', h('h2', `Findings`), h('span.muted.small', `${shown.length} shown`), h('span', { style: { marginLeft: 'auto' } }, sevSeg)),
+      h('div.row', h('h2', t('Findings')), h('span.muted.small', t`${shown.length} shown`), h('span', { style: { marginLeft: 'auto' } }, sevSeg)),
       ...(shown.length ? shown.map(f => findingCard(f, linesOf[fileOf(f)] ?? [], single ? null : fileOf(f)))
-        : [h('div.card.card-pad', empty('shieldCheck', r.findings.length ? 'Nothing matches this filter' : 'No security issues found', r.findings.length ? '' : 'Scanning cannot prove code is safe: review authentication and business logic too.'))]));
+        : [h('div.card.card-pad', empty('shieldCheck', r.findings.length ? t('Nothing matches this filter') : t('No security issues found'), r.findings.length ? '' : t('Scanning cannot prove code is safe: review authentication and business logic too.')))]));
   }
   renderNav();
   renderList();
 
   const patched = r.patchedFiles?.length
     ? h('div.card',
-        h('div.card-head', h('h2', 'Patched files'), h('span.sub', r.patchedSummary ? `Re-scan after fixes: ${r.patchedSummary.blocking} blocking · ${r.patchedSummary.total} total` : ''),
-          h('div.right', r.patchDiff ? h('button.btn.sm', { onclick: () => downloadText(r.patchDiff, `btm-fixes-${r._id}.patch`) }, icon('download'), 'Download .patch') : null)),
+        h('div.card-head', h('h2', t('Patched files')), h('span.sub', r.patchedSummary ? t`Re-scan after fixes: ${r.patchedSummary.blocking} blocking · ${r.patchedSummary.total} total` : ''),
+          h('div.right', r.patchDiff ? h('button.btn.sm', { onclick: () => downloadText(r.patchDiff, `btm-fixes-${r._id}.patch`) }, icon('download'), t('Download .patch')) : null)),
         h('div.card-body.stack',
-          r.patchDiff ? h('p.small.muted', 'Apply all verified fixes in your repository with ', h('code', 'git apply btm-fixes.patch'), '.') : null,
+          r.patchDiff ? h('p.small.muted', t('Apply all verified fixes in your repository with '), h('code', 'git apply btm-fixes.patch'), '.') : null,
           r.patchedFiles.map(p => h('details', h('summary', h('span.file-tag', p.path)),
-            h('div.row.mt-s', h('button.btn.secondary.sm', { onclick: async () => { await navigator.clipboard.writeText(p.code); toast('Copied.'); } }, 'Copy'),
-              h('button.btn.secondary.sm', { onclick: () => downloadText(p.code, p.path.split('/').pop()) }, icon('download'), 'Download')),
+            h('div.row.mt-s', h('button.btn.secondary.sm', { onclick: async () => { await navigator.clipboard.writeText(p.code); toast(t('Copied.')); } }, t('Copy')),
+              h('button.btn.secondary.sm', { onclick: () => downloadText(p.code, p.path.split('/').pop()) }, icon('download'), t('Download'))),
             h('pre.code-block.mt-s', p.code)))))
     : r.patchedCode
-      ? h('div.card', h('div.card-head', h('h2', 'Patched file'), h('div.right', h('button.btn.sm', { onclick: () => downloadText(r.patchedCode, 'patched.txt') }, icon('download'), 'Download'))), h('div.card-body', h('pre.code-block', r.patchedCode)))
+      ? h('div.card', h('div.card-head', h('h2', t('Patched file')), h('div.right', h('button.btn.sm', { onclick: () => downloadText(r.patchedCode, 'patched.txt') }, icon('download'), t('Download')))), h('div.card-body', h('pre.code-block', r.patchedCode)))
       : null;
 
-  const tiles = h('div.grid.g4', tile('critical', 'Exploitable now'), tile('high', 'Serious risk'), tile('medium', 'Should fix'), tile('low', 'Hardening'));
+  const tiles = h('div.grid.g4', tile('critical', t('Exploitable now')), tile('high', t('Serious risk')), tile('medium', t('Should fix')), tile('low', t('Hardening')));
   const body = single ? listBox : h('div.audit-layout', fileNav, listBox);
   return h('div.stack', head, tiles, body, patched, r.trace?.length ? traceCard(r.trace) : null);
 }
@@ -485,19 +486,19 @@ function renderReport(r) {
 function findingCard(f, lines, file) {
   const fx = f.fixCheck ? FIX[f.fixCheck.status] : null;
   return h('div.finding',
-    h('div.finding-head', severityBadge(f.severity), h('span.finding-title', f.title),
+    h('div.finding-head', severityBadge(f.severity), h('span.finding-title', ts(f.title)),
       f.cwe ? h('a.badge.outline', { href: `https://cwe.mitre.org/data/definitions/${f.cwe.replace('CWE-', '')}.html`, target: '_blank', rel: 'noopener noreferrer' }, f.cwe) : null,
-      file ? h('span.file-tag', `${file}:${f.line}`) : h('span.small.muted', `Line ${f.line}`),
+      file ? h('span.file-tag', `${file}:${f.line}`) : h('span.small.muted', t`Line ${f.line}`),
       h('span.row', { style: { marginLeft: 'auto', gap: '6px' } },
         [f.source, ...(f.alsoFoundBy ?? [])].map(x => h(`span.badge${x === 'agent' ? '.info' : '.outline'}`, SOURCE[x] ?? x)))),
     h('div.finding-body',
       h('pre', [-2, -1, 0, 1, 2].map(o => lines[f.line - 1 + o] === undefined ? null
         : h(`div${o === 0 ? '.hl' : ''}`, h('span.ln', String(f.line + o)), lines[f.line - 1 + o]))),
-      f.why ? h('p', h('b', 'Why it matters. '), f.why) : null,
-      f.exploit ? h('p.mt-s', h('b', 'Attack scenario. '), f.exploit) : null,
-      f.fix && !f.patch ? h('p.mt-s', h('b', 'Recommended fix. '), f.fix) : null,
-      f.patch ? h('div.mt', h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, h('b.small', 'Proposed patch'), fx ? h(`span.badge.${fx[0]}`, icon(fx[0] === 'good' ? 'check' : 'alert'), fx[1]) : null),
-        diffView(lines, f.patch), f.fixCheck?.note ? h('p.tiny.muted', f.fixCheck.note) : null) : null));
+      f.why ? h('p', h('b', t('Why it matters. ')), ts(f.why)) : null,
+      f.exploit ? h('p.mt-s', h('b', t('Attack scenario. ')), ts(f.exploit)) : null,
+      f.fix && !f.patch ? h('p.mt-s', h('b', t('Recommended fix. ')), ts(f.fix)) : null,
+      f.patch ? h('div.mt', h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, h('b.small', t('Proposed patch')), fx ? h(`span.badge.${fx[0]}`, icon(fx[0] === 'good' ? 'check' : 'alert'), fx[1]) : null),
+        diffView(lines, f.patch), f.fixCheck?.note ? h('p.tiny.muted', ts(f.fixCheck.note)) : null) : null));
 }
 
 const fact = (k, v) => h('div.fact', h('div.tiny.muted', k), h('div.small', h('b', v)));

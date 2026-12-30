@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { jobFields } from './jobFields.js';
+import { REPLY_LANGS } from '../replyLanguage.js';
 
 const { Schema, Types } = mongoose;
 
@@ -10,6 +11,7 @@ const codeAuditSchema = new Schema(
     // static: scanners only, done in the request. agent: queued for the AI security agent.
     mode: { type: String, enum: ['static', 'agent'], default: 'static' },
     ...jobFields,
+    replyLang: { type: String, enum: REPLY_LANGS, default: 'en' }, // the language of sentences written by the AI
     trace: { type: [Schema.Types.Mixed], default: [] },
     agent: { type: Schema.Types.Mixed, default: null },
     risk: { type: Schema.Types.Mixed, default: null },

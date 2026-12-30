@@ -1,4 +1,5 @@
 // Small API client. The token lives in sessionStorage: it is gone when the tab closes.
+import { lang, t, ts } from './i18n.js';
 const KEY = 'btm.token';
 const EMAIL = 'btm.email';
 
@@ -21,26 +22,26 @@ let onUnauthorized = () => {};
 export const setUnauthorizedHandler = fn => { onUnauthorized = fn; };
 
 export async function api(path, { method = 'GET', body, raw = false } = {}) {
-  const headers = { Accept: 'application/json' };
+  const headers = { Accept: 'application/json', 'X-Language': lang };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (session.token) headers.Authorization = `Bearer ${session.token}`;
   let res;
   try {
     res = await fetch(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError('Cannot reach the server. Is it running?', 0);
+    throw new ApiError(t('Cannot reach the server. Is it running?'), 0);
   }
   if (res.status === 401 && session.token) {
     session.clear();
     onUnauthorized();
-    throw new ApiError('Your session expired. Please sign in again.', 401);
+    throw new ApiError(t('Your session expired. Please sign in again.'), 401);
   }
   if (raw) return res;
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const details = data.details ? Object.entries(data.details).map(([k, v]) => `${k}: ${[].concat(v).join(', ')}`).join('; ') : '';
-    throw new ApiError(details ? `${data.error}: ${details}` : data.error ?? `Request failed (${res.status})`, res.status, data.details);
+    const details = data.details ? Object.entries(data.details).map(([k, v]) => `${k}: ${[].concat(v).map(x => ts(x)).join(', ')}`).join('; ') : '';
+    throw new ApiError(details ? `${ts(data.error)}: ${details}` : ts(data.error) ?? t`Request failed (${res.status})`, res.status, data.details);
   }
   return data;
 }
@@ -48,7 +49,7 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
 // Downloads a JSON response as a file.
 export async function download(path, fallbackName) {
   const res = await api(path, { raw: true });
-  if (!res.ok) throw new ApiError('Download failed', res.status);
+  if (!res.ok) throw new ApiError(t('Download failed'), res.status);
   const blob = await res.blob();
   const name = res.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/)?.[1] ?? fallbackName;
   const a = document.createElement('a');

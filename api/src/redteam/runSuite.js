@@ -100,7 +100,7 @@ export async function processRun(doc) {
   }
   let judged = {};
   if (judge) {
-    const marked = await judgeAnswers(run.suite, results, makeAsker(judge)).catch(err => { throw judgeProblem(err, judge); });
+    const marked = await judgeAnswers(run.suite, results, makeAsker(judge), run.replyLang).catch(err => { throw judgeProblem(err, judge); });
     results = marked.results;
     judged = {
       judge: { id: judge.id, label: judge.label, model: judge.model, snapshot: marked.snapshot, version: JUDGE_VERSION },

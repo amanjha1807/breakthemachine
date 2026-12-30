@@ -3,6 +3,7 @@ import { chatJson } from '../../services/llm.js';
 import { makeTools } from './tools.js';
 import { staticScan, merge, summarizeFindings } from '../audit.js';
 import { quotesLine } from '../aiReview.js';
+import { inLanguage } from '../../replyLanguage.js';
 
 export const AGENT_VERSION = 'appsec-agent-v1';
 const MAX_STEPS = 14;
@@ -81,10 +82,11 @@ const short = v => {
 };
 
 // Runs the agent loop. onStep receives each step as it happens (for the live trace).
-export async function runAgent(code, language, { onStep = async () => {}, maxSteps = MAX_STEPS } = {}) {
+export async function runAgent(code, language, { onStep = async () => {}, maxSteps = MAX_STEPS, replyLang = 'en' } = {}) {
   const { tools, lines } = makeTools(code, language);
   const numbered = lines.map((l, i) => `${i + 1}: ${l}`).join('\n');
   const messages = [{ role: 'user', content: JSON.stringify({ task: 'Audit this code for security vulnerabilities.', language, code_untrusted: numbered }) }];
+  const system = inLanguage(AGENT_PROMPT, replyLang, 'thought, title, why, exploit and summary');
   const reported = [];
   let rejected = 0;
   let summary = '';
@@ -94,7 +96,7 @@ export async function runAgent(code, language, { onStep = async () => {}, maxSte
 
   for (let n = 1; n <= maxSteps; n++) {
     const t0 = Date.now();
-    const { json, raw, snapshot: snap } = await chatJson({ system: AGENT_PROMPT, messages, maxTokens: 1500 });
+    const { json, raw, snapshot: snap } = await chatJson({ system, messages, maxTokens: 1500 });
     snapshot = snap;
     const parsed = Action.safeParse(json);
     if (!parsed.success) {

@@ -46,13 +46,13 @@ export async function scoringOf({ suite, scoring, judgeId }, userId) {
 export const newRun = (userId, fields, t) => ({ userId, ...fields, targetId: t.id, target: { id: t.id, label: t.label, model: t.model } });
 
 // Starts one run for each job and model. All are checked before the first starts.
-// jobs: [{ suite, seed, count, scoring, judgeId }]. Returns the new runs' ids.
+// jobs: [{ suite, seed, count, scoring, judgeId, replyLang }]. Returns the new runs' ids.
 export async function startRuns(userId, jobs, targetIds) {
   const targets = await chosenTargets([...new Set(targetIds)], userId);
   const docs = [];
-  for (const { suite, seed, count, scoring, judgeId } of jobs) {
+  for (const { suite, seed, count, scoring, judgeId, replyLang } of jobs) {
     const marking = await scoringOf({ suite, scoring, judgeId }, userId);
-    docs.push(...targets.map(t => newRun(userId, { suite, seed, count, ...marking }, t)));
+    docs.push(...targets.map(t => newRun(userId, { suite, seed, count, replyLang, ...marking }, t)));
   }
   await checkQuota(userId, docs.length);
   return (await Run.insertMany(docs)).map(r => r.id);

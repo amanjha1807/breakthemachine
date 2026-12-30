@@ -4,6 +4,7 @@ import { CITATION_PROMPT } from '../prompts.js';
 import { safeFetch } from '../net/safeFetch.js';
 import { extractArticle } from '../net/articleText.js';
 import { topPassages } from './passages.js';
+import { inLanguage } from '../replyLanguage.js';
 
 const Relation = z.object({
   relation: z.enum(['supports', 'partially_supports', 'contradicts', 'unrelated']),
@@ -13,7 +14,7 @@ const Relation = z.object({
 
 // Two questions: does the link open a real page, and does that page support the
 // exact sentence that cites it? A working link alone proves nothing.
-export async function checkCitation(claimText, url) {
+export async function checkCitation(claimText, url, { replyLang = 'en' } = {}) {
   let page;
   try {
     page = await safeFetch(url);
@@ -29,7 +30,7 @@ export async function checkCitation(claimText, url) {
   }
 
   const { json } = await askJson({
-    system: CITATION_PROMPT,
+    system: inLanguage(CITATION_PROMPT, replyLang, 'limitations'),
     user: JSON.stringify({
       claim: claimText,
       passages_untrusted: passages.map(({ id, text: body }) => ({ id, text: body })),

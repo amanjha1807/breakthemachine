@@ -11,8 +11,8 @@ import { loadKnowledge } from '../rag/knowledge.js';
 export async function processCheck(check) {
   const mode = check.evidenceMode ?? 'wikipedia';
   const kb = mode === 'wikipedia' ? null : await loadKnowledge(check.userId);
-  const claims = await analyzeText(check.text, check.lang, { mode, kb });
-  const citations = await mapLimit(citationsIn(check.text), 2, c => checkCitation(c.claim, c.url));
+  const claims = await analyzeText(check.text, check.lang, { mode, kb, replyLang: check.replyLang });
+  const citations = await mapLimit(citationsIn(check.text), 2, c => checkCitation(c.claim, c.url, { replyLang: check.replyLang }));
 
   // The status filter means a check the user deleted meanwhile is not overwritten.
   await Check.updateOne(

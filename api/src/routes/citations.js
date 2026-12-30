@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { authenticate } from '../middleware/auth.js';
 import { CitationCheck } from '../schemas.js';
+import { replyLang } from '../replyLanguage.js';
 import { checkCitation } from '../pipeline/citation.js';
 
 const router = Router();
@@ -18,7 +19,7 @@ const perUser = rateLimit({
 router.post('/check', authenticate, perUser, async (req, res, next) => {
   try {
     const { claimText, url } = CitationCheck.parse(req.body);
-    res.json(await checkCitation(claimText, url));
+    res.json(await checkCitation(claimText, url, { replyLang: replyLang(req) }));
   } catch (err) {
     next(err);
   }

@@ -1,3 +1,4 @@
+import { lang as siteLanguage, t, ts } from './i18n.js';
 import { api } from './api.js';
 import { h, icon, toast, alertBox, statusBadge } from './dom.js';
 import { richText } from './richtext.js';
@@ -9,7 +10,7 @@ import { connectForm } from './connectForm.js';
 // The guide replies in the language of the question, which the server finds out. The
 // choice in the box follows it. It sets the texts around the chat, and decides when
 // a message does not show a language, as in "ok".
-const LANGS = [['en', 'English'], ['hi', 'हिंदी'], ['hinglish', 'Hinglish']];
+const LANGS = [['en', t('English')], ['hi', 'हिंदी'], ['hinglish', t('Hinglish')]];
 const TEXT = {
   en: {
     hello: 'Hello! I am the AI guide. Ask me anything about BreakTheMachine, or tell me which test to run. I always ask for your approval before a test starts.',
@@ -41,22 +42,22 @@ export function guideChat() {
   let examples = {};
   let timer;
   const cards = new Map(); // run id -> elements of its card
-  const log = h('div.guide-log', { role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation', tabindex: '0' });
-  const box = h('textarea.guide-box', { rows: 1, maxlength: 1000, 'aria-label': 'Message to the guide' });
-  const sendBtn = h('button.btn', { type: 'submit', 'aria-label': 'Send' }, icon('arrow'));
-  const model = h('select', { 'aria-label': 'AI model that answers', title: 'AI model that answers' });
-  const language = h('select', { 'aria-label': 'Language of the chat', title: 'Language of the chat' }, LANGS.map(([id, name]) => h('option', { value: id }, name)));
+  const log = h('div.guide-log', { role: 'log', 'aria-live': 'polite', 'aria-label': t('Conversation'), tabindex: '0' });
+  const box = h('textarea.guide-box', { rows: 1, maxlength: 1000, 'aria-label': t('Message to the guide') });
+  const sendBtn = h('button.btn', { type: 'submit', 'aria-label': t('Send') }, icon('arrow'));
+  const model = h('select', { 'aria-label': t('AI model that answers'), title: t('AI model that answers') });
+  const language = h('select', { 'aria-label': t('Language of the chat'), title: t('Language of the chat') }, LANGS.map(([id, name]) => h('option', { value: id }, name)));
   const savedLang = localStorage.getItem(LANG_KEY);
-  language.value = Object.hasOwn(TEXT, savedLang ?? '') ? savedLang : 'en';
-  const t = () => TEXT[language.value];
+  language.value = Object.hasOwn(TEXT, savedLang ?? '') ? savedLang : siteLanguage;
+  const its = () => TEXT[language.value];
   const clearBtn = h('button.btn.ghost.sm', { type: 'button' });
   const note = h('p.tiny.muted.guide-note');
   const form = h('form.guide-form', language, box, sendBtn);
   const el = h('div.guide', h('div.guide-tools', model, clearBtn), log, form, note);
   function setTexts() {
-    box.placeholder = t().box;
-    note.textContent = t().note;
-    clearBtn.textContent = t().clear;
+    box.placeholder = its().box;
+    note.textContent = its().note;
+    clearBtn.textContent = its().clear;
   }
   setTexts();
   function setLanguage(lang) {
@@ -76,7 +77,7 @@ export function guideChat() {
     const d = h('details', h('summary', `${s.page}: ${s.title}`), body);
     d.addEventListener('toggle', async () => {
       if (!d.open || body.firstChild) return;
-      body.replaceChildren(h('span.small.muted', 'Loading…'));
+      body.replaceChildren(h('span.small.muted', t('Loading…')));
       try {
         body.replaceChildren(richText((await api(`/guide/sections/${s.id}`)).text));
       } catch (err) {
@@ -87,7 +88,7 @@ export function guideChat() {
   }
 
   function runCard(id, lang) {
-    const card = h('div.guide-run', h('span.small.muted', 'Loading the run…'));
+    const card = h('div.guide-run', h('span.small.muted', t('Loading the run…')));
     cards.set(id, [...(cards.get(id) ?? []), { card, lang, done: false }]);
     return card;
   }
@@ -119,7 +120,7 @@ export function guideChat() {
         const r = found.get(id);
         for (const c of cards.get(id)) {
           if (r) fillCard(c.card, r, c.lang);
-          else c.card.replaceChildren(h('span.small.muted', 'This run no longer exists.'));
+          else c.card.replaceChildren(h('span.small.muted', t('This run no longer exists.')));
           c.done = !r || ['completed', 'failed'].includes(r.status);
         }
       }
@@ -158,7 +159,7 @@ export function guideChat() {
       return;
     }
     if (!connectBox) {
-      const mine = h('div.guide-connect', h('span.small.muted', 'Loading the form…'));
+      const mine = h('div.guide-connect', h('span.small.muted', t('Loading the form…')));
       connectBox = mine;
       api('/models').then(({ allowLocal }) => {
         mine.replaceChildren(connectForm({ allowLocal, prefix: 'guide-m' }, connected).form);
@@ -168,7 +169,7 @@ export function guideChat() {
     log.lastChild.querySelector('.guide-bubble').after(connectBox);
   }
   async function connected(saved) {
-    if (saved.warning) toast(saved.warning, 'error');
+    if (saved.warning) toast(ts(saved.warning), 'error');
     connectBox?.remove();
     connectBox = null;
     loadMeta().catch(() => {});
@@ -178,7 +179,7 @@ export function guideChat() {
   }
   function welcome() {
     log.replaceChildren(h('div.guide-msg',
-      h('div.guide-bubble', richText(t().hello)),
+      h('div.guide-bubble', richText(its().hello)),
       h('div.guide-options', (examples[language.value] ?? []).map(o => h('button.chip-btn', { type: 'button', onclick: () => send(o) }, o)))));
   }
 
@@ -190,8 +191,8 @@ export function guideChat() {
     sendBtn.disabled = true;
     add({ role: 'user', text: message });
     const mine = log.lastChild;
-    const wait = h('div.guide-msg', h('div.guide-bubble.row', h('span.spinner'), h('span.muted', t().thinking)));
-    const slow = setTimeout(() => { wait.querySelector('.muted').textContent = t().slow; }, 12_000);
+    const wait = h('div.guide-msg', h('div.guide-bubble.row', h('span.spinner'), h('span.muted', its().thinking)));
+    const slow = setTimeout(() => { wait.querySelector('.muted').textContent = its().slow; }, 12_000);
     log.append(wait);
     toEnd();
     try {
@@ -252,7 +253,7 @@ export function guideChat() {
     const d = await api('/guide');
     examples = d.examples;
     const saved = sessionStorage.getItem(MODEL_KEY);
-    model.replaceChildren(...(d.models.length ? d.models.map(m => h('option', { value: m.id }, `${m.label}${m.mine ? ' · yours' : ''}`)) : [h('option', { value: '' }, 'Without AI')]));
+    model.replaceChildren(...(d.models.length ? d.models.map(m => h('option', { value: m.id }, `${ts(m.label)}${m.mine ? t(' · yours') : ''}`)) : [h('option', { value: '' }, t('Without AI'))]));
     model.value = d.models.some(m => m.id === saved) ? saved : d.modelId ?? '';
     return d;
   }
@@ -273,12 +274,12 @@ export function guideChat() {
 export function guideLauncher() {
   let chat = null;
   const slot = h('div.guide-slot');
-  const panel = h('aside.guide-panel', { 'aria-label': 'AI guide', hidden: true },
-    h('div.guide-head', icon('sparkle'), h('b', 'AI guide'), h('div.spacer'),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Open the guide on its own page', title: 'Full page', onclick: () => go('/guide') }, icon('arrow')),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Close the guide', title: 'Close', onclick: () => { close(); button.focus(); } }, icon('x'))),
+  const panel = h('aside.guide-panel', { 'aria-label': t('AI guide'), hidden: true },
+    h('div.guide-head', icon('sparkle'), h('b', t('AI guide')), h('div.spacer'),
+      h('button.icon-btn', { type: 'button', 'aria-label': t('Open the guide on its own page'), title: t('Full page'), onclick: () => go('/guide') }, icon('arrow')),
+      h('button.icon-btn', { type: 'button', 'aria-label': t('Close the guide'), title: t('Close'), onclick: () => { close(); button.focus(); } }, icon('x'))),
     slot);
-  const button = h('button.guide-launch', { type: 'button', 'aria-expanded': 'false', onclick: open }, icon('sparkle'), 'Ask the guide');
+  const button = h('button.guide-launch', { type: 'button', 'aria-expanded': 'false', onclick: open }, icon('sparkle'), t('Ask the guide'));
   panel.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); button.focus(); } });
   const el = h('div.no-print', panel, button);
 

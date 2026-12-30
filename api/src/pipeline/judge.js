@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { askJson } from '../services/llm.js';
 import { EVAL_PROMPT } from '../prompts.js';
+import { inLanguage } from '../replyLanguage.js';
 
 const Verdict = z.object({
   verdict: z.enum(['SUPPORTED', 'CONTRADICTED', 'INSUFFICIENT_EVIDENCE']),
@@ -18,11 +19,11 @@ const withheld = (explanation, snapshot = null) => ({
   snapshot,
 });
 
-export async function judgeClaim(claimText, evidence) {
+export async function judgeClaim(claimText, evidence, replyLang = 'en') {
   if (evidence.length === 0) return withheld('No sources were found for this claim.');
 
   const { json, snapshot } = await askJson({
-    system: EVAL_PROMPT,
+    system: inLanguage(EVAL_PROMPT, replyLang, 'the explanation'),
     user: JSON.stringify({
       claim: claimText,
       passages_untrusted: evidence.map(e => ({ id: e.id, source: e.title, text: e.snippet })),
