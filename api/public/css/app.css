@@ -850,3 +850,25 @@ details > summary { cursor: pointer; font-weight: 500; }
 @media (max-width: 620px) { .topbar .kbd { display: none; } }
 :root:lang(hi-Latn) .top-status { gap: 6px; flex-wrap: nowrap; }
 .top-status .badge { white-space: nowrap; }
+
+/* ---------- Code lesson ---------- */
+.lesson-title { margin: 8px 0 0; font-size: 16px; }
+.lesson-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); flex: none; }
+.lesson .finding-body { font-size: 14px; line-height: 1.6; }
+.lesson-point { margin-top: 10px; }
+.lesson-point b { color: var(--text); }
+.lesson-point.fixed { padding: 10px 14px; border-radius: var(--radius-sm); background: var(--good-soft); color: var(--text); }
+.concept { margin: 14px 0; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+.concept-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.concept-head svg { width: 16px; height: 16px; color: var(--accent); }
+.concept-head span { color: var(--accent); font-size: 12.5px; font-weight: 600; }
+.concept-example { margin-top: 10px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); }
+pre.tall { max-height: 620px; overflow: auto; }
+pre.code-block.tall > div { white-space: pre; }
+.walk { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+.walk code { font-weight: 600; }
+.remember { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.remember li { display: flex; gap: 10px; align-items: flex-start; }
+.remember svg { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--good-text); }
+.found-lang { gap: 7px; }
+.found-lang svg { width: 14px; height: 14px; }

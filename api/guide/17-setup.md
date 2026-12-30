@@ -42,7 +42,7 @@ Restart the app after a change. Never publish the `.env` file.
 
 ## Set up the judge model
 words: judge not set configure judge model configured missing gemini groq server badge warning
-The judge model is needed for the Hallucination check, for judging citations and for the code security agent. The top bar shows "Judge ready" or "Judge not set".
+The judge model is needed for the Hallucination check, for judging citations, for the code teacher and for the code security agent. The top bar shows "Judge ready" or "Judge not set".
 
 The person who runs the server adds three lines to `api/.env` and restarts. An example with Gemini:
 

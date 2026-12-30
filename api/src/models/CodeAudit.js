@@ -9,11 +9,13 @@ const codeAuditSchema = new Schema(
     userId: { type: Types.ObjectId, ref: 'User', required: true },
     language: { type: String, required: true },
     // static: scanners only, done in the request. agent: queued for the AI security agent.
-    mode: { type: String, enum: ['static', 'agent'], default: 'static' },
+    // teach: queued for a lesson about pasted code (codeaudit/teach.js).
+    mode: { type: String, enum: ['static', 'agent', 'teach'], default: 'static' },
     ...jobFields,
     replyLang: { type: String, enum: REPLY_LANGS, default: 'en' }, // the language of sentences written by the AI
     trace: { type: [Schema.Types.Mixed], default: [] },
     agent: { type: Schema.Types.Mixed, default: null },
+    lesson: { type: Schema.Types.Mixed, default: null },
     risk: { type: Schema.Types.Mixed, default: null },
     patchedCode: { type: String, default: null },
     patchedSummary: { type: Schema.Types.Mixed, default: null },

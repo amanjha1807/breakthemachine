@@ -2,6 +2,7 @@ import { t, ts } from '../i18n.js';
 import { api } from '../api.js';
 import { h, icon, pct, when, alertBox, empty, statusBadge, severityBadge } from '../dom.js';
 import { rateBars } from '../charts.js';
+import { languageLabel } from './codeLesson.js';
 
 const stat = (ico, label, value, foot, unit, tone = 'indigo') =>
   h(`div.card.stat.tone-${tone}`, h('div.ico', icon(ico)), h('div.label', label), h('div.value', value, unit ? h('small', unit) : null), h('div.foot', foot));
@@ -9,7 +10,7 @@ const stat = (ico, label, value, foot, unit, tone = 'indigo') =>
 const MODULES = [
   { path: '/verify', icon: 'shieldCheck', tone: 'indigo', title: t('Hallucination detector'), hi: 'तथ्य जाँच', cta: t('Check an answer'), text: t('Did the AI get its facts right? Check every claim with Wikipedia or your own documents.') },
   { path: '/citations', icon: 'link', tone: 'blue', title: t('Citation verifier'), hi: 'स्रोत जाँच', cta: t('Check a source'), text: t('Is the link real, and does it say what the AI claims? Find out here.') },
-  { path: '/code', icon: 'code', tone: 'amber', title: t('Code security audit'), hi: 'कोड जाँच', cta: t('Check code'), text: t('Find security holes in AI-written code, like missing logins and leaked passwords, and how to fix them.') },
+  { path: '/code', icon: 'code', tone: 'amber', title: t('Code security audit'), hi: 'कोड जाँच', cta: t('Check code'), text: t('See what is wrong in your code, learn the concept behind it, and get an improved version.') },
   { path: '/redteam', icon: 'target', tone: 'rose', title: t('Red-team tests'), hi: 'परीक्षण', cta: t('Open the lab'), text: t('Put your AI through ten tough tests, from maths and reasoning to Indian culture and safety.') },
   { path: '/bias', icon: 'scale', tone: 'violet', title: t('Bias & fairness'), hi: 'निष्पक्षता', cta: t('Run a bias test'), text: t('Same application, different name. Does the AI still treat both people fairly?') },
   { path: '/compare', icon: 'bars', tone: 'teal', title: t('Model comparison'), hi: 'तुलना', cta: t('Compare models'), text: t('Ask several models the same questions and see who does best.') },
@@ -97,8 +98,8 @@ export async function overviewPage({ el, meta }) {
       ? h('div.table-wrap', h('table', h('tbody', d.recentAudits.map(x => h('tr.clickable', { onclick: () => { location.hash = `#/code/${x._id}`; } },
           h('td', h('div.row', { style: { gap: '8px', flexWrap: 'nowrap' } },
             x.risk?.before ? h(`span.grade.sm.g-${x.risk.before.grade}`, x.risk.before.grade) : null,
-            h('div', h('div.small', { style: { fontWeight: 550 } }, x.source?.kind === 'github' ? x.source.repo : x.source?.name ?? t`${x.language} snippet`),
-              h('div.tiny.muted', `${x.mode === 'agent' ? t('AI agent') : t('Static scan')}${x.source?.fileCount ? t` · ${x.source.fileCount} files` : ''}`)))),
+            h('div', h('div.small', { style: { fontWeight: 550 } }, x.source?.kind === 'github' ? x.source.repo : x.source?.name ?? t`${languageLabel(x.language)} snippet`),
+              h('div.tiny.muted', `${x.mode === 'agent' ? t('AI agent') : x.mode === 'teach' ? t('Lesson') : t('Static scan')}${x.source?.fileCount ? t` · ${x.source.fileCount} files` : ''}`)))),
           h('td.small', x.summary.total ? h('span.row', { style: { gap: '6px' } },
             ['critical', 'high', 'medium', 'low'].filter(s => x.summary.bySeverity[s]).map(s => h('span.row', { style: { gap: '4px' } }, severityBadge(s), x.summary.bySeverity[s])))
             : h('span.pass', t('No issues found'))),

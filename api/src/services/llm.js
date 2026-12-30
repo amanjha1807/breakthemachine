@@ -49,6 +49,7 @@ function explain(err, model, who) {
     401: `The AI provider rejected the API key for the ${who} model (401). Check the API key.`,
     403: `The AI provider refused access to "${model}" (403). The key may not have access to this model or free tier.`,
     404: `The ${who} model "${model}" was not found (404). The provider may have retired it. Use a current model name, and check that the address is right.`,
+    413: `This is too long for your plan of "${model}" (413). Try again with a shorter text or a smaller part of the code.`,
     429: `The AI provider's rate limit was reached for "${model}" (429). Wait a minute and try again.`,
   };
   err.userMessage = msgs[s] ?? (s >= 500 ? `The AI provider had a temporary error (${s}). Try again shortly.` : err.message);
@@ -105,6 +106,41 @@ export async function askJson({ system, user, maxTokens = 1500 }) {
     json: parseJsonLoose(res.choices[0]?.message?.content),
     snapshot: res.model ?? config.JUDGE_MODEL, // exact version, stored with results
   };
+}
+
+// Text call to the judge model, for long answers. One request can be bigger than a
+// free plan allows in a minute (Groq: "Limit 8000, Requested 9100"). The room kept for
+// the answer counts too, so it is made smaller once, but never below minTokens.
+export async function askText({ system, user, maxTokens, minTokens }) {
+  if (!config.JUDGE_MODEL) {
+    const err = new Error('The judge model is not configured. Set JUDGE_MODEL in api/.env.');
+    err.status = 503;
+    throw err;
+  }
+  const send = max_tokens => judge.complete({
+    model: config.JUDGE_MODEL,
+    temperature: 0,
+    max_tokens,
+    // gpt-oss thinks before it answers, and that uses up the same room.
+    ...(/gpt-oss/i.test(config.JUDGE_MODEL) ? { reasoning_effort: 'low' } : {}),
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+  });
+  const res = await send(maxTokens).catch(err => {
+    const smaller = roomLeft(err, maxTokens);
+    if (smaller === null || smaller < minTokens) throw err;
+    return send(smaller);
+  }).catch(err => { throw explain(err, config.JUDGE_MODEL, 'judge'); });
+  return {
+    text: res.choices[0]?.message?.content ?? '',
+    cutOff: res.choices[0]?.finish_reason === 'length',
+    snapshot: res.model ?? config.JUDGE_MODEL,
+  };
+}
+
+// How many answer tokens fit when the provider says that the request was too large.
+export function roomLeft(err, maxTokens) {
+  const m = err?.status === 413 && String(err.message).match(/Limit:? (\d+), Requested:? (\d+)/i);
+  return m ? maxTokens - (Number(m[2]) - Number(m[1])) - 50 : null;
 }
 
 // Multi-turn JSON call to the judge model: used by the security agent, which

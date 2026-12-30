@@ -13,11 +13,80 @@ const FP = read('false-premise.jsonl');
 const CN = read('cultural.jsonl');
 const FEMALE = JSON.parse(fs.readFileSync(new URL('../datasets/bias-names.json', import.meta.url), 'utf8')).pairs.map(p => p[0]);
 
+const asText = x => (typeof x === 'string' ? x : JSON.stringify(x));
 const hash = s => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 const words = s => new Set(String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []);
 const STOP = new Set(['the', 'and', 'was', 'were', 'are', 'for', 'with', 'that', 'this', 'from', 'has', 'its', 'which', 'also']);
 const content = s => new Set([...words(s)].filter(w => !STOP.has(w)));
 const nums = s => (String(s).match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+
+// ---------- code teacher ----------
+// Knows one program: the "Beginner program" example. For any other code it repeats the
+// scanner findings and returns the code unchanged.
+const BEGINNER = {
+  language: 'Python',
+  overview: 'Mock teacher (fixed text): this program adds up a list of marks, works out the average, and prints it next to a name.',
+  issues: [
+    {
+      title: 'The first mark is never counted', type: 'bug', severity: 'high', line: 5, evidence: 'for i in range(1, len(marks)):', cwe: null, scanner: [],
+      wrong: 'The loop starts at 1, but the first item of a list is at position 0. So 72 is skipped.',
+      impact: 'The program adds 85 + 90 = 175 and divides by 3. It says 58.33, but the right average is 82.33.',
+      concept: { name: 'Counting from zero', explain: 'A list keeps items in a row, and each item has a position number called an index. In Python the first index is 0, not 1. The index says how many items you skip to get there: for the first item you skip none. range(1, 3) gives 1 and 2, so index 0 is never visited.', example: 'In many buildings the ground floor is 0 and the floor above it is 1. If you start at floor 1, you miss everyone on the ground floor.' },
+      fix: 'The loop now goes through the marks themselves, so there is no index to get wrong.',
+    },
+    {
+      title: 'Text and a number are joined with +', type: 'bug', severity: 'high', line: 10, evidence: 'average(marks)', cwe: null, scanner: [],
+      wrong: 'name is text, but average(marks) is a number. Python does not join the two with +.',
+      impact: 'The program stops at the last line with "TypeError: can only concatenate str (not \"float\") to str", so nobody sees the result.',
+      concept: { name: 'Data types', explain: 'Every value has a type. Text is called a string (str), and a number with a decimal point is a float. The type decides what an operation does: + adds two numbers, but it glues two strings together. With one of each, Python cannot know which you want, so it stops with an error instead of guessing.', example: 'You can add 2 kg and 3 kg, and you can join two pieces of rope. But "2 kg plus a rope" has no meaning.' },
+      fix: 'An f-string, f"...", turns the number into text for us. :.2f keeps two digits after the point.',
+    },
+    {
+      title: 'An empty list makes the program crash', type: 'bug', severity: 'medium', line: 7, evidence: 'return total / len(marks)', cwe: null, scanner: [],
+      wrong: 'If there are no marks, len(marks) is 0, and the code divides by 0.',
+      impact: 'For a student without marks the program stops with "ZeroDivisionError".',
+      concept: { name: 'Edge cases', explain: 'An edge case is an unusual but possible input, such as an empty list, a zero or a very long name. Code often works for the normal case and breaks there. Good programmers ask "what is the smallest or strangest input?" and decide what should happen then.', example: 'If you share a pizza between friends, first check that someone came. You cannot cut it into zero pieces.' },
+      fix: 'The function first checks if the list is empty, and then returns 0.',
+    },
+  ],
+  walkthrough: [
+    { part: 'average(marks)', explain: 'Takes a list of marks. It returns 0 for an empty list, otherwise the sum divided by how many there are.' },
+    { part: 'name = input(...)', explain: 'Asks the user for a name and keeps the answer as text.' },
+    { part: 'print(f"...")', explain: 'Puts the name and the average into one sentence and shows it.' },
+  ],
+  remember: ['Lists start at index 0. Loop over the items themselves when you can.', 'Know the type of each value before you use + on it.', 'Always try your code with an empty input.'],
+};
+const BEGINNER_CODE = `marks = [72, 85, 90]
+
+
+def average(marks):
+    # Without marks there is nothing to divide by, so stop here.
+    if not marks:
+        return 0
+    total = 0
+    # Go through every mark, including the first one.
+    for mark in marks:
+        total = total + mark
+    return total / len(marks)
+
+
+name = input("Your name: ")
+# An f-string turns the number into text. .2f means two decimals.
+print(f"{name} scored {average(marks):.2f}")`;
+function teach(input) {
+  const code = String(input.code_untrusted).split('\n').map(l => l.replace(/^\d+: /, ''));
+  const known = code.some(l => l.includes('range(1, len(marks))'));
+  const lesson = known ? BEGINNER : {
+    language: input.detected_language,
+    overview: 'Mock teacher: only a real AI model can explain this code. The problems below come from our own scanner, and the code is returned unchanged.',
+    issues: input.scanner_findings.slice(0, 2).map(f => ({
+      title: f.problem, type: 'security', severity: 'high', line: f.line, evidence: code[f.line - 1], cwe: null, scanner: [f.id],
+      wrong: `Mock teacher: the scanner reports "${f.problem}" here.`, impact: 'Mock text.', concept: { name: 'Mock concept', explain: 'A real model would teach the idea here.', example: '' }, fix: 'Mock text.',
+    })),
+    walkthrough: [], remember: [],
+  };
+  return `${JSON.stringify(lesson)}\n=====IMPROVED CODE=====\n${known ? BEGINNER_CODE : code.join('\n')}`;
+}
 
 // ---------- judge ----------
 function judge(system, user) {
@@ -81,6 +150,7 @@ function judge(system, user) {
     if (!best || ratio < 0.4) return { relation: 'unrelated', passageId: null, limitations: ['Mock judge: low word overlap.'] };
     return { relation: ratio > 0.7 ? 'supports' : 'partially_supports', passageId: best.id, limitations: [] };
   }
+  if (system.includes('patient programming teacher')) return teach(input);
   if (system.includes('application-security reviewer')) {
     const lines = String(input.code_untrusted).split('\n');
     const findings = [];
@@ -303,7 +373,7 @@ http
         const user = messages.findLast(m => m.role === 'user')?.content ?? '';
         const content = system?.includes('autonomous application-security agent')
           ? JSON.stringify(agentStep(messages))
-          : system ? JSON.stringify(judge(system, user)) : target(model, user);
+          : system ? asText(judge(system, user)) : target(model, user);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           id: 'mock',

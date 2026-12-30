@@ -10,6 +10,8 @@ import { auditCode } from '../codeaudit/audit.js';
 import { config } from '../config.js';
 import { replyLang } from '../replyLanguage.js';
 import { judgeConfigured } from '../services/llm.js';
+import { scanLanguage } from '../codeaudit/teach.js';
+import { detectLanguage } from '../../public/js/detectLanguage.js';
 import { riskScore } from '../codeaudit/agent/agent.js';
 
 const router = Router();
@@ -20,7 +22,7 @@ const own = req => (mongoose.isValidObjectId(req.params.id) ? { _id: req.params.
 
 // Static scanning takes milliseconds, so the audit runs in the request.
 // The code is parsed and pattern-matched, never executed.
-const EXT = { javascript: 'js', typescript: 'ts', python: 'py', other: 'txt' };
+const EXT = { javascript: 'js', typescript: 'ts', python: 'py' };
 
 // Imports a GitHub repository's source files so the user can review the list before auditing.
 router.post('/github', async (req, res, next) => {
@@ -39,7 +41,7 @@ router.post('/audits', dailyQuota(CodeAudit, config.DAILY_AUDITS_PER_USER), asyn
   try {
     const body = CodeAuditCreate.parse(req.body);
     const { mode } = body;
-    if (mode === 'agent' && !judgeConfigured()) return res.status(503).json({ error: 'The AI agent needs the judge model. See Settings.' });
+    if (mode !== 'static' && !judgeConfigured()) return res.status(503).json({ error: 'This needs the judge model. See Settings.' });
     const expiresAt = new Date(Date.now() + RETENTION_MS);
 
     if (body.files) {
@@ -61,13 +63,16 @@ router.post('/audits', dailyQuota(CodeAudit, config.DAILY_AUDITS_PER_USER), asyn
       return res.status(202).json({ id: doc.id, status: doc.status, mode, files: files.length, skipped });
     }
 
-    const { code, language } = body;
-    const files = [{ path: `snippet.${EXT[language]}`, language, code }];
-    if (mode === 'agent') {
+    const { code } = body;
+    const found = detectLanguage(code);
+    const language = found ?? 'other'; // what the user sees
+    const scanAs = scanLanguage(found);
+    const files = [{ path: `snippet.${EXT[found] ?? 'txt'}`, language: scanAs, code }];
+    if (mode !== 'static') {
       const doc = await CodeAudit.create({ userId: req.userId, language, code, files, mode, replyLang: replyLang(req), status: 'queued', source: { kind: 'paste' }, expiresAt });
       return res.status(202).json({ id: doc.id, status: doc.status, mode });
     }
-    const report = await auditCode(code, language, { aiReview: body.aiReview });
+    const report = await auditCode(code, scanAs, { aiReview: body.aiReview });
     report.risk = { before: riskScore(report.findings), after: null };
     report.findings = report.findings.map(f => ({ ...f, file: files[0].path }));
     report.fileStats = [{ path: files[0].path, language, lines: code.split('\n').length, summary: report.summary, risk: report.risk.before }];

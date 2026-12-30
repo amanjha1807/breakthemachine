@@ -3,7 +3,7 @@ link: #/code
 
 ## What the Code security audit is
 words: code scanner vulnerability security audit ai written code bugs use case module 3 surakshit code
-The **Code security audit** finds security problems in code, especially code written by an AI. It reads JavaScript, TypeScript and Python.
+The **Code security audit** finds problems in code, especially code written by an AI, and teaches you why they are problems. Pasted code can be in any programming language: the page finds the language on its own. Whole projects can be JavaScript, TypeScript and Python.
 
 For each problem you see how serious it is, the file and line, the CWE number (a standard list of weaknesses), why it matters and how to fix it.
 
@@ -17,13 +17,27 @@ Your code is only read, never run.
 words: steps upload folder github repository paste code scan how to import repo
 1. Open **Code security audit**.
 2. Choose where the code comes from: **Paste code**, **Upload files**, **Upload folder** or **GitHub repository**.
-3. Choose **AI security agent** or **Static scan**.
+3. Choose **Code teacher** (only for pasted code), **AI security agent** or **Static scan**. You do not choose a programming language.
 4. Start the audit. With the agent you can watch each step.
-5. Read the findings, and download the fixes as a .patch file if the agent made any. Apply it with `git apply`.
+5. Read the findings. The code teacher also gives you the improved code to copy. With the agent you can download the fixes as a .patch file if it made any. Apply it with `git apply`.
 
 Limits: 150 files, 200 KB per file, 1.5 million characters in total, 20,000 characters for pasted code, and 50 audits a day. Folders such as node_modules are skipped.
 
 Private GitHub repositories work only if the server's owner has set a GITHUB_TOKEN that may read them.
+
+## Code teacher: learn from your mistakes
+words: teach learn concept explain beginner from scratch improved code better code language detect sikhna samjhao galti why wrong copy paste
+The **Code teacher** explains pasted code to someone who has never studied programming. For each mistake you see:
+- what is wrong, and on which line
+- what it causes, with an example
+- the concept behind it, taught from zero, with a comparison from everyday life
+- how it was fixed
+
+Then you get the complete **improved code**, a view of what changed, an explanation of each part, and short rules to remember.
+
+It finds bugs, security problems, slow code and code that is hard to read, in any programming language. The language is found automatically.
+
+One lesson normally uses one request to the server's judge model. A free AI plan may be too small for long code: paste a smaller part. For JavaScript, TypeScript and Python our scanner checks the improved code again. Nothing is run, so try the improved code yourself. The AI can make mistakes.
 
 ## Static scan or AI security agent
 words: agent vs static difference mode rules eslint which mode agentic

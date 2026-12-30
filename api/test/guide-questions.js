@@ -81,6 +81,8 @@ export const QUESTIONS = [
   ['what does partly supported mean', 'citation-results'],
   ['What is code security audit?', 'what-the-code-security-audit-is'],
   ['can I audit a github repository', 'how-to-audit-code'],
+  ['can it teach me the concept behind my mistake', 'code-teacher'],
+  ['how do I get the improved code', 'code-teacher'],
   ['difference between static scan and agent', 'static-scan-or-ai-security-agent'],
   ['which vulnerabilities can it find', 'what-the-code-audit-can-find'],
   ['what does security grade F mean', 'security-grade'],

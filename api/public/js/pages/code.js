@@ -2,9 +2,21 @@ import { t, ts } from '../i18n.js';
 import { api, saveJson } from '../api.js';
 import { h, icon, busy, toast, alertBox, empty, severityBadge, SEVERITY, statusBadge, when, bytes } from '../dom.js';
 import { go, onLeave } from '../app.js';
+import { detectLanguage, LANGUAGE_NAMES } from '../detectLanguage.js';
+import { languageLabel, renderLesson } from './codeLesson.js';
 
 const SAMPLES = {
-  [t('Express API (AI-written)')]: ['javascript', `const express = require('express');
+  [t('Beginner program')]: `marks = [72, 85, 90]
+
+def average(marks):
+    total = 0
+    for i in range(1, len(marks)):
+        total = total + marks[i]
+    return total / len(marks)
+
+name = input("Your name: ")
+print(name + " scored " + average(marks))`,
+  [t('Express API (AI-written)')]: `const express = require('express');
 const app = express();
 app.use(express.json());
 
@@ -23,8 +35,8 @@ app.post('/login', async (req, res) => {
 app.get('/search', async (req, res) => {
   const rows = await db.query("SELECT * FROM products WHERE name = '" + req.query.q + "'");
   res.send('<h1>Results for ' + req.query.q + '</h1>' + JSON.stringify(rows));
-});`],
-  [t('Flask app (AI-written)')]: ['python', `from flask import Flask, request, jsonify
+});`,
+  [t('Flask app (AI-written)')]: `from flask import Flask, request, jsonify
 import sqlite3, pickle
 
 app = Flask(__name__)
@@ -41,8 +53,8 @@ def restore():
     return jsonify(pickle.loads(request.data))
 
 if __name__ == '__main__':
-    app.run(debug=True)`],
-  [t('Safe version')]: ['javascript', `import { Router } from 'express';
+    app.run(debug=True)`,
+  [t('Safe version')]: `import { Router } from 'express';
 import { authenticate } from './auth.js';
 
 const router = Router();
@@ -56,7 +68,7 @@ router.get('/notes/:id', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});`],
+});`,
 };
 
 const SOURCE = { rules: t('Rule scanner'), eslint: t('ESLint security'), ai: t('AI review'), agent: t('AI agent') };
@@ -80,13 +92,12 @@ const SKIP_FILE = /(\.min\.(js|css)$|\.bundle\.js$|\.map$|\.d\.ts$)/i;
 const langOf = p => LANG[p.split('.').pop().toLowerCase()] ?? null;
 const skipWhy = (p, size) => SKIP_DIRS.test(p) ? t('Dependency or build folder') : SKIP_FILE.test(p) ? t('Generated or minified') : !langOf(p) ? null : size > 200_000 ? t('Larger than 200 KB') : '';
 const LIMIT = { files: 150, chars: 1_500_000 };
-const LANG_LABEL = { javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', other: t('Other') };
 
 export async function codePage({ el, params, meta }) {
   const [id] = params;
   el.append(h('div.page-head',
     h('div', h('h1', t('Code security audit')),
-      h('p.sub', t('Paste code, upload files or use a GitHub link. The AI agent finds the security holes, shows you the exact line and writes a fix, then scans again to be sure. Your code is never run.'))),
+      h('p.sub', t('Paste code in any language. You see what is wrong, learn the concept behind each mistake from zero, and get the improved code. For a whole project, the AI agent finds the security holes. Your code is never run.'))),
     h('div.actions', id ? h('a.btn.secondary', { href: '#/code' }, icon('play'), t('New audit')) : null)));
 
   if (id) {
@@ -106,27 +117,29 @@ function auditForm(meta) {
   let source = 'paste';
   let project = null; // { files: [{path, content, language, size, on}], source }
   const agentReady = Boolean(meta?.judge.configured);
-  let mode = agentReady ? 'agent' : 'static';
+  let mode = agentReady ? 'teach' : 'static';
 
   // ---- Paste
   const code = h('textarea.code-input', { id: 'code', spellcheck: false, maxlength: 20000, placeholder: t('// Paste code here'), wrap: 'off', 'aria-label': t('Code') });
   const gutter = h('div.gutter', '1');
+  const found = h('div.row.found-lang.mt-s.small.muted', { role: 'status' });
   const sync = () => {
     const n = code.value.split('\n').length;
     gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
     gutter.scrollTop = code.scrollTop;
+    const id = code.value.trim().length < 10 ? null : detectLanguage(code.value);
+    found.replaceChildren(icon('code'), h('span', id ? t`Language found: ${LANGUAGE_NAMES[id]}` : t('We find the language on our own. Just paste your code.')));
   };
+  sync();
   code.addEventListener('input', sync);
   code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
   code.addEventListener('keydown', e => {
     if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); code.setRangeText('  ', code.selectionStart, code.selectionEnd, 'end'); sync(); }
   });
-  const language = h('select', { id: 'language' }, Object.entries(LANG_LABEL).map(([v, l]) => h('option', { value: v }, l)));
   const pastePanel = h('div',
-    h('div.editor', gutter, code),
-    h('div.row.mt-s', h('span.small.muted', t('Try an example:')), Object.entries(SAMPLES).map(([label, [lang, src]]) =>
-      h('button.chip-btn', { type: 'button', onclick: () => { code.value = src; language.value = lang; sync(); } }, label))),
-    h('div.form-row.mt', h('label.field', { for: 'language' }, t('Language'), language)));
+    h('div.editor', gutter, code), found,
+    h('div.row.mt-s', h('span.small.muted', t('Try an example:')), Object.entries(SAMPLES).map(([label, src]) =>
+      h('button.chip-btn', { type: 'button', onclick: () => { code.value = src; sync(); } }, label))));
 
   // ---- Upload files / folder
   const listBox = h('div');
@@ -224,7 +237,7 @@ function auditForm(meta) {
       h('div.file-list', project.files.map(f => {
         const cb = h('input', { type: 'checkbox', checked: f.on, 'aria-label': t`Include ${f.path}` });
         cb.addEventListener('change', () => { f.on = cb.checked; renderList(); });
-        return h(`label.frow${f.on ? '' : '.off'}`, cb, h('span.path', { title: f.path }, f.path), h('span.tiny.muted', LANG_LABEL[f.language]), h('span.tiny.muted.num', bytes(f.size)));
+        return h(`label.frow${f.on ? '' : '.off'}`, cb, h('span.path', { title: f.path }, f.path), h('span.tiny.muted', languageLabel(f.language)), h('span.tiny.muted.num', bytes(f.size)));
       }))));
   }
 
@@ -239,6 +252,7 @@ function auditForm(meta) {
       tabs.querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
       if (k === 'paste' || project?.source.kind !== (k === 'upload' ? 'upload' : k)) project = null;
       panelBox.replaceChildren(panels[k]);
+      showModes();
       renderList();
     });
     tabs.append(b);
@@ -246,20 +260,32 @@ function auditForm(meta) {
   const panelBox = h('div.mt', pastePanel);
 
   // ---- Mode
+  const START = { teach: t('Check my code and teach me'), agent: t('Start agent audit'), static: t('Run static scan') };
   const modeCard = (value, ico, title, text) => {
-    const b = h('button.mode-card', { type: 'button', 'aria-pressed': String(mode === value), disabled: value === 'agent' && !agentReady },
+    const b = h('button.mode-card', { type: 'button', 'aria-pressed': String(mode === value), disabled: value !== 'static' && !agentReady },
       h('div.mode-ico', icon(ico)), h('div', h('b', title), h('div.small.muted', text)));
     b.addEventListener('click', () => {
       mode = value;
       modes.querySelectorAll('.mode-card').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      submit.lastChild.textContent = mode === 'agent' ? t('Start agent audit') : t('Run static scan');
+      submit.lastChild.textContent = START[mode];
     });
     return b;
   };
-  const modes = h('div.grid.g2',
+  const modes = h('div');
+  // A lesson is about one piece of code, so only pasted code has that choice.
+  function showModes() {
+    const lesson = source === 'paste';
+    if (agentReady && (lesson || mode === 'teach')) mode = lesson ? 'teach' : 'agent';
+    submit.lastChild.textContent = START[mode];
+    modes.replaceChildren(h(`div.grid.${lesson ? 'g3' : 'g2'}`,
+      lesson ? modeCard('teach', 'help', t('Code teacher'), agentReady ? t('Explains every mistake from zero and gives you the improved code. Works with any language.') : t('Needs the judge model. See Settings.')) : null,
+      ...projectModes()));
+  }
+  const projectModes = () => [
     modeCard('agent', 'sparkle', t('AI security agent'), agentReady ? t('Digs into the riskiest files step by step, shows proof and writes fixes it has checked.') : t('Needs the judge model. See Settings.')),
-    modeCard('static', 'shield', t('Static scan'), t('Runs our rules and ESLint on every file. Quick, and no AI model needed.')));
-  const submit = h('button.btn', { type: 'submit' }, icon('play'), mode === 'agent' ? t('Start agent audit') : t('Run static scan'));
+    modeCard('static', 'shield', t('Static scan'), t('Runs our rules and ESLint on every file. Quick, and no AI model needed.'))];
+  const submit = h('button.btn', { type: 'submit' }, icon('play'), START[mode]);
+  showModes();
 
   const form = h('form.card',
     h('div.card-head', h('h2', t('New audit')), h('span.sub', t('Where is your code?'))),
@@ -271,14 +297,14 @@ function auditForm(meta) {
     let body;
     if (source === 'paste') {
       if (code.value.trim().length < 10) return toast(t('Paste some code first.'), 'error');
-      body = { code: code.value, language: language.value, mode };
+      body = { code: code.value, mode };
     } else {
       const on = project?.files.filter(f => f.on) ?? [];
       if (!on.length) return toast(source === 'github' ? t('Import a repository first.') : t('Choose some files first.'), 'error');
       const { kind, name, repo, url, ref, commit, folder } = project.source;
       body = { files: on.map(f => ({ path: f.path, content: f.content })), source: Object.fromEntries(Object.entries({ kind, name, repo, url, ref, commit, folder }).filter(([, v]) => v !== undefined)), mode };
     }
-    busy(submit, true, mode === 'agent' ? t('Starting agent…') : t('Scanning…'));
+    busy(submit, true, mode === 'agent' ? t('Starting agent…') : mode === 'teach' ? t('Reading your code…') : t('Scanning…'));
     try {
       const r = await api('/code/audits', { method: 'POST', body });
       if (r.skipped?.length) toast(t`${r.skipped.length} file${r.skipped.length === 1 ? ' was' : 's were'} skipped.`);
@@ -332,11 +358,11 @@ async function follow(col, id) {
     }
     if (stopped) return;
     const status = a.status ?? 'completed';
-    if (status === 'completed') return col.replaceChildren(renderReport(a));
+    if (status === 'completed') return col.replaceChildren(a.mode === 'teach' ? renderLesson(a) : renderReport(a));
     if (status === 'failed') return col.replaceChildren(alertBox('critical', t('The audit failed'), ts(a.error) ?? t('Unknown error')), a.trace?.length ? traceCard(a.trace, true) : null);
     if (!shown) { col.replaceChildren(live); shown = true; }
     list.replaceChildren(...traceItems(a.trace ?? []), h('li.step-item.running', h('span.step-ico', h('span.spinner')),
-      h('div', h('b', status === 'queued' ? t('Waiting to start…') : a.mode === 'agent' ? t('Agent is working…') : t`Scanning ${a.files?.length ?? 1} file${a.files?.length === 1 ? '' : 's'}…`))));
+      h('div', h('b', status === 'queued' ? t('Waiting to start…') : a.mode === 'agent' ? t('Agent is working…') : a.mode === 'teach' ? t('Reading your code and writing your lesson. This can take a minute…') : t`Scanning ${a.files?.length ?? 1} file${a.files?.length === 1 ? '' : 's'}…`))));
     await new Promise(r => setTimeout(r, 900));
     if (stopped) return;
   }
@@ -368,7 +394,7 @@ function historyCard() {
           h('td', h('div.row', { style: { gap: '8px', flexWrap: 'nowrap' } },
             a.risk?.before ? h(`span.grade.sm.g-${a.risk.before.grade}`, a.risk.before.grade) : h('span.grade.sm', { style: { background: 'var(--surface-3)', color: 'var(--text-3)' } }, '–'),
             h('div', { style: { minWidth: 0 } }, h('div.small', { style: { fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '170px' } }, sourceLabel(a.source, a.language)),
-              h('div.tiny.muted', `${a.mode === 'agent' ? t('Agent') : t('Static')} · ${when(a.createdAt)}`)))),
+              h('div.tiny.muted', `${a.mode === 'agent' ? t('Agent') : a.mode === 'teach' ? t('Lesson') : t('Static')} · ${when(a.createdAt)}`)))),
           h('td.small.num', (a.status ?? 'completed') !== 'completed' ? statusBadge(a.status)
             : a.summary?.blocking ? h('span.fail', t`${a.summary.blocking} blocking`) : a.summary?.total ? t`${a.summary.total} minor` : h('span.pass', t('Clean'))))))))
       : h('div.card-body', empty('code', t('No audits yet'), t('Your audits appear here.'))));
@@ -377,7 +403,7 @@ function historyCard() {
 }
 
 function sourceLabel(src, language) {
-  if (!src || src.kind === 'paste') return t`${LANG_LABEL[language] ?? t('Code')} snippet`;
+  if (!src || src.kind === 'paste') return t`${languageLabel(language)} snippet`;
   if (src.kind === 'github') return src.repo + (src.folder ? `/${src.folder}` : '');
   return src.name ?? t`${src.fileCount} files`;
 }

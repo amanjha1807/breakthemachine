@@ -91,8 +91,6 @@ export const ModelConnect = z
   .object({ ...address, model: z.string().trim().min(1).max(200), label: z.string().trim().max(60).default('') })
   .strict();
 
-export const CODE_LANGS = ['javascript', 'typescript', 'python', 'other'];
-
 const AuditFile = z.object({
   path: z.string().min(1).max(300).refine(p => !p.split(/[\\/]/).includes('..'), 'Invalid file path'),
   content: z.string().max(200_000),
@@ -100,7 +98,6 @@ const AuditFile = z.object({
 export const CodeAuditCreate = z
   .object({
     code: z.string().min(10).max(20000).optional(),
-    language: z.enum(CODE_LANGS).default('javascript'),
     files: z.array(AuditFile).min(1).max(150).optional(),
     source: z.object({
       kind: z.enum(['paste', 'upload', 'folder', 'github']),
@@ -112,9 +109,10 @@ export const CodeAuditCreate = z
       folder: z.string().max(300).nullable().optional(),
     }).passthrough().optional(),
     aiReview: z.boolean().default(false),
-    mode: z.enum(['static', 'agent']).default('static'),
+    mode: z.enum(['static', 'agent', 'teach']).default('static'),
   })
   .strict()
   .refine(v => Boolean(v.code) !== Boolean(v.files), 'Send either code or files')
+  .refine(v => v.mode !== 'teach' || v.code, 'Paste the code that you want to learn from')
   .refine(v => !v.files || v.files.reduce((s, f) => s + f.content.length, 0) <= 1_500_000, 'The project is larger than 1.5 million characters');
 export const GithubImport = z.object({ url: z.string().min(8).max(300), branch: z.string().max(200).optional() }).strict();
