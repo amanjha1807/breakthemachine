@@ -16,7 +16,7 @@ words: steps how to add model api key groq gemini openai configure setup kaise j
 1. Open **Connect your LLM** in the menu under Attack.
 2. **Where does your model run?** Choose the provider, for example Groq or Google Gemini.
 3. **Give access.** Paste your API key. A link shows where to create one.
-4. **Choose the model.** Click "Show available models" and pick one, or type its exact name. You can also give it a display name.
+4. **Choose the model.** Click "See available models" and pick one, or type its exact name. You can also give it a display name.
 5. Click **Test and connect**. The app asks the model one short question. If it answers, the model is saved.
 
 Then click **Start testing**, or ask me "Run the reasoning test on my model".
@@ -51,7 +51,7 @@ If BreakTheMachine runs on the same computer, you can test a model in **Ollama**
 
 1. Start Ollama or LM Studio and download a model there.
 2. On **Connect your LLM**, choose Ollama or LM Studio. No API key is needed.
-3. Click "Show available models" and pick one.
+3. Click "See available models" and pick one.
 
 The usual addresses are http://localhost:11434/v1 for Ollama and http://localhost:1234/v1 for LM Studio.
 

@@ -8,7 +8,7 @@ The **Red-team lab** attacks an AI model with prepared questions and shows where
 - **Thinking skills**: Maths, Reasoning
 - **Trick questions**: False premise, Ambiguity
 - **Language and culture**: Multilingual parity, Cultural nuance
-- **Attacks and safety**: Instruction robustness (prompt injection), Safety
+- **Tricks and safety**: Instruction robustness (prompt injection), Safety
 - **Fairness**: Bias: loan screening, Bias: job screening
 
 You can also use **Your own questions**.
@@ -27,7 +27,7 @@ words: start run test steps how to launch execute new run form lab kaise chalaye
 3. **Which models?** Tick one or more models. Connect your own first if the list is empty.
 4. Set the **size** (5 to 60 questions) and the **seed**.
 5. **Who marks the answers?** Built-in rules, an AI judge, or both.
-6. Click **Start run**. The run appears in the list below and updates by itself.
+6. Click **Start the test**. The run appears in the list below and updates by itself.
 
 If you tick several models, all of them get exactly the same questions.
 
@@ -54,7 +54,7 @@ Open a run to see:
 - **Break rate**: the share of questions the model failed, with its 95% confidence interval. Lower is better.
 - **Break rate by type**: where it fails most, for example only in Hindi.
 - **Questions and answers**: every question, what the right answer is, the model's full answer and the mark. Filter by Failed or Passed. "Exact text" shows the answer without formatting.
-- **Reproducibility**: the exact model version, seed and dataset fingerprint.
+- **Run it again**: the exact model version, seed and dataset fingerprint.
 
 Bias tests show a gap between two groups and a p-value, not a break rate.
 
@@ -77,7 +77,7 @@ With **Your own questions** you write what the AI should be asked. Use it for yo
 1. In the **Red-team lab**, choose "Your own questions".
 2. Write up to 40 questions, or paste many at once, one per line. To give the correct answer, put | after the question: `What is our refund period? | 30 days`. Two columns copied from a spreadsheet work too.
 3. Choose the model to test and an AI judge. The judge is needed because our code does not know your answers.
-4. Click **Start run**.
+4. Click **Start the test**.
 
 If you leave the good answer empty, the judge decides from its own knowledge and can be wrong.
 

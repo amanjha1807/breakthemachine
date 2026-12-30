@@ -66,9 +66,9 @@ const TOOL = {
   finish: ['check', t('Finish')], error: ['alert', t('Stopped')],
 };
 const FIX = {
-  verified: ['good', t('Fix verified by re-scan')],
-  review: ['warning', t('Fix needs human review')],
-  not_verified: ['critical', t('Fix did not pass re-scan')],
+  verified: ['good', t('Fix confirmed by a second scan')],
+  review: ['warning', t('Please review this fix yourself')],
+  not_verified: ['critical', t('The fix didn\'t solve it')],
   invalid: ['critical', t('Invalid patch')],
 };
 const SEV = ['critical', 'high', 'medium', 'low'];
@@ -86,7 +86,7 @@ export async function codePage({ el, params, meta }) {
   const [id] = params;
   el.append(h('div.page-head',
     h('div', h('h1', t('Code security audit')),
-      h('p.sub', t('Audit a snippet, uploaded files, a whole folder or a GitHub repository. The AI security agent traces user input into dangerous calls, proves each finding with real code and proposes patches that are verified by re-scanning. Code is never executed.'))),
+      h('p.sub', t('Paste code, upload files or use a GitHub link. The AI agent finds the security holes, shows you the exact line and writes a fix, then scans again to be sure. Your code is never run.'))),
     h('div.actions', id ? h('a.btn.secondary', { href: '#/code' }, icon('play'), t('New audit')) : null)));
 
   if (id) {
@@ -124,7 +124,7 @@ function auditForm(meta) {
   const language = h('select', { id: 'language' }, Object.entries(LANG_LABEL).map(([v, l]) => h('option', { value: v }, l)));
   const pastePanel = h('div',
     h('div.editor', gutter, code),
-    h('div.row.mt-s', h('span.small.muted', t('Try a sample:')), Object.entries(SAMPLES).map(([label, [lang, src]]) =>
+    h('div.row.mt-s', h('span.small.muted', t('Try an example:')), Object.entries(SAMPLES).map(([label, [lang, src]]) =>
       h('button.chip-btn', { type: 'button', onclick: () => { code.value = src; language.value = lang; sync(); } }, label))),
     h('div.form-row.mt', h('label.field', { for: 'language' }, t('Language'), language)));
 
@@ -136,8 +136,8 @@ function auditForm(meta) {
     const z = h('div.dropzone', { tabindex: 0, role: 'button' },
       h('div.ico', icon(folder ? 'folder' : 'upload')),
       h('b', folder ? t('Choose a project folder') : t('Drop files here or click to browse')),
-      h('div.small.muted.mt-s', folder ? t('node_modules, build output and minified files are skipped automatically.') : t('JavaScript, TypeScript and Python · up to 150 files · 200 KB per file')),
-      h('div.small.muted', t('You can also drag a whole folder onto this box.')));
+      h('div.small.muted.mt-s', folder ? t('We skip node_modules, build output and minified files.') : t('JavaScript, TypeScript and Python · up to 150 files · 200 KB per file')),
+      h('div.small.muted', t('You can drop a whole folder here too.')));
     z.addEventListener('click', () => (folder ? pickFolder : pickFiles).click());
     z.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (folder ? pickFolder : pickFiles).click(); } });
     z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('over'); });
@@ -195,9 +195,9 @@ function auditForm(meta) {
   });
   const githubPanel = h('div',
     h('div.form-row', { style: { gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 1fr)' } },
-      h('label.field', { for: 'repo' }, t('Repository'), h('span.hint', t('Public repository, or a folder link like …/tree/main/src')), repoUrl),
+      h('label.field', { for: 'repo' }, t('Repository'), h('span.hint', t('A public repo, or a folder link like …/tree/main/src')), repoUrl),
       h('label.field', { for: 'branch' }, t('Branch or tag'), h('span.hint', t('Optional')), branch)),
-    h('div.row.mt', importBtn, h('span.small.muted', t('Files are read at a fixed commit, so the audit can be reproduced.'))));
+    h('div.row.mt', importBtn, h('span.small.muted', t('We read the files from one fixed commit, so you can repeat the audit later.'))));
 
   function setProject(p) {
     project = p;
@@ -257,15 +257,15 @@ function auditForm(meta) {
     return b;
   };
   const modes = h('div.grid.g2',
-    modeCard('agent', 'sparkle', t('AI security agent'), agentReady ? t('Investigates the riskiest files step by step, reports with proof and writes verified patches.') : t('Needs the judge model. See Settings.')),
-    modeCard('static', 'shield', t('Static scan'), t('Rule engine and ESLint security plugin on every file. Fast and needs no model.')));
+    modeCard('agent', 'sparkle', t('AI security agent'), agentReady ? t('Digs into the riskiest files step by step, shows proof and writes fixes it has checked.') : t('Needs the judge model. See Settings.')),
+    modeCard('static', 'shield', t('Static scan'), t('Runs our rules and ESLint on every file. Quick, and no AI model needed.')));
   const submit = h('button.btn', { type: 'submit' }, icon('play'), mode === 'agent' ? t('Start agent audit') : t('Run static scan'));
 
   const form = h('form.card',
-    h('div.card-head', h('h2', t('New audit')), h('span.sub', t('Choose where the code comes from'))),
+    h('div.card-head', h('h2', t('New audit')), h('span.sub', t('Where is your code?'))),
     h('div.card-body', tabs, panelBox, listBox,
       h('div.field.mt', h('b', t('Audit mode')), h('div.mt-s', modes)),
-      h('div.row.mt', submit, h('span.small.muted', t('Code is stored only for this audit and deleted after 7 days.')))));
+      h('div.row.mt', submit, h('span.small.muted', t('We keep your code only for this audit and delete it after 7 days.')))));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     let body;
@@ -317,7 +317,7 @@ async function readEntries(entries, prefix = '') {
 async function follow(col, id) {
   const list = h('ol.trace');
   const live = h('div.card',
-    h('div.card-head', h('span.pulse'), h('h2', t('Audit in progress')), h('span.sub', t('Each step appears as it happens'))),
+    h('div.card-head', h('span.pulse'), h('h2', t('Audit in progress')), h('span.sub', t('Watch each step live'))),
     h('div.card-body', list));
   let shown = false;
   let stopped = false;
@@ -336,7 +336,7 @@ async function follow(col, id) {
     if (status === 'failed') return col.replaceChildren(alertBox('critical', t('The audit failed'), ts(a.error) ?? t('Unknown error')), a.trace?.length ? traceCard(a.trace, true) : null);
     if (!shown) { col.replaceChildren(live); shown = true; }
     list.replaceChildren(...traceItems(a.trace ?? []), h('li.step-item.running', h('span.step-ico', h('span.spinner')),
-      h('div', h('b', status === 'queued' ? t('Waiting for a worker…') : a.mode === 'agent' ? t('Agent is working…') : t`Scanning ${a.files?.length ?? 1} file${a.files?.length === 1 ? '' : 's'}…`))));
+      h('div', h('b', status === 'queued' ? t('Waiting to start…') : a.mode === 'agent' ? t('Agent is working…') : t`Scanning ${a.files?.length ?? 1} file${a.files?.length === 1 ? '' : 's'}…`))));
     await new Promise(r => setTimeout(r, 900));
     if (stopped) return;
   }
@@ -357,7 +357,7 @@ function traceItems(trace) {
 }
 
 const traceCard = (trace, open = false) => h('details.card', open ? { open: true } : {},
-  h('summary.card-head', h('h2', t('Agent trace')), h('span.sub', t`${trace.length} steps · every tool call and what it returned`), h('span.right.small.muted', t('Show'))),
+  h('summary.card-head', h('h2', t('What the agent did')), h('span.sub', t`${trace.length} steps · every tool call and what it returned`), h('span.right.small.muted', t('Show'))),
   h('div.card-body', h('ol.trace', traceItems(trace))));
 
 function historyCard() {
@@ -459,7 +459,7 @@ function renderReport(r) {
     listBox.replaceChildren(
       h('div.row', h('h2', t('Findings')), h('span.muted.small', t`${shown.length} shown`), h('span', { style: { marginLeft: 'auto' } }, sevSeg)),
       ...(shown.length ? shown.map(f => findingCard(f, linesOf[fileOf(f)] ?? [], single ? null : fileOf(f)))
-        : [h('div.card.card-pad', empty('shieldCheck', r.findings.length ? t('Nothing matches this filter') : t('No security issues found'), r.findings.length ? '' : t('Scanning cannot prove code is safe: review authentication and business logic too.')))]));
+        : [h('div.card.card-pad', empty('shieldCheck', r.findings.length ? t('Nothing matches this filter') : t('No security issues found'), r.findings.length ? '' : t('A clean scan doesn\'t mean the code is safe. Check the login and business logic yourself too.')))]));
   }
   renderNav();
   renderList();
@@ -469,7 +469,7 @@ function renderReport(r) {
         h('div.card-head', h('h2', t('Patched files')), h('span.sub', r.patchedSummary ? t`Re-scan after fixes: ${r.patchedSummary.blocking} blocking · ${r.patchedSummary.total} total` : ''),
           h('div.right', r.patchDiff ? h('button.btn.sm', { onclick: () => downloadText(r.patchDiff, `btm-fixes-${r._id}.patch`) }, icon('download'), t('Download .patch')) : null)),
         h('div.card-body.stack',
-          r.patchDiff ? h('p.small.muted', t('Apply all verified fixes in your repository with '), h('code', 'git apply btm-fixes.patch'), '.') : null,
+          r.patchDiff ? h('p.small.muted', t('Apply all the fixes to your repo with '), h('code', 'git apply btm-fixes.patch'), '.') : null,
           r.patchedFiles.map(p => h('details', h('summary', h('span.file-tag', p.path)),
             h('div.row.mt-s', h('button.btn.secondary.sm', { onclick: async () => { await navigator.clipboard.writeText(p.code); toast(t('Copied.')); } }, t('Copy')),
               h('button.btn.secondary.sm', { onclick: () => downloadText(p.code, p.path.split('/').pop()) }, icon('download'), t('Download'))),
@@ -478,7 +478,7 @@ function renderReport(r) {
       ? h('div.card', h('div.card-head', h('h2', t('Patched file')), h('div.right', h('button.btn.sm', { onclick: () => downloadText(r.patchedCode, 'patched.txt') }, icon('download'), t('Download')))), h('div.card-body', h('pre.code-block', r.patchedCode)))
       : null;
 
-  const tiles = h('div.grid.g4', tile('critical', t('Exploitable now')), tile('high', t('Serious risk')), tile('medium', t('Should fix')), tile('low', t('Hardening')));
+  const tiles = h('div.grid.g4', tile('critical', t('An attacker could use this now')), tile('high', t('Serious risk')), tile('medium', t('Worth fixing')), tile('low', t('Nice to fix')));
   const body = single ? listBox : h('div.audit-layout', fileNav, listBox);
   return h('div.stack', head, tiles, body, patched, r.trace?.length ? traceCard(r.trace) : null);
 }
@@ -494,9 +494,9 @@ function findingCard(f, lines, file) {
     h('div.finding-body',
       h('pre', [-2, -1, 0, 1, 2].map(o => lines[f.line - 1 + o] === undefined ? null
         : h(`div${o === 0 ? '.hl' : ''}`, h('span.ln', String(f.line + o)), lines[f.line - 1 + o]))),
-      f.why ? h('p', h('b', t('Why it matters. ')), ts(f.why)) : null,
-      f.exploit ? h('p.mt-s', h('b', t('Attack scenario. ')), ts(f.exploit)) : null,
-      f.fix && !f.patch ? h('p.mt-s', h('b', t('Recommended fix. ')), ts(f.fix)) : null,
+      f.why ? h('p', h('b', t('Why it matters: ')), ts(f.why)) : null,
+      f.exploit ? h('p.mt-s', h('b', t('How it could be attacked: ')), ts(f.exploit)) : null,
+      f.fix && !f.patch ? h('p.mt-s', h('b', t('How to fix it: ')), ts(f.fix)) : null,
       f.patch ? h('div.mt', h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, h('b.small', t('Proposed patch')), fx ? h(`span.badge.${fx[0]}`, icon(fx[0] === 'good' ? 'check' : 'alert'), fx[1]) : null),
         diffView(lines, f.patch), f.fixCheck?.note ? h('p.tiny.muted', ts(f.fixCheck.note)) : null) : null));
 }

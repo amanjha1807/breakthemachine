@@ -32,7 +32,7 @@ words: agent vs static difference mode rules eslint which mode agentic
 **AI security agent** first runs the same scanners. Then an AI investigates the riskiest files (4 by default) step by step: it maps the code, follows user input to dangerous calls, reads suspicious parts, reports problems and writes fixes.
 
 - A finding counts only if the agent quotes code that is really on that line. Others are rejected.
-- Each fix is scanned again. "Fix verified" means that the problem is gone and no new serious one appeared. "Fix needs human review" means that no scanner covers this problem.
+- Each fix is scanned again. "Fix confirmed by a second scan" means that the problem is gone and no new serious one appeared. "Please review this fix yourself" means that no scanner covers this problem.
 
 The agent needs the server's judge model and many more requests. Use the static scan first if you have few.
 

@@ -669,7 +669,7 @@ details > summary { cursor: pointer; font-weight: 500; }
 .l-hero::after { content: ""; position: absolute; left: 50%; bottom: -360px; width: 1100px; height: 640px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(228, 122, 46, 0.42), rgba(228, 122, 46, 0.08) 60%, transparent); pointer-events: none; }
 .l-hero .wrap { position: relative; z-index: 1; text-align: center; }
 .l-hero h1 { font-size: clamp(44px, 7vw, 86px); font-weight: 800; letter-spacing: -0.045em; line-height: 1.02; margin: 18px auto 0; max-width: 980px; }
-.l-hero h1 em { font-style: normal; color: var(--saffron); }
+.l-hero h1 em { font-style: normal; display: inline-block; color: var(--saffron); }
 .l-hero .lead { color: #c7cedb; font-size: clamp(16px, 1.6vw, 19px); max-width: 720px; margin: 22px auto 0; line-height: 1.6; }
 .l-hero .ctas { display: flex; gap: 14px; justify-content: center; align-items: center; margin-top: 34px; flex-wrap: wrap; }
 .l-hero .ctas .ghost { color: #fff; }

@@ -13,23 +13,23 @@ import { connectForm } from './connectForm.js';
 const LANGS = [['en', t('English')], ['hi', 'हिंदी'], ['hinglish', t('Hinglish')]];
 const TEXT = {
   en: {
-    hello: 'Hello! I am the AI guide. Ask me anything about BreakTheMachine, or tell me which test to run. I always ask for your approval before a test starts.',
-    box: 'Ask a question, or say "Run the maths test"', note: 'Your messages go to the AI model chosen above. It can make mistakes, so open the source when it matters.',
-    clear: 'New chat', thinking: 'Thinking…', slow: 'Still working. Free AI plans allow few requests a minute, so this can take a while…',
+    hello: "Hi! I'm your AI guide. Ask me anything about BreakTheMachine, or tell me which test to run. I'll always check with you before I start one.",
+    box: 'Ask a question, or say "Run the maths test"', note: 'Your messages go to the AI model chosen above. It can be wrong, so open the source when it matters.',
+    clear: 'New chat', thinking: 'Thinking…', slow: 'Hang on a little longer. Free AI plans are slow, so this can take a while…',
     all: 'See every answer', open: 'Open the run', source: 'Source', did: 'What I did', page: name => `Open ${name}`,
     askMore: (test, model) => `How can I improve the ${test} score of ${model}?`,
   },
   hi: {
-    hello: 'नमस्ते! मैं AI guide हूँ। BreakTheMachine के बारे में कुछ भी पूछें, या बताएँ कि कौन सा टेस्ट चलाना है। टेस्ट शुरू करने से पहले मैं हमेशा आपकी मंज़ूरी लूँगा।',
-    box: 'सवाल पूछें, या लिखें "Maths टेस्ट चलाओ"', note: 'आपके मैसेज ऊपर चुने गए AI मॉडल को जाते हैं। उससे ग़लती हो सकती है, इसलिए ज़रूरी बात के लिए source खोलकर देखें।',
-    clear: 'नई चैट', thinking: 'सोच रहा हूँ…', slow: 'काम चल रहा है। Free AI plan में एक मिनट में कम requests मिलती हैं, इसलिए थोड़ा समय लग सकता है…',
-    all: 'सभी जवाब देखें', open: 'रन खोलें', source: 'स्रोत (अंग्रेज़ी में)', did: 'मैंने क्या किया', page: name => `${name} खोलें`,
+    hello: 'नमस्ते! मैं आपका AI गाइड हूँ। BreakTheMachine के बारे में जो पूछना हो पूछें, या बताएँ कौन सा टेस्ट चलाना है। शुरू करने से पहले मैं आपसे ज़रूर पूछूँगा।',
+    box: 'सवाल पूछें, या लिखें "Maths टेस्ट चलाओ"', note: 'आपके मैसेज ऊपर चुने AI मॉडल को जाते हैं। वह ग़लत भी हो सकता है, इसलिए ज़रूरी बात हो तो सोर्स खोलकर देख लें।',
+    clear: 'नई चैट', thinking: 'सोच रहा हूँ…', slow: 'बस थोड़ा और रुकें। मुफ़्त AI प्लान धीरे चलता है, इसलिए समय लग रहा है…',
+    all: 'सभी जवाब देखें', open: 'रन खोलें', source: 'सोर्स (अंग्रेज़ी में)', did: 'मैंने क्या किया', page: name => `${name} खोलें`,
     askMore: (test, model) => `${model} का ${test} स्कोर कैसे बेहतर करूँ?`,
   },
   hinglish: {
-    hello: 'Namaste! Main AI guide hoon. BreakTheMachine ke baare mein kuch bhi poochein, ya bataiye ki kaun sa test chalana hai. Test start karne se pehle main hamesha aapka approval lunga.',
-    box: 'Sawaal poochein, ya likhein "Maths test chalao"', note: 'Aapke messages upar chune gaye AI model ko jaate hain. Usse galti ho sakti hai, isliye zaroori baat ke liye source khol kar dekhein.',
-    clear: 'New chat', thinking: 'Soch raha hoon…', slow: 'Kaam chal raha hai. Free AI plan mein ek minute mein kam requests milti hain, isliye thoda time lag sakta hai…',
+    hello: 'Namaste! Main aapka AI guide hoon. BreakTheMachine ke baare mein jo poochna ho poochein, ya bataiye kaun sa test chalana hai. Start karne se pehle main aapse zaroor poochunga.',
+    box: 'Sawaal poochein, ya likhein "Maths test chalao"', note: 'Aapke messages upar chune AI model ko jaate hain. Woh galat bhi ho sakta hai, isliye zaroori baat ho to source kholkar dekh lein.',
+    clear: 'New chat', thinking: 'Soch raha hoon…', slow: 'Bas thoda aur rukein. Free AI plan slow hota hai, isliye time lag raha hai…',
     all: 'Sabhi jawab dekhein', open: 'Run kholein', source: 'Source (English mein)', did: 'Maine kya kiya', page: name => `${name} kholein`,
     askMore: (test, model) => `${model} ka ${test} score kaise improve karu?`,
   },

@@ -25,14 +25,14 @@ export function connectForm({ allowLocal, prefix = 'm' }, onSaved) {
 
   const cards = providers.map(p => h('button.provider', { type: 'button', dataset: { id: p.id }, onclick: () => pick(p) }, h('b', p.name), h('span.tiny.muted', p.note || '\u00a0')));
   const url = h('input', { type: 'url', id: `${prefix}-url`, maxlength: 500, placeholder: 'https://api.example.com/v1', autocomplete: 'off', spellcheck: 'false' });
-  const urlField = h('label.field', { for: `${prefix}-url` }, t('API address'), h('span.hint', t('From the service’s documentation. It must be “OpenAI-compatible” and usually ends in /v1.')), url);
+  const urlField = h('label.field', { for: `${prefix}-url` }, t('API address'), h('span.hint', t('Copy it from the service’s docs. It must be “OpenAI-compatible” and usually ends in /v1.')), url);
   const key = h('input', { type: 'password', id: `${prefix}-key`, maxlength: 500, autocomplete: 'off', spellcheck: 'false' });
   const keyHint = h('span.hint');
   const keyField = h('div.field', h('label.field', { for: `${prefix}-key` }, t('API key')), keyHint, key);
   const select = h('select', { id: `${prefix}-select`, 'aria-label': t('Choose a model') });
   const typed = h('input', { type: 'text', id: `${prefix}-model`, maxlength: 200, autocomplete: 'off', spellcheck: 'false', 'aria-label': t('Model name') });
   const modelHint = h('span.hint');
-  const load = h('button.btn.secondary.sm', { type: 'button', onclick: () => loadModels() }, icon('refresh'), h('span', t('Show available models')));
+  const load = h('button.btn.secondary.sm', { type: 'button', onclick: () => loadModels() }, icon('refresh'), h('span', t('See available models')));
   const label = h('input', { type: 'text', id: `${prefix}-label`, maxlength: 60, autocomplete: 'off', placeholder: t('Same as the model name') });
   const msg = h('div', { role: 'alert' });
   const submit = h('button.btn', { type: 'submit' }, icon('link'), t('Test and connect'));
@@ -45,7 +45,7 @@ export function connectForm({ allowLocal, prefix = 'm' }, onSaved) {
     select.hidden = true;
     select.replaceChildren();
     typed.hidden = false;
-    modelHint.textContent = t('Show the list and choose one, or type the exact name.');
+    modelHint.textContent = t('Pick one from the list, or type the exact name.');
   }
   function pick(p) {
     provider = p;
@@ -57,7 +57,7 @@ export function connectForm({ allowLocal, prefix = 'm' }, onSaved) {
     keyField.hidden = Boolean(p.local);
     keyHint.replaceChildren(p.keys
       ? h('span', t('Create one at '), h('a', { href: p.keys, target: '_blank', rel: 'noopener noreferrer' }, new URL(p.keys).hostname), t(', then paste it here.'))
-      : t('Leave this empty if the service does not need one.'));
+      : t('Leave this empty if the service doesn\'t need a key.'));
     msg.replaceChildren();
     clearModels();
     if (p.local) modelHint.textContent = t`Start ${p.name} first, then show the list.`;
@@ -72,14 +72,14 @@ export function connectForm({ allowLocal, prefix = 'm' }, onSaved) {
       const { models } = await api('/models/available', { method: 'POST', body: { baseUrl: url.value, apiKey: key.value } });
       if (mine !== lookup) return;
       if (!models.length) {
-        modelHint.textContent = provider.local ? t`${provider.name} is running but has no models yet. Download one there first.` : t('The service listed no chat models. Type the exact name.');
+        modelHint.textContent = provider.local ? t`${provider.name} is running but has no models yet. Download one there first.` : t('We couldn\'t find any chat models there. Type the exact name.');
         return;
       }
       select.replaceChildren(h('option', { value: '' }, t`Choose one of ${models.length} models`), ...models.map(m => h('option', { value: m }, m)), h('option', { value: TYPE_IT }, t('Type the name myself…')));
       select.value = '';
       select.hidden = false;
       typed.hidden = true;
-      modelHint.textContent = t('Choose the model you want to test.');
+      modelHint.textContent = t('Which model do you want to test?');
     } catch (err) {
       if (mine === lookup) modelHint.textContent = t`The list could not be loaded. ${err.message}`;
     } finally {
@@ -94,17 +94,17 @@ export function connectForm({ allowLocal, prefix = 'm' }, onSaved) {
   url.addEventListener('change', clearModels);
 
   const form = h('form.card', { novalidate: true },
-    h('div.card-head', h('h2', t('New connection')), h('span.sub', t('Three steps, no files to edit'))),
+    h('div.card-head', h('h2', t('New connection')), h('span.sub', t('Three steps. No files to edit.'))),
     h('div.card-body.stack', { style: { gap: '20px' } },
       h('section', h('h3', t('1. Where does your model run?')), h('div.providers.mt-s', { role: 'group', 'aria-label': t('Provider') }, cards)),
-      h('section.stack', h('h3', t('2. Give access')), urlField, keyField),
+      h('section.stack', h('h3', t('2. Add your key')), urlField, keyField),
       h('section', h('h3', t('3. Choose the model')),
         h('div.grid.g2.mt-s',
           h('div.field', h('b', t('Model')), modelHint, select, typed, h('div.mt-s', load)),
-          h('label.field', { for: `${prefix}-label` }, t('Display name (optional)'), h('span.hint', t('How it appears in your results.')), label))),
+          h('label.field', { for: `${prefix}-label` }, t('Display name (optional)'), h('span.hint', t('This is the name you\'ll see in your results.')), label))),
       msg,
-      h('div', h('div.row', submit, h('span.small.muted', t('Sends one short question to check that it works.'))),
-        h('p.small.muted.mt-s', t('Your key is stored encrypted and never shown again. Tests use your own account with the provider, so its limits and prices apply. The Safety and Prompt injection tests send risky questions on purpose, so check that your provider allows this.')))));
+      h('div', h('div.row', submit, h('span.small.muted', t('We\'ll send one short question to make sure it works.'))),
+        h('p.small.muted.mt-s', t('Your key is encrypted and never shown again. Tests run on your own account with the provider, so its limits and prices apply. The Safety and Prompt injection tests send risky questions on purpose, so make sure your provider allows that.')))));
 
   form.addEventListener('submit', async e => {
     e.preventDefault();

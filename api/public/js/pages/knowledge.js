@@ -15,7 +15,7 @@ const toBase64 = file => new Promise((resolve, reject) => {
 export async function knowledgePage({ el }) {
   el.append(h('div.page-head',
     h('div', h('h1', t('Knowledge base')),
-      h('p.sub', t('Your own trusted documents. The hallucination check searches them when Wikipedia has no answer or cannot be reached, and cites the exact file and page.')))));
+      h('p.sub', t('Add documents you trust. When Wikipedia doesn\'t have the answer, we look here and tell you the exact file and page.')))));
 
   const list = h('div.card-body', h('div.skeleton'));
   const counts = h('span.sub');
@@ -43,7 +43,7 @@ export async function knowledgePage({ el }) {
                 refresh();
               },
             }, icon('trash'))))))))
-      : empty('database', t('No documents yet'), t('Upload a PDF or text file, or paste text, to start.')));
+      : empty('database', t('No documents yet'), t('Upload a PDF or text file, or paste some text.')));
   }
 
   // Upload: drop zone or file picker, several files at once.
@@ -53,7 +53,7 @@ export async function knowledgePage({ el }) {
     h('div.ico', icon('upload')),
     h('b', t('Drop files here or click to choose')),
     h('span.small.muted', t('PDF, TXT, Markdown, CSV, JSON or HTML · up to 10 MB each')),
-    h('span.tiny.muted', t('For Hindi documents, TXT or pasted text gives the cleanest results.')),
+    h('span.tiny.muted', t('For Hindi, a TXT file or pasted text works best.')),
     input);
   drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -78,8 +78,8 @@ export async function knowledgePage({ el }) {
 
   // Paste text as a document.
   const title = h('input', { type: 'text', id: 'kb-title', maxlength: 200, placeholder: t('e.g. Company leave policy 2026') });
-  const body = h('textarea', { id: 'kb-text', rows: 6, maxlength: 500000, placeholder: t('Paste reference text…') });
-  const save = h('button.btn.secondary', { type: 'submit' }, icon('file'), t('Save as document'));
+  const body = h('textarea', { id: 'kb-text', rows: 6, maxlength: 500000, placeholder: t('Paste your text here…') });
+  const save = h('button.btn.secondary', { type: 'submit' }, icon('file'), t('Save'));
   const pasteForm = h('form.stack', { style: { gap: '12px' } },
     h('label.field', { for: 'kb-title' }, t('Title'), title),
     h('label.field', { for: 'kb-text' }, t('Text'), body),
@@ -117,7 +117,7 @@ export async function knowledgePage({ el }) {
               h('span.row', { style: { gap: '6px' } }, icon('file'), h('b', p.title)),
               h('span.badge.outline', t`#${i + 1} · score ${p.score}`)),
             h('blockquote', p.snippet.length > 480 ? `${p.snippet.slice(0, 480)}…` : p.snippet)))
-        : [h('p.small.muted', r.passages ? t('No passage shares enough words with this text.') : t('Your knowledge base is empty.'))]));
+        : [h('p.small.muted', r.passages ? t('Nothing in your documents matches this.') : t('You haven\'t added any documents yet.'))]));
     } catch (err) {
       results.replaceChildren(alertBox('critical', null, err.message));
     } finally {
@@ -130,9 +130,9 @@ export async function knowledgePage({ el }) {
       h('div.card', h('div.card-head', h('h2', t('Upload files'))), h('div.card-body.stack', drop, status)),
       h('div.card', h('div.card-head', h('h2', t('Paste text'))), h('div.card-body', pasteForm))),
     docsCard,
-    h('div.card', h('div.card-head', h('h2', t('Test retrieval')), h('span.sub', t('The passages the judge would see for this claim'))),
+    h('div.card', h('div.card-head', h('h2', t('Try a search')), h('span.sub', t('This is what the judge would read for your claim'))),
       h('div.card-body.stack', searchForm, results)),
-    h('p.small.muted', t('Only extracted text is stored, never the original file. Documents are private to your account and stay until you delete them.'))));
+    h('p.small.muted', t('We save only the text, not the file itself. Only you can see your documents, and they stay until you delete them.'))));
 
   await refresh();
 }

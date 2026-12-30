@@ -142,7 +142,7 @@ export function when(d) {
 export const VERDICT = {
   SUPPORTED: { label: t('Supported'), kind: 'good', icon: 'check' },
   CONTRADICTED: { label: t('Contradicted'), kind: 'critical', icon: 'x' },
-  INSUFFICIENT_EVIDENCE: { label: t('Could not verify'), kind: 'warning', icon: 'help' },
+  INSUFFICIENT_EVIDENCE: { label: t('Couldn\'t verify'), kind: 'warning', icon: 'help' },
   NOT_CHECKABLE: { label: t('Not checkable'), kind: '', icon: 'minus' },
 };
 export const verdictBadge = v => {

@@ -6,7 +6,7 @@ import { connectForm } from '../connectForm.js';
 
 export async function modelsPage({ el }) {
   el.append(h('div.page-head', h('div', h('h1', t('Connect your own LLM')),
-    h('p.sub', t('Add any AI model, then run every test on it: maths, reasoning, ambiguity, cultural nuance, safety, bias and more. Only you can see and use the models you connect.')))));
+    h('p.sub', t('Bring any AI model and put it through every test. Only you can see and use the models you connect.')))));
 
   const listBody = h('div', h('div.card-body', h('div.skeleton')));
   let data = await api('/models');
@@ -17,7 +17,7 @@ export async function modelsPage({ el }) {
     await refresh();
   });
   el.append(h('div.stack', done, form,
-    h('div.card', h('div.card-head', h('h2', t('Models you can test'))), listBody)));
+    h('div.card', h('div.card-head', h('h2', t('Your models'))), listBody)));
   drawList();
 
   async function refresh() {
@@ -63,7 +63,7 @@ export async function modelsPage({ el }) {
 
   function connected(m) {
     return alertBox(m.warning ? 'warning' : 'good', t`${m.label} is connected`,
-      ts(m.warning) ?? h('span', t('We asked it one short question and it answered: '), h('q', m.reply)),
+      ts(m.warning) ?? h('span', t('We said hello with a short question, and it replied: '), h('q', m.reply)),
       h('div.row.mt-s',
         h('a.btn.sm', { href: `#/redteam?model=${encodeURIComponent(m.id)}` }, icon('play'), t('Start testing')),
         h('button.btn.secondary.sm', { type: 'button', onclick: () => { done.replaceChildren(); reset(); } }, t('Connect another'))));

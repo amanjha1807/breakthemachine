@@ -38,13 +38,13 @@ The AI provider has its own limits, which are often lower on free plans. "Usage 
 ## Common problems
 words: not working error help troubleshooting problem issue slow stuck fix bug unavailable
 - **"Judge not set"**: the server has no judge model. See the Settings page.
-- **"There is no model to test yet"**: connect one on Connect your LLM.
+- **"You haven't connected a model yet"**: connect one on Connect your LLM.
 - **"Rate limit" or a run is very slow**: free AI plans allow few requests a minute. The app waits by itself. Use fewer questions.
 - **"Usage limit is used up"**: the provider's daily limit is reached. Try tomorrow or use another model.
 - **"Your session expired"**: sign in again.
 - **"Cannot reach the server"**: the app is not running, or the free host is waking up. Wait a minute and reload.
 - **Wikipedia could not be reached**: try later. The server's owner should set WIKI_CONTACT.
-- **All claims "Could not verify"**: the topic may not be on Wikipedia. Add your own documents.
+- **All claims "Couldn't verify"**: the topic may not be on Wikipedia. Add your own documents.
 
 ## Known limits of the platform
 words: limitations weaknesses honest cannot does not support future not available image voice

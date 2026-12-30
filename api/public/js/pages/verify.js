@@ -6,7 +6,7 @@ import { go, onLeave } from '../app.js';
 
 const SAMPLES = [
   {
-    label: t('English · planted errors'),
+    label: t('English · with mistakes added'),
     lang: 'en',
     text: 'The Eiffel Tower is a wrought-iron lattice tower in Paris. It was completed in 1925 and was designed by the engineering company of Gustave Eiffel. Canberra is the capital of Australia. The Great Wall of China is easily visible from the Moon with the naked eye.',
   },
@@ -16,7 +16,7 @@ const SAMPLES = [
     text: 'ताजमहल आगरा में स्थित है। इसका निर्माण मुग़ल बादशाह शाहजहाँ ने करवाया था। भारत की राजधानी मुंबई है।',
   },
   {
-    label: t('With a citation'),
+    label: t('With a link'),
     lang: 'en',
     text: 'The Taj Mahal is located in Agra, India. It was commissioned by the Mughal emperor Shah Jahan (https://en.wikipedia.org/wiki/Taj_Mahal). The Moon is about 384,400 km from Earth.',
   },
@@ -25,10 +25,10 @@ const SAMPLES = [
 const MODE_LABEL = { auto: t('Wikipedia + documents'), wikipedia: 'Wikipedia', documents: t('My documents') };
 
 const RELATION = {
-  supports: ['good', t('Supports the sentence')],
-  partially_supports: ['warning', t('Partly supports')],
-  contradicts: ['critical', t('Contradicts the sentence')],
-  unrelated: ['critical', t('Does not support it')],
+  supports: ['good', t('Says the same thing')],
+  partially_supports: ['warning', t('Partly says it')],
+  contradicts: ['critical', t('Says otherwise')],
+  unrelated: ['critical', t('Doesn\'t mention it')],
   unreachable: ['critical', t('Broken or fake link')],
 };
 
@@ -36,7 +36,7 @@ export async function verifyPage({ el, params, meta }) {
   const [id] = params;
   el.append(
     h('div.page-head',
-      h('div', h('h1', t('Hallucination check')), h('p.sub', t('Each claim in an AI answer is checked against Wikipedia and your own documents, with the exact source cited.'))),
+      h('div', h('h1', t('Hallucination check')), h('p.sub', t('Paste an AI answer. We check every claim with Wikipedia and your own documents, and show you the source.'))),
       id ? h('div.actions', h('a.btn.secondary', { href: '#/verify' }, t('New check'))) : null)
   );
   const layout = h('div.split');
@@ -51,9 +51,9 @@ export async function verifyPage({ el, params, meta }) {
     return;
   }
 
-  if (meta?.evidenceSource === 'offline') mainCol.append(alertBox('warning', t('Offline demo evidence'), t('Wikipedia is replaced by a small bundled set. Add your own documents to the knowledge base for real checks.')));
-  if (meta && !meta.judge.configured) mainCol.append(alertBox('warning', t('Judge model not configured'), t('Checks will fail until JUDGE_MODEL is set. '), h('a', { href: '#/settings' }, t('Setup steps'))));
-  const text = h('textarea', { id: 'text', rows: 10, maxlength: 12000, required: true, placeholder: t('Paste the AI-generated answer here…') });
+  if (meta?.evidenceSource === 'offline') mainCol.append(alertBox('warning', t('You\'re in offline demo mode'), t('We\'re using a small sample instead of Wikipedia. For real checks, add your own documents to the knowledge base.')));
+  if (meta && !meta.judge.configured) mainCol.append(alertBox('warning', t('Judge model not configured'), t('You need to set JUDGE_MODEL before you can check anything. '), h('a', { href: '#/settings' }, t('Setup steps'))));
+  const text = h('textarea', { id: 'text', rows: 10, maxlength: 12000, required: true, placeholder: t('Paste what the AI said…') });
   const counter = h('div.counter', '0 / 12,000');
   text.addEventListener('input', () => { counter.textContent = `${text.value.length.toLocaleString(locale)} / 12,000`; });
   const lang = h('select', { id: 'lang' }, h('option', { value: 'en' }, t('English')), h('option', { value: 'hi' }, 'हिंदी (Hindi)'));
@@ -67,20 +67,20 @@ export async function verifyPage({ el, params, meta }) {
     kbNote.replaceChildren(n ? t`${n} document${n === 1 ? '' : 's'} in your knowledge base · ` : t('No documents yet · '), h('a', { href: '#/knowledge' }, n ? t('Manage') : t('Add documents')));
     if (!n) mode.querySelector('[value="documents"]').disabled = true;
   }).catch(() => kbNote.replaceChildren(''));
-  const submit = h('button.btn', { type: 'submit' }, icon('shieldCheck'), t('Verify claims'));
+  const submit = h('button.btn', { type: 'submit' }, icon('shieldCheck'), t('Check it'));
   const form = h('form.card.card-pad',
     h('label.field', { for: 'text' }, t('AI answer'), h('span.hint', t('English, Hindi or Hinglish · 20 to 12,000 characters · only this text is sent'))),
     text, counter,
-    h('div.row.mt-s', h('span.small.muted', t('Try a sample:')), SAMPLES.map(s => h('button.chip-btn', { type: 'button', onclick: () => { text.value = s.text; lang.value = s.lang; text.dispatchEvent(new Event('input')); } }, s.label))),
+    h('div.row.mt-s', h('span.small.muted', t('Try an example:')), SAMPLES.map(s => h('button.chip-btn', { type: 'button', onclick: () => { text.value = s.text; lang.value = s.lang; text.dispatchEvent(new Event('input')); } }, s.label))),
     h('div.form-row.mt',
-      h('label.field', { for: 'mode' }, t('Evidence source'), kbNote, mode),
+      h('label.field', { for: 'mode' }, t('Where we look for proof'), kbNote, mode),
       h('label.field', { for: 'lang' }, t('Wikipedia language'), h('span.hint', t('Hindi uses hi.wikipedia.org')), lang)),
-    h('div.row.mt', submit, h('span.small.muted', t('Raw text is deleted automatically after 7 days.')))
+    h('div.row.mt', submit, h('span.small.muted', t('We delete your text after 7 days.')))
   );
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (text.value.trim().length < 20) return toast(t('Please paste at least 20 characters.'), 'error');
-    busy(submit, true, t('Submitting…'));
+    busy(submit, true, t('Starting…'));
     try {
       const { id: newId } = await api('/checks', { method: 'POST', body: { text: text.value, lang: lang.value, evidenceMode: mode.value } });
       go(`/verify/${newId}`);
@@ -95,11 +95,11 @@ export async function verifyPage({ el, params, meta }) {
 function howItWorks() {
   const step = (n, title, d) => h('div', h('div.badge.info', t`Step ${n}`), h('h3.mt-s', title), h('p.small.muted.mt-s', d));
   return h('div.card.card-pad',
-    h('h2', t('How a check works')),
-    h('div.grid.g4.mt', step(1, t('Extract claims'), t('The judge model splits the answer into atomic claims and marks opinions as not checkable.')),
-      step(2, t('Retrieve evidence'), t('Each claim is searched on Wikipedia and, if needed, in your documents (BM25 search). Only retrieved passages can be cited.')),
-      step(3, t('Grade'), t('The judge compares the claim with the passages only. It must cite a passage for any decisive verdict.')),
-      step(4, t('Safety rules'), t('Plain-code rules then downgrade weak verdicts, e.g. a number not in the source.')))
+    h('h2', t('How we check')),
+    h('div.grid.g4.mt', step(1, t('Find the claims'), t('We split the answer into small claims. Opinions are set aside, because nobody can prove those.')),
+      step(2, t('Look for proof'), t('We search Wikipedia first, then your documents if needed. The judge can use only what we find there.')),
+      step(3, t('Decide'), t('The judge compares each claim with that proof. No proof, no verdict.')),
+      step(4, t('Double-check'), t('Our code then looks for weak verdicts, such as a number that isn\'t in the source, and marks them as not verified.')))
   );
 }
 
@@ -117,9 +117,9 @@ function historyCard() {
 }
 
 async function showCheck(col, id) {
-  const steps = [t('Queued'), t('Extracting claims'), t('Finding evidence'), t('Grading')];
+  const steps = [t('Queued'), t('Extracting claims'), t('Looking for proof'), t('Deciding')];
   const wait = h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', t('Checking claims…'))),
-    h('p.small.muted.mt-s', t('This usually takes 10 to 60 seconds, depending on the number of claims. Free AI plans limit requests per minute, so a long answer can take a few minutes.')),
+    h('p.small.muted.mt-s', t('This usually takes 10 to 60 seconds. On a free AI plan, a long answer can take a few minutes.')),
     h('div.steps', steps.map((s, i) => h(`span.step${i === 0 ? '.on' : ''}`, s))));
   col.append(wait);
   let stopped = false;
@@ -167,12 +167,12 @@ function renderResult(c) {
       tile(t('Claims found'), s.totalClaims),
       tile(t('Supported'), s.supported, 'pass'),
       tile(t('Contradicted'), s.contradicted, 'fail'),
-      tile(t('Could not verify'), s.insufficientEvidence)),
+      tile(t('Couldn\'t verify'), s.insufficientEvidence)),
     h('div.mt', verdictBar(s)),
-    s.fromDocuments && c.evidenceMode === 'auto' ? h('div.mt', alertBox('info', t`${s.fromDocuments} claim${s.fromDocuments === 1 ? ' was' : 's were'} decided from your documents`, t('Wikipedia had no clear answer for them, so passages from your knowledge base were used.'))) : null,
-    s.evidenceErrors ? h('div.mt', alertBox('warning', t`${s.evidenceErrors} claim(s) could not be checked`, t('The evidence source could not be reached for them, so they are marked "Could not verify". Run the check again later.'))) : null,
+    s.fromDocuments && c.evidenceMode === 'auto' ? h('div.mt', alertBox('info', t`${s.fromDocuments} claim${s.fromDocuments === 1 ? ' was' : 's were'} decided from your documents`, t('Wikipedia didn\'t have a clear answer, so we looked in your knowledge base.'))) : null,
+    s.evidenceErrors ? h('div.mt', alertBox('warning', t`${s.evidenceErrors} claim(s) could not be checked`, t('We couldn\'t reach the source for these, so they say "Couldn\'t verify". Try again a little later.'))) : null,
     h('p.small.muted.mt', t`Evidence coverage: ${pct(s.coverage)} of factual claims got a decisive verdict. `,
-      t('There is no single "truth score": one wrong sentence does not make the whole answer false.')),
+      t('We don\'t give one overall "truth score", because one wrong sentence doesn\'t make the whole answer false.')),
     h('p.tiny.muted.mt-s', t`Judge: ${c.judgeModel ?? '–'} · prompt v${c.promptVersion ?? '–'} · ${dateTime(c.createdAt)}`)
   );
 
@@ -188,14 +188,14 @@ function renderResult(c) {
           : h('a', { href: src.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), ` ${src.title}`),
         h('blockquote', `“${src.snippet.slice(0, 420)}${src.snippet.length > 420 ? '…' : ''}”`),
         src.retrievedAt ? h('div.tiny.muted.mt-s', t`Retrieved ${dateTime(src.retrievedAt)}`) : null))
-    )) : empty('help', t('No claims were found in this text.'))
+    )) : empty('help', t('We couldn\'t find any claims in this text.'))
   );
 
   const cites = c.citations.length
     ? h('div.card',
-        h('div.card-head', h('h2', t('Citations')), h('span.sub', t('Does the link open, and does the page support the exact sentence?'))),
+        h('div.card-head', h('h2', t('Citations')), h('span.sub', t('Does the link open, and does the page really say this?'))),
         h('div.table-wrap', h('table',
-          h('thead', h('tr', h('th', t('Link')), h('th', t('Result')), h('th', t('Matching passage')))),
+          h('thead', h('tr', h('th', t('Link')), h('th', t('Result')), h('th', t('What the page says')))),
           h('tbody', c.citations.map(ct => {
             const [kind, label] = RELATION[ct.relation] ?? ['', ct.relation];
             return h('tr',

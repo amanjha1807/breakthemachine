@@ -5,7 +5,7 @@ const API = 'http://localhost:8000';
 const LABELS = {
   SUPPORTED: 'Evidence supports · प्रमाण समर्थन करता है',
   CONTRADICTED: 'Evidence conflicts · प्रमाण विरोध करता है',
-  INSUFFICIENT_EVIDENCE: 'Could not verify · पुष्टि नहीं हो सकी',
+  INSUFFICIENT_EVIDENCE: 'Couldn\'t verify · पक्का नहीं हो सका',
   NOT_CHECKABLE: 'Not checkable · जाँच योग्य नहीं',
 };
 

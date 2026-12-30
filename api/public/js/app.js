@@ -64,7 +64,7 @@ const ROUTES = [
   [/^\/bias$/, ctx => redteamPage(ctx, 'bias'), t('Bias & fairness')],
   [/^\/runs\/([a-f0-9]{24})$/, runPage, t('Red-team run')],
   [/^\/compare$/, comparePage, t('Model comparison')],
-  [/^\/proof$/, proofPage, t('Benchmarks & reproduce')],
+  [/^\/proof$/, proofPage, t('Benchmarks & proof')],
   [/^\/settings$/, settingsPage, t('Setup & privacy')],
 ];
 
@@ -91,7 +91,7 @@ function buildShell() {
     )
   );
   const sidebar = h('aside.sidebar',
-    h('a.brand', { href: '#/' }, h('div.brand-mark', icon('logo')), h('div', h('div.brand-name', 'BreakTheMachine'), h('div.brand-sub', t('AI assurance platform')))),
+    h('a.brand', { href: '#/' }, h('div.brand-mark', icon('logo')), h('div', h('div.brand-name', 'BreakTheMachine'), h('div.brand-sub', t('Check AI before you trust it')))),
     nav,
     h('div.sidebar-foot',
       h('div.user', h('span.avatar', (session.email ?? '?').slice(0, 1).toUpperCase()), h('span', session.email ?? '')),
@@ -220,11 +220,11 @@ function authScreen(startMode = 'login') {
   const submit = h('button.btn.block', { type: 'submit' }, t('Sign in'));
   const switchBtn = h('button.btn.ghost.block', { type: 'button' }, t('New here? Create an account'));
   const heading = h('h2', t('Sign in'));
-  const sub = h('p.muted.mt-s', t('Welcome back. Sign in to your workspace.'));
+  const sub = h('p.muted.mt-s', t('Welcome back. Pick up where you left off.'));
   switchBtn.addEventListener('click', () => {
     mode = mode === 'login' ? 'register' : 'login';
     heading.textContent = mode === 'login' ? t('Sign in') : t('Create your account');
-    sub.textContent = mode === 'login' ? t('Welcome back. Sign in to your workspace.') : t('Start testing AI output in under a minute.');
+    sub.textContent = mode === 'login' ? t('Welcome back. Pick up where you left off.') : t('Your first check takes less than a minute.');
     submit.textContent = mode === 'login' ? t('Sign in') : t('Create account');
     switchBtn.textContent = mode === 'login' ? t('New here? Create an account') : t('Already have an account? Sign in');
     password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
@@ -265,28 +265,28 @@ function authScreen(startMode = 'login') {
         h('div.row', h('a.row', { href: '#/', style: { textDecoration: 'none', color: 'inherit' } }, h('div.brand-mark', icon('logo')), h('div.brand-name', 'BreakTheMachine')),
           h('div.auth-tools', languageSwitch(), h('a.back', { href: '#/' }, icon('arrow'), t('Back to home')))),
         h('div.box', form),
-        h('p.legal', t('Checks and code are deleted automatically after 7 days. Nothing is sent to an AI model until you press run.'))),
+        h('p.legal', t('Your checks and code are deleted after 7 days. Nothing goes to an AI model until you press run.'))),
       h('section.auth-hero',
-        h('div', h('div.eyebrow', t('AI assurance for teams shipping GenAI')),
-          h('h1', t('Verify what AI says. Audit what AI writes. Measure where it breaks.')),
-          h('p.lead.mt', t('Evidence-backed checks for AI answers, an autonomous security agent for AI-generated code, and reproducible red-team benchmarks for the models you deploy.'))),
+        h('div', h('div.eyebrow', t('For teams building with AI')),
+          h('h1', t('Is your AI right? Find out before your users do.')),
+          h('p.lead.mt', t('Fact-check its answers, scan the code it writes, and see which questions trip it up.'))),
         h('div.preview',
-          h('div.bar', h('i'), h('i'), h('i'), h('span', { style: { marginLeft: '8px' } }, t('Example report · payments-api'))),
+          h('div.bar', h('i'), h('i'), h('i'), h('span', { style: { marginLeft: '8px' } }, t('Sample report · payments-api'))),
           prow('critical', t('Critical'), t('SQL built from user input'), 'src/routes/search.js:18'),
-          prow('serious', t('High'), t('Route returns user data without authentication'), 'src/routes/users.js:5'),
+          prow('serious', t('High'), t('User data can be opened without signing in'), 'src/routes/users.js:5'),
           prow('warning', t('Medium'), t('Session token from Math.random()'), 'src/auth/login.js:13')),
         h('ul',
-          point('shieldCheck', t('Grounded verification'), t('Every claim checked against Wikipedia or your own documents, with the passage cited.')),
-          point('code', t('Security agent'), t('Traces user input to dangerous calls and proposes patches that are re-scanned.')),
-          point('target', t('Red-team suites'), t('Ten seeded suites across reasoning, safety, injection, bias, Indian languages and cultural nuance.')),
-          point('flask', t('Reproducible numbers'), t('95% confidence intervals, dataset fingerprints and offline replay.')))
+          point('shieldCheck', t('Answers with proof'), t('Every claim is checked against Wikipedia or your own files, and you see the exact lines.')),
+          point('code', t('Security agent'), t('Finds where user input can do damage, writes a fix, then scans again to be sure.')),
+          point('target', t('Ten tough tests'), t('Reasoning, safety, bias, hidden instructions, Indian languages and everyday Indian culture.')),
+          point('flask', t('Results you can recheck'), t('Replay any result offline and get the same numbers.')))
       )
     )
   );
 }
 
 setUnauthorizedHandler(() => {
-  toast(t('Your session expired. Please sign in again.'), 'error');
+  toast(t('You\'ve been signed out. Please sign in again.'), 'error');
   route();
 });
 window.addEventListener('hashchange', route);

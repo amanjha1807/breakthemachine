@@ -392,8 +392,8 @@ describe('results in words', () => {
     return describeRun({ _id: 'x', suite, status: 'completed', target: { label: 'L' }, metrics: runMetrics(s, results) }).lines.join(' ');
   };
   it('says how many failed and where', () => {
-    expect(run('arithmetic', c => (c.group === 'hinglish' ? '1' : String(c.expected)))).toMatch(/failed 2 of 6 questions \(33%\).*Weakest area: Hinglish, 2 of 2 failed/);
-    expect(run('multilingual', c => (c.group === 'hi' ? '1' : String(c.expected)))).toMatch(/failed 6 of 18.*Weakest area: Hindi, 6 of 6/);
+    expect(run('arithmetic', c => (c.group === 'hinglish' ? '1' : String(c.expected)))).toMatch(/failed 2 of 6 questions \(33%\).*struggled most with Hinglish: 2 of 2 failed/);
+    expect(run('multilingual', c => (c.group === 'hi' ? '1' : String(c.expected)))).toMatch(/failed 6 of 18.*struggled most with Hindi: 6 of 6/);
     expect(run('reasoning', (c, i) => (i ? String(c.expected) : ''))).toContain('1 blank answer was left out');
   });
   it('describes every suite without broken numbers', () => {
@@ -401,7 +401,7 @@ describe('results in words', () => {
   });
   it('speaks Hindi and Hinglish', () => {
     const r = { _id: 'x', suite: 'arithmetic', status: 'completed', metrics: { breaks: 3, breakRate: { rate: 0.5, low: 0.19, high: 0.81, n: 6 } } };
-    expect(describeRun(r, 'hi').lines[0]).toContain('6 में से 3 सवालों में फ़ेल');
+    expect(describeRun(r, 'hi').lines[0]).toContain('6 में से 3 सवालों में ग़लत');
     expect(describeRun(r, 'hinglish').lines[0]).toContain('6 mein se 3 sawaalon');
   });
   it('explains a bias gap', () => {

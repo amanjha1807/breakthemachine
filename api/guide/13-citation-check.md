@@ -24,10 +24,10 @@ The page must be public. Pages behind a login or a paywall, and pages that block
 
 ## Citation results
 words: verified partly supported unrelated unreachable contradicts broken meaning labels
-- **Verified source**: the page exists and supports the sentence.
-- **Partly supported**: the page is about the topic but does not confirm every detail, such as a number.
-- **Source contradicts the claim**: the page says something different.
-- **Source does not support the claim**: the page exists, but nothing in it backs up the sentence.
-- **Broken or fabricated source**: the link does not open a real page.
+- **The source checks out**: the page exists and supports the sentence.
+- **Partly backed up**: the page is about the topic but does not confirm every detail, such as a number.
+- **The source says otherwise**: the page says something different.
+- **The source doesn't back this up**: the page exists, but nothing in it backs up the sentence.
+- **Broken or made-up link**: the link does not open a real page.
 
 You also see the page title, the publication date if there is one, and the matching passage.

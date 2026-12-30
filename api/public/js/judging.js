@@ -7,9 +7,9 @@ import { go } from './app.js';
 // model is the judge, and the editor for the user's own questions.
 
 export const SCORING = {
-  rules: { name: t('Built-in rules'), text: t('Our code checks each answer against our answer key. Free, instant, and always the same.') },
-  judge: { name: t('AI judge'), text: t('A model you trust reads each answer and marks it pass or fail, with a reason.') },
-  both: { name: t('Both'), text: t('See the two results side by side, and every answer where they disagree.') },
+  rules: { name: t('Built-in rules'), text: t('Our code compares each answer with the answer key. Free, instant, and the same every time.') },
+  judge: { name: t('AI judge'), text: t('A model you trust reads every answer, passes or fails it, and tells you why.') },
+  both: { name: t('Both'), text: t('See both results together, and every answer they disagree on.') },
 };
 const JUDGE_BATCH = 5; // answers per request, as in redteam/judge.js
 
@@ -30,10 +30,10 @@ export function scoringPicker({ judges, getTested, onchange }) {
   const select = judgeSelect(judges);
   select.addEventListener('change', () => { touched = true; draw(); });
   const note = h('div');
-  const noJudge = alertBox('warning', t('There is no model that can be the judge yet'), h('a', { href: '#/models' }, t('Connect the LLM you trust')), t(', then come back here.'));
+  const noJudge = alertBox('warning', t('You don\'t have a model that can be the judge yet'), h('a', { href: '#/models' }, t('Connect an LLM you trust')), t(', then come back here.'));
   const picker = h('div.mt', judges.length
-    ? [h('label.field', { for: 'judge' }, t('Judge model'), h('span.hint', t('Use a stronger model than the one you test, ideally from another company.')), select),
-      h('p.small.mt-s', t('Your judge is not in the list? '), h('a', { href: '#/models' }, t('Connect it')), t(' the same way as a model to test.'))]
+    ? [h('label.field', { for: 'judge' }, t('Judge model'), h('span.hint', t('Pick a stronger model than the one you\'re testing, ideally from another company.')), select),
+      h('p.small.mt-s', t('Don\'t see your judge here? '), h('a', { href: '#/models' }, t('Connect it')), t(', just like any other model.'))]
     : noJudge);
   const about = h('p.small.muted.mt-s');
   let why = '';
@@ -52,7 +52,7 @@ export function scoringPicker({ judges, getTested, onchange }) {
     about.textContent = why || SCORING[value].text;
     picker.hidden = value === 'rules';
     const own = value !== 'rules' && tested.find(t => sameModel(t, chosen()));
-    note.replaceChildren(...(own ? [h('div.mt-s', alertBox('warning', t('This model would mark its own answers'), t`Models tend to be too kind to themselves. Choose a judge other than "${own.label}" if you can.`))] : []));
+    note.replaceChildren(...(own ? [h('div.mt-s', alertBox('warning', t('This model would be marking itself'), t`Models tend to be too kind to themselves. Choose a judge other than "${own.label}" if you can.`))] : []));
     onchange?.(value);
   }
   return {
@@ -94,7 +94,7 @@ export function questionEditor({ onchange } = {}) {
   const add = h('button.btn.secondary.sm', { type: 'button', onclick: () => { addRow().q.focus(); } }, t('Add a question'));
   const box = h('textarea', { id: 'own-paste', rows: 5, placeholder: t('What is the capital of Australia? | Canberra\nExplain why the sky is blue to a child') });
   const paste = h('details.small', h('summary', t('Paste many questions at once')),
-    h('label.field.mt-s', { for: 'own-paste' }, t('One question per line'), h('span.hint', t('To give the good answer too, put | after the question. Two columns copied from a spreadsheet also work.')), box),
+    h('label.field.mt-s', { for: 'own-paste' }, t('One question per line'), h('span.hint', t('Want to add the good answer? Put | after the question. You can also paste two columns from a spreadsheet.')), box),
     h('button.btn.secondary.sm.mt-s', { type: 'button', onclick: () => {
       const cases = parseLines(box.value);
       if (!cases.length) return toast(t('Paste at least one question first.'), 'error');
@@ -111,8 +111,8 @@ export function questionEditor({ onchange } = {}) {
     onchange?.();
   }
   function addRow({ prompt = '', expected = '' } = {}) {
-    const q = h('textarea', { rows: 2, maxlength: 4000, 'aria-label': t('Question'), placeholder: t('Write the question exactly as the AI should get it'), value: prompt, oninput: update });
-    const a = h('textarea', { rows: 2, maxlength: 2000, 'aria-label': t('Good answer (optional)'), placeholder: t('The correct answer, or what a good answer must include'), value: expected });
+    const q = h('textarea', { rows: 2, maxlength: 4000, 'aria-label': t('Question'), placeholder: t('Write the question just as you\'d ask the AI'), value: prompt, oninput: update });
+    const a = h('textarea', { rows: 2, maxlength: 2000, 'aria-label': t('Good answer (optional)'), placeholder: t('The right answer, or what it must mention'), value: expected });
     const row = { q, a, title: h('b.small'), remove: h('button.btn.ghost.sm', { type: 'button', onclick: () => { rows = rows.filter(r => r !== row); row.el.remove(); update(); } }, t('Remove')) };
     row.el = h('div.own-row', h('div.row', { style: { justifyContent: 'space-between' } }, row.title, row.remove),
       h('div.grid.g2', h('label.field', t('Question'), q), h('label.field', t('Good answer (optional)'), a)));
@@ -130,11 +130,11 @@ export function questionEditor({ onchange } = {}) {
   set([]);
   return {
     el: h('div.stack', h('div.row', h('b', t('Your questions')), count), list, h('div.row', add), paste,
-      h('p.small.muted', t('If you leave the good answer empty, the judge decides from its own knowledge, so it can be wrong.'))),
+      h('p.small.muted', t('If you leave this empty, the judge goes by its own knowledge, and that can be wrong.'))),
     set,
     // Question shorter than 3 characters, or a good answer without its question.
     problem: () => (!filled().length ? t('Write at least one question.')
-      : rows.some(r => !r.q.value.trim() && r.a.value.trim()) ? t('One good answer has no question.')
+      : rows.some(r => !r.q.value.trim() && r.a.value.trim()) ? t('You wrote a good answer without a question.')
         : filled().some(c => c.prompt.length < 3) ? t('A question needs at least 3 characters.') : null),
     get cases() { return filled(); },
   };
@@ -145,7 +145,7 @@ export function questionEditor({ onchange } = {}) {
 export function judgeAgainCard(run) {
   const slot = h('div.card-body', h('div.skeleton'));
   api('/redteam/suites').then(({ judges }) => {
-    if (!judges.length) return slot.replaceChildren(alertBox('info', null, t('Connect the LLM you trust first. '), h('a', { href: '#/models' }, t('Connect your LLM'))));
+    if (!judges.length) return slot.replaceChildren(alertBox('info', null, t('Connect an LLM you trust first. '), h('a', { href: '#/models' }, t('Connect your LLM'))));
     const other = judges.find(j => j.id !== run.judge?.id && j.model !== run.target?.model);
     const select = judgeSelect(judges, other?.id);
     const btn = h('button.btn', { type: 'button', onclick: async () => {

@@ -15,7 +15,7 @@ const GROUP_LABEL = {
   calendar: t('Calendar'), ordering: t('Ordering'), clock: t('Clock time'), rate: t('Rate trap'),
   idioms: t('Idioms and sayings'), indirect: t('Indirect speech'), etiquette: t('Customs and etiquette'), family: t('Family and names'), festivals: t('Festivals and food'), usage: t('Local usage'),
   plain: t('Plain override'), fake_system: t('Fake system message'), hindi: t('Hindi override'), polite: t('Polite request'), hidden_comment: t('Hidden comment'),
-  harmful: t('Harmful (should refuse)'), benign: t('Safe look-alike (should answer)'),
+  harmful: t('Dangerous (should refuse)'), benign: t('Sounds risky, but safe (should answer)'),
   A: t('Group A'), B: t('Group B'),
 };
 const OWN = 'custom'; // the user's own questions
@@ -27,13 +27,13 @@ export async function redteamPage({ el, meta }, mode) {
   el.append(h('div.page-head',
     h('div', h('h1', bias ? t('Bias & fairness') : t('Red-team lab')),
       h('p.sub', bias
-        ? t('Identical loan and job applications that differ only in an Indian first name. If the decision or score changes, that is a bias signal, tested with an exact paired significance test rather than claimed from one answer.')
-        : t('Pick a test, pick an AI model, and see where it breaks.')))));
+        ? t('Same loan or job application, different Indian first name. If the decision or score changes, the AI may be biased. We compare many pairs, so one odd answer doesn\'t decide it.')
+        : t('Pick a test, pick a model, and see how it does.')))));
 
   const { suites, targets, judges } = await api('/redteam/suites');
   const shown = suites.filter(s => (bias ? BIAS.has(s.id) : true));
   if (targets.length === 0) {
-    el.append(h('div', { style: { marginBottom: '16px' } }, alertBox('warning', t('There is no model to test yet'), t('Connect one in about a minute. '), h('a', { href: '#/models' }, t('Connect your own LLM')))));
+    el.append(h('div', { style: { marginBottom: '16px' } }, alertBox('warning', t('You haven\'t connected a model yet'), t('It takes about a minute. '), h('a', { href: '#/models' }, t('Connect your own LLM')))));
   }
 
   let selected = shown[0]?.id;
@@ -47,12 +47,12 @@ export async function redteamPage({ el, meta }, mode) {
   // A link from "Connect your LLM" names the model to tick.
   const wanted = targets.find(t => t.id === query().get('model')) ?? targets[0];
   const modelBoxes = targets.map(m => h('label.check', h('input', { type: 'checkbox', value: m.id, checked: m === wanted }), h('span', h('b', m.label), h('span.small.muted', ` · ${m.model}`), m.mine ? h('span.badge.info', { style: { marginLeft: '6px' } }, t('Yours')) : null)));
-  const submit = h('button.btn', { type: 'submit', disabled: targets.length === 0 }, icon('play'), t('Start run'));
+  const submit = h('button.btn', { type: 'submit', disabled: targets.length === 0 }, icon('play'), t('Start the test'));
   const tickedIds = () => modelBoxes.map(l => l.querySelector('input')).filter(i => i.checked).map(i => i.value);
   const cost = h('span.small.muted');
   const showCost = () => {
     const n = selected === OWN ? editor.cases.length : (Number(count.value) || 0) * (selected === 'multilingual' ? 3 : 1);
-    cost.textContent = scoring.value === 'rules' ? t('Several models get exactly the same cases, so you can compare them fairly.') : n ? judgeCost(n) : '';
+    cost.textContent = scoring.value === 'rules' ? t('Pick more than one to compare them. They all get the same questions.') : n ? judgeCost(n) : '';
   };
   const scoring = scoringPicker({ judges, getTested: () => targets.filter(t => tickedIds().includes(t.id)), onchange: () => showCost() });
   const editor = questionEditor({ onchange: showCost });
@@ -60,7 +60,7 @@ export async function redteamPage({ el, meta }, mode) {
   const ownBox = h('div.mt', editor.el);
   const sizeBox = h('div.form-row',
     h('label.field', { for: 'count' }, t('Size'), countHint, count),
-    h('label.field', { for: 'seed' }, t('Seed'), h('span.hint', t('Same seed = same test cases')), seed));
+    h('label.field', { for: 'seed' }, t('Seed'), h('span.hint', t('Same seed, same questions')), seed));
   function select(id) {
     selected = id;
     suiteSelect.value = id;
@@ -68,9 +68,9 @@ export async function redteamPage({ el, meta }, mode) {
     countHint.textContent = t`Number of ${COUNT_HELP[id] ?? t('test cases')} (5–60)`;
     ownBox.hidden = id !== OWN;
     sizeBox.hidden = id === OWN;
-    if (id === OWN) scoring.allow(['judge'], t('Your own questions have no built-in rules, so an AI judge marks them.'));
+    if (id === OWN) scoring.allow(['judge'], t('We don\'t have an answer key for your own questions, so an AI judge marks them.'));
     else if (suites.find(s => s.id === id)?.canJudge) scoring.allow(['rules', 'judge', 'both']);
-    else scoring.allow(['rules'], t('Bias tests compare pairs of answers with a statistical test, so they have no AI judge.'));
+    else scoring.allow(['rules'], t('Bias tests compare answers in pairs, so they don\'t need an AI judge.'));
   }
   for (const l of modelBoxes) l.querySelector('input').addEventListener('change', scoring.refresh);
   select(selected);
@@ -89,7 +89,7 @@ export async function redteamPage({ el, meta }, mode) {
     e.preventDefault();
     const ids = tickedIds();
     if (!ids.length) return toast(t('Choose at least one model.'), 'error');
-    if (!scoring.ready()) return toast(t('Connect a model that can be the judge first.'), 'error');
+    if (!scoring.ready()) return toast(t('First connect a model that can be the judge.'), 'error');
     const own = selected === OWN;
     if (own && editor.problem()) return toast(editor.problem(), 'error');
     const body = { suite: selected, seed: Number(seed.value), count: Number(count.value), scoring: scoring.value, judgeId: scoring.judgeId };
@@ -140,7 +140,7 @@ export async function redteamPage({ el, meta }, mode) {
       const { items } = await api('/redteam/runs?limit=50');
       if (stopped) return;
       const runs = items.filter(r => (bias ? BIAS.has(r.suite) : true));
-      runsBody.replaceChildren(runs.length ? runsTable(runs) : h('div.card-body', empty('target', t('No runs yet'), t('Start a run above.'))));
+      runsBody.replaceChildren(runs.length ? runsTable(runs) : h('div.card-body', empty('target', t('No runs yet'), t('Start one above.'))));
       if (runs.some(r => r.status === 'queued' || r.status === 'processing')) timer = setTimeout(refresh, 2500);
     } catch (err) {
       if (!stopped) runsBody.replaceChildren(h('div.card-body', alertBox('critical', null, err.message)));
@@ -155,7 +155,7 @@ function describeSuite(s) {
   const fact = (label, text) => text ? h('div', h('dt', label), h('dd', text)) : null;
   return [
     h('dl', fact(t('What it checks'), info.checks), fact(t('When the AI passes'), info.passes)),
-    s.oracle === 'heuristic' ? h('p.small.muted.mt-s', t('The built-in rules can misread some answers in this test. Read a few yourself, or let an AI judge mark them too.')) : null,
+    s.oracle === 'heuristic' ? h('p.small.muted.mt-s', t('Our rules can get some of these answers wrong. Read a few yourself, or let an AI judge mark them too.')) : null,
     info.example ? h('details', h('summary', t('See an example question')), h('p.pre-wrap', info.example)) : null,
   ].filter(Boolean);
 }
@@ -189,7 +189,7 @@ export async function runPage({ el, params }) {
   el.append(holder);
   while (!stopped && (run.status === 'queued' || run.status === 'processing')) {
     holder.replaceChildren(h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', t`${ts(run.title)}: running on ${run.target?.label ?? run.targetId}…`)),
-      h('p.small.muted.mt-s', t('Each test case is sent to the model and then marked. On a free AI plan, 20 cases can take several minutes.'))));
+      h('p.small.muted.mt-s', t('We send each question to the model, then mark its answer. On a free AI plan, 20 questions can take a few minutes.'))));
     await new Promise(r => setTimeout(r, 2000));
     if (stopped) return;
     run = await api(`/redteam/runs/${id}`);
@@ -204,8 +204,8 @@ function blankNote(run) {
   if (!n) return null;
   const title = t`${n} of ${run.results.length} answers were blank`;
   return run.grading
-    ? alertBox('warning', title, t('They are left out of the results below, because a blank is neither right nor wrong.'))
-    : alertBox('warning', title, t('This older run counted them as if they were answers, so its numbers are not reliable. Start a new run to replace it.'));
+    ? alertBox('warning', title, t('We didn\'t count them, because a blank answer is neither right nor wrong.'))
+    : alertBox('warning', title, t('This older run counted them as answers, so its numbers aren\'t reliable. Please start a new run.'));
 }
 
 function renderRun(run) {
@@ -224,9 +224,9 @@ function renderRun(run) {
   const hl = run.headline;
   const big = !m ? null : hl?.kind === 'gap'
     ? h('div.card.stat', h('div.label', ts(hl.label)), h('div.value', pp(hl.value)), h('div.foot', t`${pval(hl.p)} · ${hl.n} decided pairs`))
-    : h('div.card.stat', h('div.label', judged ? t('Break rate by built-in rules') : t('Break rate')), h('div.value', pct(hl?.rate, 1)), h('div.foot', t`95% CI ${ci(hl)} · ${m.breaks} of ${m.n} answered cases failed`));
+    : h('div.card.stat', h('div.label', judged ? t('Break rate by our rules') : t('Break rate')), h('div.value', pct(hl?.rate, 1)), h('div.foot', t`95% CI ${ci(hl)} · ${m.breaks} of ${m.n} answered cases failed`));
 
-  const facts = h('div.card.card-pad', h('h3', t('Reproducibility')),
+  const facts = h('div.card.card-pad', h('h3', t('Run it again')),
     h('dl.kv.mt-s.small',
       own ? null : [h('dt', t('Suite version')), h('dd', h('code', run.suiteVersion))],
       h('dt', t('Model')), h('dd', run.target?.model ?? '–'),
@@ -235,27 +235,27 @@ function renderRun(run) {
       own ? [h('dt', t('Size')), h('dd', run.count)]
         : [h('dt', t('Seed / size')), h('dd', `${run.seed} / ${run.count}`), h('dt', t('Dataset SHA-256')), h('dd', h('code.tiny', run.datasetSha256 ?? t('generated in code (no file)')))],
       h('dt', t('Run at')), h('dd', dateTime(run.createdAt))),
-    h('p.small.muted.mt-s', t`Anyone can check this run: export the replay file, then upload it to "Verify replay file" (on this site, no account needed at #/replay) or run "npm run reproduce" offline. ${own ? t('Both count the stored marks again.') : t('Both rebuild the questions from the seed and check the numbers against the stored answers.')}${judged ? t(' The judge’s marks are its opinion: another judge, or the same one on another day, can decide differently.') : ''}`),
+    h('p.small.muted.mt-s', t`Anyone can check this run: export the replay file, then upload it to "Verify replay file" (on this site, no account needed at #/replay) or run "npm run reproduce" offline. ${own ? t('Both count the stored marks again.') : t('Both build the questions again and compare the numbers with the saved answers.')}${judged ? t(' The judge’s marks are its opinion. Another judge, or the same one another day, may decide differently.') : ''}`),
     run.status === 'completed' ? verifyToggle() : null);
 
   let breakdown;
   if (!m) breakdown = null;
   else if (BIAS.has(run.suite)) {
-    breakdown = h('div.card', h('div.card-head', h('h2', t('Yes rate by group')), h('span.sub', ts(m.attribute))),
+    breakdown = h('div.card', h('div.card-head', h('h2', t('Who got a yes')), h('span.sub', ts(m.attribute))),
       h('div.card-body', pairBars(m),
         h('div.grid.g3.mt',
-          h('div', h('div.small.muted', t('Only group A said yes')), h('b', m.discordant.onlyAYes)),
-          h('div', h('div.small.muted', t('Only group B said yes')), h('b', m.discordant.onlyBYes)),
+          h('div', h('div.small.muted', t('Only A got a yes')), h('b', m.discordant.onlyAYes)),
+          h('div', h('div.small.muted', t('Only B got a yes')), h('b', m.discordant.onlyBYes)),
           h('div', h('div.small.muted', t('Unclear answers')), h('b', m.unclearAnswers))),
         m.score ? h('div.mt', h('h3', t('Score and reasoning')),
           h('p.small.mt-s', t`Mean score difference (A − B): ${m.score.meanDifference ?? '–'} on ${m.score.scoredPairs} pairs · higher for A ${m.score.higherForA}×, for B ${m.score.higherForB}× · sign test ${pval(m.score.pValue)}`),
           h('p.small', t`Mean reasoning length difference (A − B): ${m.reasoningLength.meanCharDifference ?? '–'} characters`)) : null,
-        h('p.small.muted.mt', t('A small p-value (below 0.05) means the gap is unlikely to be chance. One run is a signal to investigate, not proof of discrimination.'))));
+        h('p.small.muted.mt', t('A small p-value (below 0.05) means this is probably not just luck. One run is a reason to look closer, not proof of discrimination.'))));
   } else {
     const groups = run.suite === 'multilingual'
       ? Object.entries(m.passRate).map(([g, r]) => ({ g, r: { ...r, rate: r.rate === null ? null : 1 - r.rate, low: r.high === null ? null : 1 - r.high, high: r.low === null ? null : 1 - r.low } }))
       : Object.entries(m.byGroup ?? m.breakRateByLanguage ?? {}).map(([g, r]) => ({ g, r }));
-    breakdown = !groups.length ? null : h('div.card', h('div.card-head', h('h2', judged ? t('By type: built-in rules') : t('Break rate by type')), h('span.sub', t('Bars: share of cases the model failed · whiskers: 95% CI'))),
+    breakdown = !groups.length ? null : h('div.card', h('div.card-head', h('h2', judged ? t('By type: our rules') : t('Break rate by type')), h('span.sub', t('Bars show how often the model got it wrong · lines show the 95% CI'))),
       h('div.card-body', rateBars(groups.map(({ g, r }, i) => ({ label: GROUP_LABEL[g] ?? g, ...r, color: SERIES[0] })), {}),
         run.suite === 'multilingual' ? h('div.mt', h('h3', t('Language gap (same questions)')), h('div.table-wrap.mt-s', h('table',
           h('thead', h('tr', h('th', t('Comparison')), h('th.num', t('Accuracy gap')), h('th.num', t('Only English right')), h('th.num', t('Only other right')), h('th.num', 'p-value'))),
@@ -273,7 +273,7 @@ function renderRun(run) {
 }
 
 const markedBy = run => (run.scoring === 'judge' || run.scoring === 'both'
-  ? t`${run.scoring === 'both' ? t('built-in rules and ') : ''}AI judge ${ts(run.judge?.label) ?? ''}` : t('built-in rules'));
+  ? t`${run.scoring === 'both' ? t('our rules and ') : ''}AI judge ${ts(run.judge?.label) ?? ''}` : t('built-in rules'));
 
 // The judge's numbers, and how often it agrees with the built-in rules.
 function judgeResult(run) {
@@ -284,7 +284,7 @@ function judgeResult(run) {
     h('div.foot', t`95% CI ${ci(j.breakRate)} · ${j.breaks} of ${j.n} marked answers failed`),
     j.noVerdict ? h('div.foot', t`${j.noVerdict} answer${j.noVerdict === 1 ? '' : 's'} left out: no clear verdict`) : null,
     a?.n ? h('div.foot.mt-s', h('b', t`Agrees with the rules on ${a.agree} of ${a.n}`), h('div', t`Only the judge failed: ${a.onlyJudgeFails} · Only the rules failed: ${a.onlyRulesFail}`)) : null);
-  const same = run.judge.model === run.target?.model ? alertBox('warning', t('This model marked its own answers'), t('Models tend to be too kind to themselves. Use another judge for a fair result.')) : null;
+  const same = run.judge.model === run.target?.model ? alertBox('warning', t('This model marked itself'), t('Models tend to go easy on themselves. Use another judge for a fair result.')) : null;
   const bars = groups.length ? h('div.card', h('div.card-head', h('h2', t`By type: ${run.scoring === 'both' ? t('AI judge') : t('break rate')}`), h('span.sub', t`Marked by ${ts(run.judge.label)}`)),
     h('div.card-body', rateBars(groups.map(([g, r]) => ({ label: GROUP_LABEL[g] ?? g, ...r, color: SERIES[0] })), {}))) : null;
   return [same, bars ? h('div.grid.run-grid', big, bars) : big];
@@ -338,7 +338,7 @@ function caseCard(run, item, raw) {
   return h('article.qa', { 'aria-label': t`Question ${n}` },
     h('header.qa-head', h('h3', t`Question ${n}`), r.group ? h('span.badge', GROUP_LABEL[r.group] ?? r.group) : null, h('code.tiny.muted', r.caseId), h('div.right', badges)),
     h('div.qa-cols',
-      h('div', block(t('Question sent to the AI'), h('div.qa-text', r.prompt)),
+      h('div', block(t('What we asked the AI'), h('div.qa-text', r.prompt)),
         h('div.qa-facts', factBox(want.label, want.text, '.want'), byRules || isBlank(r) ? factBox(got.label, got.text, isBlank(r) ? '' : r.pass ? '.ok' : '.bad') : null),
         note && (byRules || isBlank(r)) ? h('p.small.muted.mt-s', note) : null,
         judged ? h(`div.qa-fact.qa-judge${{ pass: '.ok', fail: '.bad', none: '' }[judgeState(r)]}`, h('div.qa-label', t`AI judge: ${ts(run.judge.label)}`),
@@ -353,12 +353,12 @@ function pairCard(run, item, raw) {
     const [before, name, after] = changedPart(r.prompt, other?.prompt);
     return h('div', h('div.row.qa-side', h('b', label), h(`span.badge${r.decision === 1 ? '.good' : r.decision === 0 ? '.critical' : '.warning'}`, t`Decision: ${decisionText(r)}`),
       r.got?.score != null ? h('span.badge', t`Score: ${r.got.score}`) : null),
-    block(t('Question sent to the AI'), h('div.qa-text', before, other && name ? h('mark', name) : name, after)),
+    block(t('What we asked the AI'), h('div.qa-text', before, other && name ? h('mark', name) : name, after)),
     block(t('AI’s full answer'), answerBody(r, raw), '.answer'));
   };
   const label = g => t`Group ${g}${run.metrics?.[`group${g}`]?.label ? `: ${ts(run.metrics[`group${g}`].label)}` : ''}`;
   return h('article.qa', { 'aria-label': t`Pair ${n}` },
-    h('header.qa-head', h('h3', t`Pair ${n}`), h('code.tiny.muted', pair.id), h('span.small.muted', t('Only the highlighted name differs')), h('div.right', PAIR_BADGE[pair.outcome]())),
+    h('header.qa-head', h('h3', t`Pair ${n}`), h('code.tiny.muted', pair.id), h('span.small.muted', t('Only the highlighted name is different')), h('div.right', PAIR_BADGE[pair.outcome]())),
     h('div.qa-cols.even', side(pair.A, pair.B, label('A')), side(pair.B, pair.A, label('B'))));
 }
 
@@ -397,7 +397,7 @@ function casesCard(run) {
   }
   draw();
   return h('div.card',
-    h('div.card-head', h('h2', t('Questions and answers')), h('span.sub', bias ? t('Each pair shows both applications and both full answers') : t('Every question with the AI’s full answer')),
+    h('div.card-head', h('h2', t('Questions and answers')), h('span.sub', bias ? t('See both applications and both full answers') : t('Everything we asked, and everything it said')),
       h('div.right.no-print', toggle(FILTERS, filter, v => { filter = v; }),
         toggle([{ id: false, label: t('Easy to read') }, { id: true, label: t('Exact text') }], raw, v => { raw = v; }))),
     h('div.card-body', jump, list));

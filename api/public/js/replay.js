@@ -15,7 +15,7 @@ export function replayVerifier() {
     ondrop: e => { e.preventDefault(); zone.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) check(f); } },
     h('div.ico', icon('upload')),
     h('b', t('Drop a replay file here or click to choose')),
-    h('div.small.muted.mt-s', t('The .json file from "Export replay file". Checked on the server, nothing is stored and no AI model is called.')),
+    h('div.small.muted.mt-s', t('Use the .json file from "Export replay file". Nothing is saved and no AI model is called.')),
     input);
 
   async function check(file) {
@@ -53,12 +53,12 @@ function result(ok, name, r) {
   return h(`div.replay-res.${ok ? 'ok' : 'bad'}`,
     h('div.replay-verdict', h('span.rv-ico', icon(ok ? 'shieldCheck' : 'alert')),
       h('div', h('div.rv-title', ok ? 'REPRODUCED' : 'MISMATCH'),
-        h('div.small', ok ? (r.judge ? t('Every published number matches the stored answers and marks. The AI judge’s marks are its opinion: they were counted again, not judged again.') : t('Every published number matches a fresh re-grade of the stored answers.')) : t('This file does not reproduce. See what differs below.')))),
+        h('div.small', ok ? (r.judge ? t('All the numbers match the saved answers and marks. An AI judge\'s marks are its opinion, so we counted them again but did not judge again.') : t('We marked the saved answers again and got the same numbers.')) : t('The numbers don\'t match. See what\'s different below.')))),
     h('div.small.muted.mt-s', name),
     r.run ? h('div.replay-checks.mt',
-      row(c.prompts, t('Same questions'), t('The seed regenerates exactly the questions in the file')),
-      row(c.dataset, t('Same dataset'), t('Dataset fingerprint (SHA-256) is unchanged')),
-      row(c.metrics, t('Same numbers'), r.judge ? t('Counting the stored marks again gives the published break rate') : t('Re-grading the stored answers gives the published break rate'))) : null,
+      row(c.prompts, t('Same questions'), t('The seed gives the same questions as in the file')),
+      row(c.dataset, t('Same dataset'), t('The dataset has not changed (SHA-256)')),
+      row(c.metrics, t('Same numbers'), r.judge ? t('Counting the marks again gives the same break rate') : t('Marking the answers again gives the same break rate'))) : null,
     info.length ? h('dl.kv.mt', ...info.flatMap(([k, v]) => [h('dt', k), h('dd', v)])) : null,
     r.problems?.length ? h('ul.replay-problems.mt', r.problems.map(p => h('li', ts(p)))) : null);
 }

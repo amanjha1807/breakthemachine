@@ -112,7 +112,7 @@ export function verdictBar(summary) {
   const parts = [
     [t('Supported'), summary.supported, 'var(--good)'],
     [t('Contradicted'), summary.contradicted, 'var(--critical)'],
-    [t('Could not verify'), summary.insufficientEvidence, 'var(--warning)'],
+    [t('Couldn\'t verify'), summary.insufficientEvidence, 'var(--warning)'],
     [t('Not checkable'), summary.totalClaims - summary.factual, 'var(--border-strong)'],
   ].filter(p => p[1] > 0);
   const total = parts.reduce((a, p) => a + p[1], 0) || 1;

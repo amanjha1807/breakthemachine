@@ -33,7 +33,7 @@ Hallucinations are hard to notice because the AI writes them as confidently as t
 words: claim meaning evidence source verdict supported contradicted define fact check terms
 - A **claim** is one single fact from a text. "The Taj Mahal is in Agra and was built by Shah Jahan" holds two claims.
 - **Evidence** is a passage from a source, such as Wikipedia or your own document, that talks about the claim.
-- A **verdict** is the decision about the claim: **Supported**, **Contradicted**, **Could not verify**, or **Not checkable** for opinions and predictions.
+- A **verdict** is the decision about the claim: **Supported**, **Contradicted**, **Couldn't verify**, or **Not checkable** for opinions and predictions.
 
 ## RAG, passages and BM25
 words: retrieval augmented generation chunk chunking vector embeddings search index knowledge define

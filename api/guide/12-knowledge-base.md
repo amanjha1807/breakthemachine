@@ -15,7 +15,7 @@ It is separate from the AI guide's own knowledge. The guide does not read your d
 words: upload pdf txt file size format paste text delete document how to add supported formats csv json html
 1. Open **Knowledge base**.
 2. Drop files into the box, or paste text and give it a title.
-3. Use **Test retrieval** to type a claim and see which passages would be found.
+3. Use **Try a search** to type a claim and see which passages would be found.
 4. On **Hallucination check**, choose "Wikipedia, then my documents" or "My documents only".
 
 Allowed files: PDF, TXT, Markdown, CSV, TSV, JSON, JSONL and HTML. Up to 10 MB each and 50 documents per account.

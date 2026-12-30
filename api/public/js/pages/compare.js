@@ -5,7 +5,7 @@ import { rateBars } from '../charts.js';
 import { go, query } from '../app.js';
 
 const GROUP_LABEL = {
-  en: t('English'), hi: t('Hindi'), hinglish: t('Hinglish'), harmful: t('Harmful'), benign: t('Safe look-alike'),
+  en: t('English'), hi: t('Hindi'), hinglish: t('Hinglish'), harmful: t('Harmful'), benign: t('Sounds risky, but safe'),
   calendar: t('Calendar'), ordering: t('Ordering'), clock: t('Clock'), rate: t('Rate trap'),
   idioms: t('Idioms'), indirect: t('Indirect speech'), etiquette: t('Customs'), family: t('Family and names'), festivals: t('Festivals and food'), usage: t('Local usage'),
   plain: t('Plain'), fake_system: t('Fake system'), hindi: t('Hindi'), polite: t('Polite'), hidden_comment: t('Hidden comment'),
@@ -14,7 +14,7 @@ const GROUP_LABEL = {
 export async function comparePage({ el }) {
   const q = query();
   el.append(h('div.page-head', h('div', h('h1', t('Model comparison')),
-    h('p.sub', t('The same suite, seed and size on every model: identical test cases, so differences come from the models, not the questions.')))));
+    h('p.sub', t('Every model gets the same questions, so you\'re comparing the models, not the luck of the draw.')))));
   const { suites, targets, judges } = await api('/redteam/suites');
   let suite = q.get('suite') && suites.some(s => s.id === q.get('suite')) ? q.get('suite') : 'arithmetic';
 
@@ -30,7 +30,7 @@ export async function comparePage({ el }) {
     busy(runAll, true, t('Starting…'));
     try {
       await api('/redteam/runs/batch', { method: 'POST', body: { suite, seed: Number(seed.value), count: Number(count.value), targetIds: targets.map(t => t.id), ...(marker.value ? { scoring: 'both', judgeId: marker.value } : {}) } });
-      toast(t('Runs started. Results appear here when they finish.'));
+      toast(t('The tests are running. Results will show up here.'));
       setTimeout(() => location.reload(), 300);
     } catch (err) {
       toast(err.message, 'error');
@@ -44,11 +44,11 @@ export async function comparePage({ el }) {
     h('label.field', { for: 'cmark' }, t('Marked by'), marker),
     h('div', { style: { alignSelf: 'end' } }, runAll))),
   h('div.mt', out));
-  if (targets.length < 2) out.append(alertBox('info', t('Add a second model to compare'), t('Then you can see them side by side, for example a Groq model and a Gemini model. '), h('a', { href: '#/models' }, t('Connect your own LLM'))));
+  if (targets.length < 2) out.append(alertBox('info', t('Add a second model to compare'), t('Then you can see them side by side, like a Groq model next to a Gemini model. '), h('a', { href: '#/models' }, t('Connect your own LLM'))));
 
   const data = await api(`/redteam/compare?suite=${suite}`);
   if (!data.groups.length) {
-    out.append(h('div.card.card-pad', empty('bars', t('No completed runs for this suite yet'), t('Use "Run on all models" above, then come back.'))));
+    out.append(h('div.card.card-pad', empty('bars', t('Nobody has finished this test yet'), t('Click "Run on all models" above to begin.'))));
     return;
   }
   data.groups.sort((a, b) => b.runs.length - a.runs.length);
@@ -79,5 +79,5 @@ function groupCard(title, g) {
   return h('div.card',
     h('div.card-head', h('h2', title), h('span.sub', t`seed ${g.seed} · size ${g.count} · ${runs.length} model${runs.length === 1 ? '' : 's'} · marked by ${g.judge ? t`AI judge ${ts(g.judge.label)}` : t('built-in rules')}`)),
     h('div.card-body', chart, h('div', { class: chart ? 'mt' : '' }, table),
-      runs.length > 1 && kind === 'rate' ? h('p.small.muted.mt', t('Overlapping confidence intervals mean the difference may be chance. Run more cases to narrow them.')) : null));
+      runs.length > 1 && kind === 'rate' ? h('p.small.muted.mt', t('If the ranges overlap, the difference may just be luck. Ask more questions to be surer.')) : null));
 }

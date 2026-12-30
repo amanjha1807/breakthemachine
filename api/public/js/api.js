@@ -29,12 +29,12 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
   try {
     res = await fetch(`/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError(t('Cannot reach the server. Is it running?'), 0);
+    throw new ApiError(t('Can\'t reach the server. Is it running?'), 0);
   }
   if (res.status === 401 && session.token) {
     session.clear();
     onUnauthorized();
-    throw new ApiError(t('Your session expired. Please sign in again.'), 401);
+    throw new ApiError(t('You\'ve been signed out. Please sign in again.'), 401);
   }
   if (raw) return res;
   if (res.status === 204) return null;

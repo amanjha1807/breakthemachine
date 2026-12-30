@@ -6,7 +6,7 @@ export async function guidePage({ el }) {
   const chat = guideChat();
   el.append(
     h('div.page-head', h('div', h('h1', t('AI guide')),
-      h('p.sub', t('Ask what anything here means, which test fits your AI, or how to read a result. Tell it to run a test, and it starts after you approve. In English, Hindi or Hinglish.')))),
+      h('p.sub', t('Not sure what something means, or which test to run? Just ask. You can also tell it to run a test, and it will check with you first. English, Hindi or Hinglish, all fine.')))),
     h('div.card.guide-page', chat.el));
   await chat.load();
 }

@@ -17,27 +17,27 @@ words: steps how to verify text paste check facts use kaise check kare
 2. Paste the AI answer, 20 to 12,000 characters, in English, Hindi or Hinglish. You can also click a sample.
 3. Choose the **evidence source**: Wikipedia then my documents (default), Wikipedia only, or my documents only.
 4. Choose the **Wikipedia language**, English or Hindi.
-5. Click **Verify claims**. It usually takes 10 to 60 seconds, and longer on a free AI plan.
+5. Click **Check it**. It usually takes 10 to 60 seconds, and longer on a free AI plan.
 
 You can print the report, save it as PDF, download it as JSON or delete it.
 
 If the text contains links, up to 5 of them are checked too.
 
-## Supported, Contradicted, Could not verify
+## Supported, Contradicted, Couldn't verify
 words: could not verify mean verdict meaning label result insufficient evidence not checkable correct fact
 - **Supported**: a source says the same.
 - **Contradicted**: a source clearly says something else. The correct fact is shown when the source states it.
-- **Could not verify**: no source was found that proves or disproves it. This does not mean that it is false.
+- **Couldn't verify**: no source was found that proves or disproves it. This does not mean that it is false.
 - **Not checkable**: an opinion, a prediction or something too vague, such as "Paris is the most beautiful city".
 
 There is no single truth score on purpose: one wrong sentence does not make a whole answer false. "Evidence coverage" shows how many facts got a clear verdict.
 
 ## How the Hallucination check works
 words: pipeline technical steps extract claims retrieve evidence wikipedia grade rules architecture internally
-1. **Extract claims**: the judge model splits the text into single facts and marks opinions as not checkable.
-2. **Find evidence**: the app looks up the Wikipedia article about each claim's subject, searches for related articles, and searches your documents if needed.
-3. **Grade**: the judge model compares the claim with those passages only, not with its own memory. It must name the passage it used.
-4. **Safety rules**: plain code then checks the verdict and can only make it more careful. For example, "Supported" becomes "Could not verify" if a number in the claim is not in the source.
+1. **Find the claims**: the judge model splits the text into single facts and marks opinions as not checkable.
+2. **Look for proof**: the app looks up the Wikipedia article about each claim's subject, searches for related articles, and searches your documents if needed.
+3. **Decide**: the judge model compares the claim with those passages only, not with its own memory. It must name the passage it used.
+4. **Double-check**: plain code then checks the verdict and can only make it more careful. For example, "Supported" becomes "Couldn't verify" if a number in the claim is not in the source.
 
 The correct fact is shown only if the cited source really contains it. So the app does not invent corrections.
 
