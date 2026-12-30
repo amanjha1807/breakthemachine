@@ -1,4 +1,5 @@
 import { suiteTitle } from '../redteam/scoring.js';
+import { adviceFor } from './advice.js';
 import { term, words } from './language.js';
 
 // Says what a run found, in plain words. Written by code from the stored numbers,
@@ -54,5 +55,11 @@ export function describeRun(run, lang = 'en') {
   if (run.judgeMetrics) lines.push(...rateLines(run.judgeMetrics, lang, run.metrics ? t.judgeSays : ''));
   const blank = run.metrics?.noAnswer ?? run.judgeMetrics?.noAnswer ?? 0;
   if (blank) lines.push(t.blank(blank));
-  return { ...base, lines };
+  return { ...base, lines, advice: adviceFor(run, lang) };
 }
+
+// The same as Markdown, for an answer without AI.
+export const adviceText = ({ title, model, lines, advice }) => [
+  `**${title} · ${model}**`, ...lines,
+  ...(advice?.needed ? [`**${advice.title}**`, ...(advice.first ? [advice.first] : []), advice.tips.map(x => `- ${x}`).join('\n')] : []), ...(advice?.notes ?? []),
+].join('\n\n');

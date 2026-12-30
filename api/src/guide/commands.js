@@ -60,6 +60,9 @@ export function modelsIn(text, targets) {
   return after ? [after] : [];
 }
 
+// "My LLM scored low in maths, how can I improve it?"
+export const wantsAdvice = text => /\b(?:improv\w*|better|fix\w*|increase|raise|boost|low(?:er)?|poor\w*|bad(?:ly)?|weak\w*|fail\w*|suggest\w*|recommend\w*|feedback|advice|tell me more about)\b/i.test(text);
+
 const QUESTION = /^\s*(?:how|what|why|which|when|where|who|does|do i|is|are|explain|describe|tell me (?:about|how|what)|can i|should i)\b|\b(?:kya|kaise|kyon|kyun|kaun)\b|क्या|कैसे|क्यों/i;
 export const isQuestion = text => QUESTION.test(text);
 

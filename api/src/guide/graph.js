@@ -1,13 +1,13 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { SUITES } from '../redteam/suites/index.js';
 import { canJudge } from '../redteam/judge.js';
-import { isConnect, isNo, isOtherModel, isQuestion, isYes, matchModels, modelsIn, suiteName, understand } from './commands.js';
-import { buildPrompt, readDecision, readTranslation, translatePrompt } from './prompt.js';
-import { ownWords, reply as button, words } from './language.js';
+import { isConnect, isNo, isOtherModel, isQuestion, isYes, matchModels, modelsIn, suiteName, suitesIn, understand, wantsAdvice } from './commands.js';
+import { buildPrompt, readDecision, readRewrite, readTranslation, rewritePrompt, translatePrompt } from './prompt.js';
+import { languageOf, ownWords, reply as button, words, wrongLanguage } from './language.js';
 
 // The AI guide as a LangGraph workflow. One message goes through it once:
 //
-//   START ─► translate (Hindi and Hinglish to English)
+//   START ─► translate (finds the language; Hindi and Hinglish to English)
 //          ┌─ (the person approves, or picks a model) ───────────► plan ─┬─► run ─► END
 //          ├─ (wants to connect a model) ─► connect ─► END         ▲     └─► END (asks for approval)
 //          └─► search ─► decide ─┬─► answer ─► END                 │
@@ -32,7 +32,7 @@ const State = Annotation.Root({
   // Given at the start.
   userId: last(),
   message: last(),
-  lang: Annotation({ reducer: (_, b) => b, default: () => 'en' }), // language of the replies
+  lang: Annotation({ reducer: (_, b) => b, default: () => 'en' }), // language of the replies: first the one of the chat, then the one of the message
   history: last(), // earlier messages: [{ role, text }]
   picked: last(), // id of the model the person has just connected in the chat
   pending: last(), // the test that waits for approval: { request, need: 'model' or 'confirm', title, options, connect }
@@ -42,6 +42,7 @@ const State = Annotation.Root({
   english: last(), // the message in English
   notes: last(),
   decision: last(),
+  latest: last(), // the person's latest results, when they ask for advice
   problem: last(), // why the AI was not used
   plan: last(),
   reply: last(), // { text, sources, runs, options }
@@ -59,7 +60,8 @@ const namesModel = (text, targets) => {
 // How many requests one run sends to the tested model.
 const requestsFor = (suite, { seed, count }) => SUITES[suite].build({ seed, count }).cases.length;
 
-// deps: { index, ask(prompt) or null, judges(), runsLeft(), start(jobs, targetIds), recentRuns(suites) }
+// deps: { index, ask(prompt) or null, judges(), runsLeft(), start(jobs, targetIds), recentRuns(suites),
+//         results(): the person's latest results, described: [{ suite, failed, text, tips }] }
 // They come from routes/guide.js, and from the tests.
 export function buildGuide(deps) {
   const howTo = () => ({ sources: [source({ section: deps.index.get('connect-your-llm-how-to-connect-a-model-step-by-step') })] });
@@ -71,15 +73,19 @@ export function buildGuide(deps) {
   };
 
   // ---------- translate: everything after this works on English ----------
-  async function translate({ message, lang, history, pending, targets }) {
+  async function translate({ message, lang: chatLang, history, pending, picked, targets }) {
     const own = ownWords(message) ?? message;
+    // The person's language is the one they just wrote in. A model's name, "ok" or
+    // a click goes on in the language of the question it answers.
+    const reply = pending && (picked || isYes(message) || isNo(message) || namesModel(message, targets));
+    const lang = (picked || (reply && languageOf(message) !== 'hi') ? pending?.lang : languageOf(message)) ?? chatLang;
     // Suggested replies, a yes or no, and names of models are understood as they are.
     const clear = lang === 'en' || own !== message || isYes(message) || isNo(message) || (pending && matchModels([message], targets).chosen.length);
-    if (clear || !deps.ask) return { own, english: own };
+    if (clear || !deps.ask) return { lang, own, english: own };
     try {
-      return { own, english: readTranslation(await deps.ask(translatePrompt({ message, history: history ?? [], targets }))) ?? own };
+      return { lang, own, english: readTranslation(await deps.ask(translatePrompt({ message, history: history ?? [], targets }))) ?? own };
     } catch (err) {
-      return { own, english: own, problem: err.userMessage ?? 'The AI model could not be reached.' }; // no second try in "decide"
+      return { lang, own, english: own, problem: err.userMessage ?? 'The AI model could not be reached.' }; // no second try in "decide"
     }
   }
 
@@ -92,14 +98,20 @@ export function buildGuide(deps) {
   // ---------- decide: a question, or something to do? ----------
   async function decide({ own, english: message, lang, problem: down, history, notes, targets }) {
     const plain = understand(message, targets); // what simple rules make of it
+    const results = wantsAdvice(message) && deps.results ? await deps.results() : [];
     let decision = null;
     let problem = down;
     if (deps.ask && !down) {
       try {
-        decision = readDecision(await deps.ask(buildPrompt({ message, history: history ?? [], notes, targets, lang })));
+        decision = readDecision(await deps.ask(buildPrompt({ message, history: history ?? [], notes, targets, results: results.map(r => r.text), lang })));
         if (!decision) problem = 'The AI model did not reply in the form it was asked for.';
       } catch (err) {
         problem = err.userMessage ?? 'The AI model could not be reached.';
+      }
+      // A model may slip into another language. Only then, a second request repairs it.
+      if (decision?.action === 'answer' && wrongLanguage(decision.text, lang)) {
+        const text = readRewrite(await deps.ask(rewritePrompt(decision.text, lang)).catch(() => ''));
+        if (text && !wrongLanguage(text, lang)) decision = { ...decision, text };
       }
     } else problem ??= words(lang)[deps.noAi ?? 'noAiSetUp'];
 
@@ -117,16 +129,20 @@ export function buildGuide(deps) {
     if (decision?.action === 'run_tests' && !decision.models.length && own !== message) decision = { ...decision, models: modelsIn(own, targets) };
     decision ??= plain ?? { action: 'answer', text: '', sources: [] };
     const what = { answer: 'answer a question', run_tests: 'run a test', show_results: 'show results', list_models: 'list models' }[decision.action];
-    return { decision, problem, steps: [`Decided to ${what}${problem ? ' (without AI)' : ''}`] };
+    return { decision, problem, latest: results, steps: [`Decided to ${what}${problem ? ' (without AI)' : ''}`] };
   }
 
   // ---------- answer ----------
-  async function answer({ decision, notes, problem, lang }) {
+  async function answer({ decision, english, notes, problem, latest, lang }) {
     if (decision.text) {
       const used = [...new Set(decision.sources)].map(n => notes[n - 1]).filter(Boolean);
       return { ...say(decision.text, { sources: used.map(source) }), steps: ['Answered from the knowledge base'] };
     }
-    // Without AI: show the best section as it is, and offer the next ones.
+    // Without AI: suggestions for the run they mean, or for their weakest one.
+    const named = suitesIn(english);
+    const weak = (latest ?? []).filter(r => r.failed && (!named.length || named.includes(r.suite))).sort((a, b) => b.failed - a.failed)[0];
+    if (weak) return { ...say(`${weak.say(lang)}${problem ? `\n\n*${problem}*` : ''}`), steps: ['Read your latest results'] };
+    // Or show the best section as it is, and offer the next ones.
     const good = notes.filter(n => n.match >= 0.5);
     const why = problem ? `\n\n${words(lang).fromNotes(problem)}` : '';
     if (!good.length) {
@@ -178,7 +194,7 @@ export function buildGuide(deps) {
       // Ends the message with a question. Only the person's reply can go on from here.
       const ask = (text, need, options, models, connect) => ({
         ...say(text, { options, connect }),
-        pending: { request: { ...request, choose: undefined, suites: wanted, models }, need, title, options, connect },
+        pending: { request: { ...request, choose: undefined, suites: wanted, models }, need, title, options, connect, lang },
       });
 
       if (!targets.length) return ask(`${t.noLlm(title, size)}\n\n${t.keyNote}`, 'model', buttons(lang, 'cancel'), [], true);

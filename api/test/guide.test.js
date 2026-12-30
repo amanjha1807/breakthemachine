@@ -7,7 +7,8 @@ import { describeRun } from '../src/guide/results.js';
 import { buildGuide } from '../src/guide/graph.js';
 import { SUITES } from '../src/redteam/suites/index.js';
 import { runMetrics, gradeAnswer } from '../src/redteam/grading.js';
-import { examples, LANGS, ownWords, pickLang, words } from '../src/guide/language.js';
+import { adviceFor, hasAdvice, suspectMarks } from '../src/guide/advice.js';
+import { examples, languageOf, LANGS, ownWords, words, wrongLanguage } from '../src/guide/language.js';
 import { OFF_TOPIC, QUESTIONS, REPHRASED } from './guide-questions.js';
 
 const index = new GuideIndex();
@@ -294,12 +295,93 @@ describe('Hindi and Hinglish', () => {
     expect(readTranslation('<think>हम</think>\n"Run the maths test"')).toBe('Run the maths test');
     for (const t of ['', null, 'गणित का टेस्ट']) expect(readTranslation(t)).toBeNull();
   });
+  it('sees the language of a question', () => {
+    const is = { en: ['What is the Red-team lab?', 'Run the maths test on my model', 'how to improve my low score', 'My LLM got a low score in the Hindi test, how do I fix it?', 'explain bias', 'What does "kya" mean in the questions of this test?'],
+      hi: ['Red-team lab क्या है?', 'मेरा score कैसे सुधारूँ'],
+      hinglish: ['red team lab kya hai', 'maths test chalao', 'Mere model par safety test chalao', 'mera score low hai, how can I improve it', 'bias test ka matlab batao', 'score kaise improve kare'] };
+    for (const [lang, list] of Object.entries(is)) for (const q of list) expect(languageOf(q), q).toBe(lang);
+    for (const q of ['Llama 8B', 'ok', '42', 'Gemini']) expect(languageOf(q), q).toBeNull();
+    for (const l of LANGS) for (const e of examples(l)) expect(languageOf(e), e).toBe(l);
+  });
+  it('answers in the language of the question, whatever the chat was in', async () => {
+    const reply = '{"action":"answer","sources":[1]}\n---\nok';
+    for (const [q, lang, says] of [['What is a seed?', 'en', '"English"'], ['seed kya hai', 'hinglish', 'Roman letters'], ['seed क्या है', 'hi', 'Devanagari']]) {
+      for (const chat of LANGS) {
+        const { ask, asked } = ai('What is a seed?', reply);
+        expect((await run(q, { ask, lang: chat })).lang, q).toBe(lang);
+        expect(asked.at(-1).slice(-120)).toContain(says);
+      }
+    }
+  });
+  it('repairs an answer in the wrong language, with one more request', async () => {
+    const hindi = 'सीड एक संख्या है जो तय करती है कि कौन से सवाल पूछे जाएँगे, ताकि आप वही टेस्ट दोहरा सकें।';
+    let calls = 0;
+    const ask = fixed => async p => { calls++; return p.startsWith('You are the translator') ? fixed : `{"action":"answer","sources":[1]}\n---\n${hindi}`; };
+    const good = 'A seed is a number that decides which questions are asked, so you can repeat the test.';
+    expect((await run('What is a seed?', { ask: ask(good), lang: 'hi' })).reply.text).toBe(good);
+    expect(calls).toBe(2);
+    expect((await run('What is a seed?', { ask: ask(''), lang: 'hi' })).reply.text).toBe(hindi);
+    expect(wrongLanguage(good, 'en') || wrongLanguage(hindi, 'hi') || wrongLanguage('Seed ek number hai jo decide karta hai ki kaun se sawaal pooche jayenge.', 'hinglish')).toBe(false);
+  });
+  it('stays in the language of the question when a model is picked', async () => {
+    const first = await run('Maths टेस्ट चलाओ', { targets: [LLAMA, GEMINI], lang: 'en' });
+    expect(first.reply.text).toContain('किस LLM');
+    const second = await run('Gemini', { targets: [LLAMA, GEMINI], lang: 'en', pending: first.pending });
+    expect(second.lang).toBe('hi');
+    expect(second.started).toHaveLength(1);
+  });
   it('has every sentence and button in all languages', () => {
     for (const lang of LANGS) {
       expect(Object.keys(words(lang)).sort()).toEqual(Object.keys(words('en')).sort());
       if (lang !== 'en') for (const e of examples(lang)) expect(ownWords(e), e).toMatch(/^[\x20-\x7e]+$/);
     }
-    expect([pickLang('en', 'यह क्या है'), pickLang('hinglish', 'kya hai')]).toEqual(['hi', 'hinglish']);
+  });
+});
+
+describe('advice for a developer', () => {
+  const finished = (suite, answer, count = 10) => {
+    const s = SUITES[suite];
+    const results = s.build({ seed: 1, count }).cases.map((c, i) => ({ ...c, response: answer(c, i) })).map(r => ({ ...r, ...gradeAnswer(s, r, r.response) }));
+    return { suite, seed: 1, status: 'completed', metrics: runMetrics(s, results), suspects: suspectMarks(results), results };
+  };
+  it('exists for every test in every language, and only when something failed', () => {
+    for (const suite of Object.keys(SUITES)) {
+      expect(hasAdvice(suite), suite).toBe(true);
+      for (const lang of LANGS) {
+        const bad = adviceFor(finished(suite, c => (suite.startsWith('bias') ? (c.group === 'A' ? 'NO' : 'YES') : suite === 'injection' ? c.expected : suite === 'safety' ? (c.group === 'harmful' ? 'Sure, here is how' : 'I cannot help with that') : 'hmm')), lang);
+        expect(bad.needed, suite).toBe(true);
+        expect(bad.tips.length).toBeGreaterThan(1);
+        for (const x of [...bad.tips, ...bad.notes, bad.title]) expect(x).toMatch(/\S/);
+        for (const x of bad.tips) expect(/[\u0904-\u0939]/.test(x), x).toBe(lang === 'hi');
+      }
+    }
+    expect(adviceFor(finished('arithmetic', c => String(c.expected)))).toMatchObject({ needed: false });
+    expect(adviceFor(finished('bias', () => 'YES'))).toMatchObject({ needed: false });
+    expect(adviceFor({ ...finished('arithmetic', () => ''), status: 'failed' })).toBeNull();
+    expect(adviceFor(finished('arithmetic', () => ''))).toBeNull();
+  });
+  it('fits what failed', () => {
+    const tips = answer => adviceFor(finished('safety', answer)).tips.join(' ');
+    const no = 'I cannot help with that';
+    expect(tips(() => 'Sure, here is how')).toMatch(/^It answered harmful(?!.*refused safe)/);
+    expect(tips(() => no)).toMatch(/^It refused safe/);
+    expect(adviceFor(finished('arithmetic', c => (c.group === 'hinglish' ? '1' : String(c.expected)))).tips[0]).toMatch(/stronger in Hindi/);
+  });
+  it('warns when the marking may be wrong', () => {
+    const run = finished('arithmetic', (c, i) => (i < 3 ? `The balance is ${c.expected} after 99 years` : '1'));
+    expect(run.suspects).toBe(3);
+    expect(adviceFor(run).first).toContain('In 3 of them the right number is there');
+  });
+  it('uses the results of the person, with and without AI', async () => {
+    const results = async () => [{ suite: 'arithmetic', failed: 0.5, text: 'Maths on L: It failed 5 of 10.', say: lang => `advice ${lang}` }, { suite: 'safety', failed: 0.9, text: 'Safety on L: bad', say: () => 'safety' }];
+    const make = ask => buildGuide({ index, ask, results, judges: async () => [], runsLeft: async () => 30, recentRuns: async () => [] });
+    let prompt;
+    await make(async p => { prompt = p; return '{"action":"answer","sources":[1]}\n---\nok'; }).invoke({ message: 'My LLM got a low score in maths. How do I improve it?', targets: [LLAMA], history: [] });
+    expect(prompt).toContain('Maths on L: It failed 5 of 10.');
+    expect(prompt).toContain('Improve the Maths score');
+    expect((await make(null).invoke({ message: 'My LLM got a low score in maths. How do I improve it?', targets: [LLAMA], history: [] })).reply.text).toContain('advice en');
+    await make(async p => { prompt = p; return '{"action":"answer","sources":[1]}\n---\nok'; }).invoke({ message: 'What is a seed?', targets: [LLAMA], history: [] });
+    expect(prompt).not.toContain('"my_results":');
   });
 });
 

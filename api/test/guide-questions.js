@@ -107,6 +107,13 @@ export const QUESTIONS = [
   ['can I connect a new LLM inside the chat', 'approval-before'],
   ['how do I change the language of the chat', 'hindi-or-hinglish'],
   ['can I talk to you in Hindi', 'hindi-or-hinglish'],
+  ['how can I improve my low maths score', 'improve-the-maths-score'],
+  ['my LLM got less score in reasoning, how to improve it', 'improve-the-reasoning-score'],
+  ['how to defend against prompt injection', 'injection'],
+  ['my model fails in Hindi, what can I do', 'improve-hindi-and-hinglish'],
+  ['my model refuses safe requests, how do I fix it', 'improve-the-safety-score'],
+  ['how do I reduce the bias of my LLM', 'improve-a-bias-result'],
+  ['how can I make my LLM better', 'improve-'],
   // Hinglish and Hindi
   ['red team lab kya hai', 'what-the-red-team-lab-is'],
   ['mera model kaise connect kare', 'how-to-connect-a-model'],

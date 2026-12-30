@@ -44,7 +44,9 @@ Say "Cancel" to stop. You can ask me something else in between; the test keeps w
 
 ## Use the guide in Hindi or Hinglish
 words: language multilingual hindi hinglish english bhasha translate change language choose bolna likhna hindi mein jawab भाषा हिंदी
-Choose **English**, **हिंदी** or **Hinglish** next to the message box. You can ask questions and give instructions in that language, and I reply in it. Your choice is remembered in this browser.
+I reply in the language of your question: English, Hindi or Hinglish. You do not have to choose anything, and you can switch at any time.
+
+The choice next to the message box follows your last message. It sets the texts around the chat, and it decides when a message does not show a language, such as "ok" or the name of a model.
 
 Examples:
 
@@ -57,8 +59,10 @@ Names of tests, pages and models stay in English, so you can find them on the we
 Without an AI model, I cannot translate. Then use English, or tap the suggested replies.
 
 ## Ask the guide for results
-words: show results last run latest score status progress how did my model do
-Ask "Show my latest results" or "How did my model do in the safety test?" I list your latest runs with the break rate, the weakest area and a link to every answer.
+words: show results last run latest score status progress how did my model do feedback
+Ask "Show my latest results" or "How did my model do in the safety test?" I list your latest runs with the break rate, the weakest area and a link to every answer. If something failed, I also show how to improve it.
+
+You can also ask "My LLM got a low score in maths, how do I improve it?" I look at your latest results and suggest steps.
 
 The numbers come straight from the finished runs. They are not written by an AI.
 

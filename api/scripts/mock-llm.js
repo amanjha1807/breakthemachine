@@ -125,6 +125,7 @@ function markAnswers(prompt) {
 // Knows only a few phrases, enough to try the chat without a real model.
 function translate(prompt) {
   const { message } = JSON.parse(prompt.slice(prompt.lastIndexOf('{\n "tests"')));
+  if (/improve|sudhar|बेहतर|सुधार/i.test(message)) return `How can I improve my low ${/reason/i.test(message) ? 'reasoning' : 'maths'} score?`;
   const name = /math|गणित|मैथ/i.test(message) ? 'maths' : /safety|सुरक्षा/i.test(message) ? 'safety' : /reasoning|तर्क/i.test(message) ? 'reasoning' : null;
   const count = nums(message)[0];
   if (name && /chala|चला/i.test(message)) return `Run the ${name} test${count ? ` with ${count} questions` : ''}`;

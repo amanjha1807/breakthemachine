@@ -11,8 +11,9 @@ import { runsLeft, startRuns } from '../redteam/start.js';
 import { makeAsker } from '../redteam/runSuite.js';
 import { buildGuide } from '../guide/graph.js';
 import { guideIndex } from '../guide/knowledge.js';
-import { describeRun } from '../guide/results.js';
-import { LANGS, examples, pickLang } from '../guide/language.js';
+import { adviceText, describeRun } from '../guide/results.js';
+import { LANGS, examples } from '../guide/language.js';
+import { suspectMarks } from '../guide/advice.js';
 
 const router = Router();
 router.use(authenticate);
@@ -26,11 +27,37 @@ const limiter = rateLimit({
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 100;
 const WAIT_MS = 120_000; // then the guide answers without AI
-const RUN_FIELDS = 'suite count status targetId target scoring metrics judgeMetrics error createdAt';
+const RUN_FIELDS = 'suite count status seed targetId target scoring metrics judgeMetrics error createdAt';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const usedToday = chat => (chat?.usage?.day === today() ? chat.usage.count : 0);
 const myRuns = (userId, ids) => Run.find({ userId, _id: { $in: ids.filter(id => mongoose.isValidObjectId(id)) } }).select(RUN_FIELDS).lean();
+
+// Finished maths runs also get the number of answers that may be marked wrong.
+async function withSuspects(runs) {
+  const maths = runs.filter(r => r.suite === 'arithmetic' && r.status === 'completed' && r.metrics?.breaks);
+  if (!maths.length) return runs;
+  const answers = await Run.find({ _id: { $in: maths.map(r => r._id) } }).select('results.pass results.expected results.response').lean();
+  const suspects = new Map(answers.map(a => [String(a._id), suspectMarks(a.results)]));
+  return runs.map(r => ({ ...r, suspects: suspects.get(String(r._id)) }));
+}
+
+// The latest finished run of each test and model, in words. The answers of the
+// tested models stay out of it.
+async function latestResults(userId) {
+  const runs = await Run.find({ userId, status: 'completed' }).sort({ createdAt: -1 }).limit(40).select(RUN_FIELDS).lean();
+  const seen = new Set();
+  const latest = runs.filter(r => { const k = `${r.suite} ${r.targetId}`; return !seen.has(k) && seen.add(k); }).slice(0, 8);
+  return (await withSuspects(latest)).map(run => {
+    const r = describeRun(run);
+    return {
+      suite: run.suite,
+      failed: r.advice?.needed ? run.metrics?.breakRate?.rate ?? run.judgeMetrics?.breakRate?.rate ?? 1 : 0,
+      text: `${r.title} on ${r.model}: ${r.lines.join(' ')}${run.suspects ? ` ${r.advice.first}` : ''}`,
+      say: lang => adviceText(describeRun(run, lang)),
+    };
+  });
+}
 
 // The models that can power the guide. The server's own comes first.
 const defaultModel = models => models.find(m => m.id === SERVER_JUDGE) ?? models.find(m => m.mine) ?? models[0] ?? null;
@@ -61,7 +88,9 @@ router.get('/sections/:id', (req, res) => {
 router.get('/runs', async (req, res, next) => {
   try {
     const ids = String(req.query.ids ?? '').split(',').slice(0, 100);
-    res.json({ items: (await myRuns(req.userId, ids)).map(r => describeRun(r, req.query.lang)) });
+    // In every language, because each message in the chat keeps its own.
+    const runs = await withSuspects(await myRuns(req.userId, ids));
+    res.json({ items: runs.map(r => ({ ...describeRun(r), in: Object.fromEntries(LANGS.map(l => { const { lines, advice } = describeRun(r, l); return [l, { lines, advice }]; })) })) });
   } catch (err) {
     next(err);
   }
@@ -100,11 +129,10 @@ router.post('/messages', limiter, async (req, res, next) => {
   if (answering.has(userId)) return res.status(409).json({ error: 'I am still working on your last message.' });
   answering.add(userId);
   try {
-    const { text, modelId, targetId, lang: chosenLang } = GuideMessage.parse(req.body);
+    const { text, modelId, targetId, lang: chatLang } = GuideMessage.parse(req.body);
     const chat = await GuideChat.findOne({ userId }).lean();
     const [targets, { chosen, noAi }] = await Promise.all([listTargets(userId), pickModel(modelId, chat, userId)]);
 
-    const lang = pickLang(chosenLang, text);
     const until = Date.now() + WAIT_MS;
     let usedShared = false;
     const ask = chosen && (async prompt => {
@@ -117,21 +145,22 @@ router.post('/messages', limiter, async (req, res, next) => {
       ask,
       noAi,
       judges: () => listJudges(userId),
+      results: () => latestResults(userId),
       runsLeft: () => runsLeft(userId),
       start: (jobs, targetIds) => startRuns(userId, jobs, targetIds),
       recentRuns: suites => Run.find({ userId, ...(suites.length ? { suite: { $in: suites } } : {}) }).sort({ createdAt: -1 }).limit(5).select('_id').lean(),
     });
-    const { reply, steps, pending, english } = await guide.invoke({
+    const { reply, steps, pending, english, lang } = await guide.invoke({
       userId,
       message: text,
-      lang,
+      lang: chatLang,
       picked: targets.find(t => t.id === targetId)?.id ?? null,
       history: await withResults((chat?.messages ?? []).slice(-6), userId),
       pending: chat?.pending ?? null,
       targets,
     });
 
-    const answer = { role: 'guide', ...reply, steps, at: new Date() };
+    const answer = { role: 'guide', ...reply, lang, steps, at: new Date() };
     await GuideChat.updateOne(
       { userId },
       {

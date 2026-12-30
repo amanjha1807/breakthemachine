@@ -496,6 +496,9 @@ pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14p
 .guide-options .chip-btn { height: auto; min-height: 30px; padding: 4px 12px; border-radius: 999px; font-size: 13px; text-align: left; }
 .guide-runs { display: grid; gap: 8px; margin-top: 10px; }
 .guide-run { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; display: grid; gap: 4px; }
+.guide-advice { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; display: grid; gap: 6px; }
+.guide-advice ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.guide-advice .chip-btn { justify-self: start; height: auto; min-height: 30px; padding: 4px 12px; border-radius: 999px; font-size: 13px; }
 .guide-run .row { justify-content: space-between; }
 .guide-connect { margin-top: 8px; }
 .guide-connect .card { background: var(--surface); }

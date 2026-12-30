@@ -4,8 +4,44 @@
 // they are on the website.
 export const LANGS = ['en', 'hi', 'hinglish'];
 
-// Devanagari letters are Hindi, whatever is chosen in the chat box.
-export const pickLang = (lang, text) => (lang !== 'hi' && /[\u0904-\u0939]/.test(text) ? 'hi' : lang);
+// ---------- which language is a text in? ----------
+const HINDI_LETTERS = /[\u0904-\u0939]/g;
+// Hindi words in Roman letters that are not English words.
+const HINGLISH = new Set(('kya kaise kaisa kaisi kyu kyun kyon kaun kaunsa kaunse kaunsi kahan kab kitna kitne kitni hai hain hoon hu tha thi raha rahe rahi rha rhe rhi mera meri mere mujhe mujhko hamara hamare hamari '
+  + 'apna apne apni aap aapka aapke aapki tum tumhara yeh yaha yahan wo woh isko isse usko usse iska iske iski uska uske uski mein lekin nahi nahin haan karo karna karne karke karein karega karta karti karte kaam '
+  + 'chalao chalana chalaye chalado chalaiye batao bataiye bataye btao samjhao samjhaiye dikhao dikhaiye chahiye liye sakta sakte sakti hota hoti hote gaya gayi gaye diya wala wale wali sudhar sudhare sudharu sudharna '
+  + 'theek thik accha acha achha toh agar phir kyunki jodo jodna karu karun sawaal sawal jawab matlab zyada behtar sabse kuch koi dusra doosra naya').split(' '));
+const MAYBE = new Set('par ki ka ko se ke hum ye kar bhi na ek aur sab hi me main'.split(' ')); // count only together
+const ENGLISH = new Set(('the is are a an of in on at for from with and or not this that these it its what how why which who when where does do did can could should would will shall i my your you '
+  + 'run start give get got tell explain need want please have has was were be been there any if than then more').split(' '));
+
+function count(text) {
+  const words = text.toLowerCase().match(/[a-z']+/g) ?? [];
+  const n = set => words.filter(w => set.has(w)).length;
+  const sure = n(HINGLISH);
+  const maybe = n(MAYBE);
+  return { words: words.length, hindi: (text.match(HINDI_LETTERS) ?? []).length, latin: (text.match(/[a-z]/gi) ?? []).length, hinglish: sure || maybe > 1 ? sure * 2 + maybe : 0, english: n(ENGLISH) };
+}
+
+// The language of a message, or null when it does not show, as in "Llama 8B" or "ok".
+export function languageOf(text) {
+  const c = count(text);
+  if (c.hindi) return 'hi';
+  if (c.hinglish && c.hinglish >= c.english) return 'hinglish';
+  return c.english || c.words > 5 ? 'en' : null;
+}
+
+// True if an answer is clearly not in the language it should be in. Test names and
+// technical words are English in every language, and an answer may quote some Hindi.
+export function wrongLanguage(text, lang) {
+  const c = count(text);
+  if (c.latin + c.hindi < 40) return false;
+  const hindi = c.hindi / (c.hindi + c.latin);
+  const hinglish = c.words ? c.hinglish / c.words : 0;
+  if (lang === 'hi') return hindi < 0.2;
+  if (lang === 'en') return hindi > 0.3 || hinglish > 0.3;
+  return hindi > 0.3 || hinglish < 0.1;
+}
 
 // ---------- suggested replies ----------
 // [English, Hindi, Hinglish]. A click sends the text in the person's language, and

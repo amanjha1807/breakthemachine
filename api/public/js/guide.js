@@ -6,8 +6,9 @@ import { connectForm } from './connectForm.js';
 
 // The AI guide: one chat, shown on its own page and in a panel on every other page.
 
-// The person picks a language. Hindi and Hinglish are translated to English on the
-// server for the search and the commands; the chat never shows that.
+// The guide replies in the language of the question, which the server finds out. The
+// choice in the box follows it. It sets the texts around the chat, and decides when
+// a message does not show a language, as in "ok".
 const LANGS = [['en', 'English'], ['hi', 'हिंदी'], ['hinglish', 'Hinglish']];
 const TEXT = {
   en: {
@@ -15,18 +16,21 @@ const TEXT = {
     box: 'Ask a question, or say "Run the maths test"', note: 'Your messages go to the AI model chosen above. It can make mistakes, so open the source when it matters.',
     clear: 'New chat', thinking: 'Thinking…', slow: 'Still working. Free AI plans allow few requests a minute, so this can take a while…',
     all: 'See every answer', open: 'Open the run', source: 'Source', did: 'What I did', page: name => `Open ${name}`,
+    askMore: (test, model) => `How can I improve the ${test} score of ${model}?`,
   },
   hi: {
     hello: 'नमस्ते! मैं AI guide हूँ। BreakTheMachine के बारे में कुछ भी पूछें, या बताएँ कि कौन सा टेस्ट चलाना है। टेस्ट शुरू करने से पहले मैं हमेशा आपकी मंज़ूरी लूँगा।',
     box: 'सवाल पूछें, या लिखें "Maths टेस्ट चलाओ"', note: 'आपके मैसेज ऊपर चुने गए AI मॉडल को जाते हैं। उससे ग़लती हो सकती है, इसलिए ज़रूरी बात के लिए source खोलकर देखें।',
     clear: 'नई चैट', thinking: 'सोच रहा हूँ…', slow: 'काम चल रहा है। Free AI plan में एक मिनट में कम requests मिलती हैं, इसलिए थोड़ा समय लग सकता है…',
     all: 'सभी जवाब देखें', open: 'रन खोलें', source: 'स्रोत (अंग्रेज़ी में)', did: 'मैंने क्या किया', page: name => `${name} खोलें`,
+    askMore: (test, model) => `${model} का ${test} स्कोर कैसे बेहतर करूँ?`,
   },
   hinglish: {
     hello: 'Namaste! Main AI guide hoon. BreakTheMachine ke baare mein kuch bhi poochein, ya bataiye ki kaun sa test chalana hai. Test start karne se pehle main hamesha aapka approval lunga.',
     box: 'Sawaal poochein, ya likhein "Maths test chalao"', note: 'Aapke messages upar chune gaye AI model ko jaate hain. Usse galti ho sakti hai, isliye zaroori baat ke liye source khol kar dekhein.',
     clear: 'New chat', thinking: 'Soch raha hoon…', slow: 'Kaam chal raha hai. Free AI plan mein ek minute mein kam requests milti hain, isliye thoda time lag sakta hai…',
     all: 'Sabhi jawab dekhein', open: 'Run kholein', source: 'Source (English mein)', did: 'Maine kya kiya', page: name => `${name} kholein`,
+    askMore: (test, model) => `${model} ka ${test} score kaise improve karu?`,
   },
 };
 const LANG_KEY = 'btm.guideLang';
@@ -55,6 +59,12 @@ export function guideChat() {
     clearBtn.textContent = t().clear;
   }
   setTexts();
+  function setLanguage(lang) {
+    if (!Object.hasOwn(TEXT, lang ?? '')) return;
+    language.value = lang;
+    localStorage.setItem(LANG_KEY, lang);
+    setTexts();
+  }
 
   const toEnd = () => { log.scrollTop = log.scrollHeight; };
   const grow = () => { box.style.height = 'auto'; box.style.height = `${Math.min(box.scrollHeight + 2, 140)}px`; };
@@ -76,17 +86,25 @@ export function guideChat() {
     return d;
   }
 
-  function runCard(id) {
+  function runCard(id, lang) {
     const card = h('div.guide-run', h('span.small.muted', 'Loading the run…'));
-    cards.set(id, [...(cards.get(id) ?? []), { card, done: false }]);
+    cards.set(id, [...(cards.get(id) ?? []), { card, lang, done: false }]);
     return card;
   }
-  function fillCard(card, r) {
+  function fillCard(card, r, lang) {
+    const { lines, advice } = r.in[lang];
     card.replaceChildren(
       h('div.row', h('b', r.title), statusBadge(r.status)),
       h('div.small.muted', r.model),
-      ...r.lines.map(l => h('p', l)),
-      h('a.small', { href: `#/runs/${r.id}` }, r.status === 'completed' ? t().all : t().open));
+      ...lines.map(l => h('p', l)),
+      advice ? adviceBox(advice, r, lang) : null,
+      h('a.small', { href: `#/runs/${r.id}` }, r.status === 'completed' ? TEXT[lang].all : TEXT[lang].open));
+  }
+  // What the developer can do about it. The button asks the AI for more.
+  function adviceBox(a, r, lang) {
+    if (!a.needed) return h('p.small.muted', a.notes[0]);
+    return h('div.guide-advice', h('b', a.title), a.first ? h('p', a.first) : null, h('ul', a.tips.map(x => h('li', x))), a.notes.map(n => h('p.small.muted', n)),
+      h('button.chip-btn', { type: 'button', onclick: () => send(TEXT[lang].askMore(r.title, r.model)) }, a.more));
   }
   // Keeps the cards up to date until every run in the chat has ended.
   async function followRuns() {
@@ -94,13 +112,13 @@ export function guideChat() {
     const open = [...cards].filter(([, list]) => list.some(c => !c.done)).map(([id]) => id);
     if (!open.length || !el.isConnected) return;
     try {
-      const { items } = await api(`/guide/runs?lang=${language.value}&ids=${open.join(',')}`);
+      const { items } = await api(`/guide/runs?ids=${open.join(',')}`);
       const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
       const found = new Map(items.map(r => [r.id, r]));
       for (const id of open) {
         const r = found.get(id);
         for (const c of cards.get(id)) {
-          if (r) fillCard(c.card, r);
+          if (r) fillCard(c.card, r, c.lang);
           else c.card.replaceChildren(h('span.small.muted', 'This run no longer exists.'));
           c.done = !r || ['completed', 'failed'].includes(r.status);
         }
@@ -112,13 +130,15 @@ export function guideChat() {
 
   function bubble(m) {
     if (m.role === 'user') return h('div.guide-msg.me', h('div.guide-bubble.pre-wrap', m.text));
+    const lang = Object.hasOwn(TEXT, m.lang ?? '') ? m.lang : language.value;
+    const its = TEXT[lang];
     const pages = [...new Set((m.sources ?? []).map(s => s.link))].filter(p => p && pageName(p.slice(1))).slice(0, 2);
     return h('div.guide-msg',
       h('div.guide-bubble', richText(m.text),
-        m.runs?.length ? h('div.guide-runs', m.runs.map(runCard)) : null,
-        pages.length ? h('div.row.mt-s', pages.map(p => h('a.btn.secondary.sm', { href: p }, t().page(pageName(p.slice(1)))))) : null,
-        m.sources?.length ? h('details.guide-sources', h('summary', `${t().source}${m.sources.length > 1 ? `: ${m.sources.length}` : ''}`), m.sources.map(sourceItem)) : null,
-        m.steps?.length ? h('details.guide-sources', h('summary', t().did), h('ol', m.steps.map(s => h('li', s)))) : null),
+        m.runs?.length ? h('div.guide-runs', m.runs.map(id => runCard(id, lang))) : null,
+        pages.length ? h('div.row.mt-s', pages.map(p => h('a.btn.secondary.sm', { href: p }, its.page(pageName(p.slice(1)))))) : null,
+        m.sources?.length ? h('details.guide-sources', h('summary', `${its.source}${m.sources.length > 1 ? `: ${m.sources.length}` : ''}`), m.sources.map(sourceItem)) : null,
+        m.steps?.length ? h('details.guide-sources', h('summary', its.did), h('ol', m.steps.map(s => h('li', s)))) : null),
       m.options?.length ? h('div.guide-options', m.options.map(o => h('button.chip-btn', { type: 'button', onclick: () => send(o) }, o))) : null);
   }
   function add(m, isLast = true) {
@@ -178,6 +198,7 @@ export function guideChat() {
       const { message: answer } = await api('/guide/messages', { method: 'POST', body: { text: message, lang: language.value, ...(model.value ? { modelId: model.value } : {}), ...(targetId ? { targetId } : {}) } });
       wait.remove();
       add(answer);
+      setLanguage(answer.lang);
       if (answer.runs?.length) {
         followRuns();
         window.dispatchEvent(new Event('btm:runs')); // the red-team lab updates its list
@@ -210,11 +231,8 @@ export function guideChat() {
   });
   model.addEventListener('change', () => sessionStorage.setItem(MODEL_KEY, model.value));
   language.addEventListener('change', () => {
-    localStorage.setItem(LANG_KEY, language.value);
-    setTexts();
+    setLanguage(language.value);
     if (!log.querySelector('.guide-msg.me')) welcome();
-    for (const list of cards.values()) list.forEach(c => { c.done = false; }); // results in the new language
-    followRuns();
     box.focus();
   });
   clearBtn.addEventListener('click', async () => {
