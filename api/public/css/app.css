@@ -945,3 +945,6 @@ summary.qa-head .chev { width: 15px; height: 15px; flex: none; color: var(--text
 .qa:not([open]) > summary { border-bottom: none; }
 .qa-peek { flex-basis: 100%; padding-left: 25px; font-weight: 400; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .qa[open] .qa-peek { display: none; }
+.cases .card-head .right { flex-wrap: wrap; }
+.top-status { flex-wrap: nowrap; }
+@media (max-width: 520px) { .result-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

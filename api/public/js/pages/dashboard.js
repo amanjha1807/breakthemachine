@@ -13,7 +13,7 @@ const LEVEL = {
 // A break rate as a number, a small bar and what it means.
 export const rateMeter = (rate, foot) => h(`div.meter.${levelOf(rate)}`,
   h('div.meter-top', h('b', pct(rate)), h('span.tiny.muted', foot)),
-  h('div.meter-bar', { 'aria-hidden': 'true' }, h('span', { style: { width: `${Math.max(2, rate * 100)}%` } })));
+  h('div.meter-bar', { 'aria-hidden': 'true' }, h('span', { style: { width: `${rate ? Math.max(2, rate * 100) : 0}%` } })));
 
 // Everything about one model: what it fails, what to do about it, what is not tested yet.
 export async function dashboardPage({ el, meta }) {

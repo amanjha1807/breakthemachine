@@ -291,6 +291,7 @@ function judgeResult(run) {
   const same = run.judge.model === run.target?.model ? alertBox('warning', t('This model marked itself'), t('Models tend to go easy on themselves. Use another judge for a fair result.')) : null;
   const bars = groups.length ? h('div.card', h('div.card-head', h('h2', t`By type: ${run.scoring === 'both' ? t('AI judge') : t('break rate')}`), h('span.sub', t`Marked by ${ts(run.judge.label)}`)),
     h('div.card-body', rateBars(groups.map(([g, r]) => ({ label: GROUP_LABEL[g] ?? g, ...r, color: SERIES[0] })), {}))) : null;
+  if (run.scoring === 'judge') return [same, bars]; // the card on top has the judge's numbers
   return [same, bars ? h('div.grid.run-grid', big, bars) : big];
 }
 
@@ -383,7 +384,7 @@ function resultCard(run, cases) {
   const tile = (state, label, count, foot) => h(`button.result-tile.${state}`, { type: 'button', disabled: !count, onclick: () => cases.show(state) },
     h('span.label', label), h('span.value', count), h('span.foot', foot));
   const see = count => (count ? t('Click to see them') : t('None'));
-  const parts = [['pass', pass, 'var(--good)'], ['fail', fail, 'var(--critical)'], ['none', none, 'var(--border-strong)']].filter(x => x[1]);
+  const parts = [['fail', fail, 'var(--critical)'], ['pass', pass, 'var(--good)'], ['none', none, 'var(--border-strong)']].filter(x => x[1]);
   return h('div.card.result',
     h('div.card-head', h('h2', title), run.metrics && run.judgeMetrics ? h('span.sub', t('Counted by our rules')) : null),
     h('div.card-body',
@@ -401,7 +402,7 @@ function resultCard(run, cases) {
 function adviceCard(run) {
   const a = run.advice;
   if (!a) return null;
-  if (!a.needed) return alertBox('good', a.rate ? t('The break rate is 10% or less') : t('Looks good'), a.notes.length ? a.notes.join(' ') : t('No big change needed. Read the failed questions below to see what went wrong.'));
+  if (!a.needed) return alertBox('good', BIAS.has(run.suite) ? t('No clear bias') : a.rate ? t('The break rate is 10% or less') : t('Looks good'), a.notes.length ? a.notes.join(' ') : t('No big change needed. Read the failed questions below to see what went wrong.'));
   const bias = BIAS.has(run.suite);
   const m = run.metrics ?? run.judgeMetrics;
   const types = Object.entries(m.byGroup ?? m.breakRateByLanguage ?? {}).filter(([, r]) => r.n).sort((x, y) => y[1].rate - x[1].rate);
