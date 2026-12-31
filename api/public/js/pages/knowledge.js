@@ -15,7 +15,7 @@ const toBase64 = file => new Promise((resolve, reject) => {
 const RESULT = {
   SUPPORTED: ['good', 'check', t('True')],
   CONTRADICTED: ['critical', 'x', t('Wrong')],
-  INSUFFICIENT_EVIDENCE: ['warning', 'help', t('Not in your documents')],
+  INSUFFICIENT_EVIDENCE: ['warning', 'help', t('Not available in this database')],
   ANSWERED: ['good', 'check', t('Answer')],
 };
 
@@ -37,7 +37,7 @@ function showResult(r) {
   return [
     h(`div.claim.${r.verdict === 'ANSWERED' ? 'SUPPORTED' : r.verdict}`,
       h('div.row', { style: { justifyContent: 'space-between' } }, h('div.claim-text', r.text), h(`span.badge.${kind}`, icon(ico), label)),
-      r.comparedAs ? h('p.tiny.muted.mt-s', t`Compared as: ${r.comparedAs}`) : null,
+      r.readAs ? h('p.small.muted.mt-s', t`We read it as: ${r.readAs}`) : null,
       right ? h('div.claim-fact', h('b', r.answer ? t('Your document says') : t('The right fact')), h('p', right)) : null,
       r.explanation ? h('p.claim-expl', ts(r.explanation)) : null,
       proof.map(passage)),

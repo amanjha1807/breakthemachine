@@ -4,9 +4,11 @@ import { extractPages } from '../src/rag/extract.js';
 import { HybridIndex } from '../src/rag/hybrid.js';
 import { embedPassages, passageText, splitVectors } from '../src/rag/vectors.js';
 
+// askJson answers the judge's requests, rewrite the one before the search.
 const askJson = vi.hoisted(() => vi.fn());
-vi.mock('../src/services/llm.js', () => ({ askJson }));
-const { checkFact, isQuestion, textLanguage } = await import('../src/rag/factCheck.js');
+const rewrite = vi.hoisted(() => vi.fn());
+vi.mock('../src/services/llm.js', () => ({ askJson: x => (x.system.startsWith('You prepare ONE text') ? rewrite(x) : askJson(x)) }));
+const { checkFact, isQuestion, sameClaim, sameWords, textLanguage } = await import('../src/rag/factCheck.js');
 
 const HANDBOOK = `# Acme staff handbook
 
@@ -104,7 +106,7 @@ describe('hybrid search', () => {
 });
 
 describe('checkFact', () => {
-  beforeEach(() => { askJson.mockReset(); });
+  beforeEach(() => { askJson.mockReset(); rewrite.mockReset(); rewrite.mockResolvedValue({ json: { type: 'fact' } }); });
   const kb = kbOf(HANDBOOK);
 
   it('confirms a true fact that uses other words', async () => {
@@ -144,6 +146,12 @@ describe('checkFact', () => {
     expect(await checkFact('Employees get 30 days of leave', kb)).toMatchObject({ verdict: 'CONTRADICTED', correctFact: 'Employees get 24 days of leave.' });
   });
 
+  it('asks again when the AI says true but its reason says not', async () => {
+    askJson.mockImplementationOnce(reply('Pune office', id => ({ verdict: 'SUPPORTED', citedIds: [id], explanation: 'It opens at 9 am, not at noon.' })))
+      .mockImplementationOnce(reply('Pune office', id => ({ claimSays: 'noon', sourceSays: '9 am', verdict: 'CONTRADICTED', citedIds: [id], explanation: 'It opens at 9 am.', correctFact: 'The Pune office opens at 9 am.' })));
+    expect(await checkFact('The Pune office opens at noon', kb)).toMatchObject({ verdict: 'CONTRADICTED', correctFact: 'The Pune office opens at 9 am.' });
+  });
+
   it('does not call a fact wrong only because the document does not mention it', async () => {
     askJson.mockImplementation(reply('Pune office', id => ({ claimSays: 'free laptop', sourceSays: 'no laptop is mentioned', verdict: 'CONTRADICTED', citedIds: [id], explanation: 'It does not mention laptops.' })));
     expect((await checkFact('The office gives everyone in Pune a free laptop', kb)).verdict).toBe('INSUFFICIENT_EVIDENCE');
@@ -169,21 +177,72 @@ describe('checkFact', () => {
   });
 
   it('checks a Hinglish fact against an English document', async () => {
-    askJson.mockImplementationOnce(async () => ({ json: { en: 'Employees get 30 days of leave every year', hi: 'x' } }))
-      .mockImplementationOnce(reply('24 days off', (id, input) => {
+    rewrite.mockResolvedValue({ json: { type: 'fact', en: 'Employees get 30 days of leave every year', hi: 'x' } });
+    askJson.mockImplementationOnce(reply('24 days off', (id, input) => {
         expect(input.claim).toBe('Employees get 30 days of leave every year');
         return { claimSays: '30', sourceSays: '24', verdict: 'CONTRADICTED', citedIds: [id], explanation: 'Document mein 24 din hai.', correctFact: 'Employees get 24 days of leave every year.' };
       }));
     const r = await checkFact('Employees ko har saal 30 din ki chhutti milti hai', kb, { replyLang: 'hinglish' });
-    expect(r).toMatchObject({ verdict: 'CONTRADICTED', correctFact: 'Employees get 24 days of leave every year.', comparedAs: 'Employees get 30 days of leave every year' });
+    expect(r).toMatchObject({ verdict: 'CONTRADICTED', correctFact: 'Employees get 24 days of leave every year.', readAs: 'Employees get 30 days of leave every year' });
+  });
+
+  it('judges the rewritten fact, but never one that was "corrected"', async () => {
+    const claims = [];
+    const gov = kbOf('## Government\nThe President is the constitutional head of the Union, while the Prime Minister leads the Council of Ministers.');
+    rewrite.mockResolvedValue({ json: { type: 'fact', same: 'The Prime Minister is the constitutional head of the Union.' } });
+    askJson.mockImplementation(reply('President', (id, input) => {
+      claims.push(input.claim);
+      return { claimSays: input.claim.match(/The PM|The Prime Minister/)[0], sourceSays: 'The President', verdict: 'CONTRADICTED', citedIds: [id], explanation: 'It is the President.', correctFact: 'The President is the constitutional head of the Union.' };
+    }));
+    const r = await checkFact('The PM is the constitutional head of the Union', gov);
+    expect(r).toMatchObject({ verdict: 'CONTRADICTED', readAs: 'The Prime Minister is the constitutional head of the Union.' });
+    // A rewrite that "corrects" the fact is thrown away.
+    rewrite.mockResolvedValue({ json: { type: 'fact', same: 'The President is the constitutional head of the Union.' } });
+    expect(await checkFact('The PM is the constitutional head of the Union', gov)).toMatchObject({ verdict: 'CONTRADICTED', readAs: null });
+    expect((await checkFact('The Prime Minister is the constitutional head of the Union', gov)).verdict).toBe('CONTRADICTED');
+    expect(claims).toEqual(['The Prime Minister is the constitutional head of the Union.', 'The PM is the constitutional head of the Union', 'The Prime Minister is the constitutional head of the Union']);
+  });
+
+  it('finds a passage through the rewritten text', async () => {
+    rewrite.mockResolvedValue({ json: { type: 'question', same: 'How many days off do full-time staff receive?' } });
+    askJson.mockImplementation(reply('24 days off', id => ({ answer: 'They get 24 days off.', citedIds: [id] })));
+    expect((await checkFact('hols for staf pls', kb)).verdict).toBe('ANSWERED');
+  });
+
+  it('keeps a fact a fact when the rewriting AI calls it a topic', async () => {
+    rewrite.mockResolvedValue({ json: { type: 'topic', same: 'Employees get 30 days of leave' } });
+    askJson.mockImplementation(reply('24 days off', id => ({ claimSays: '30', sourceSays: '24 days', verdict: 'CONTRADICTED', citedIds: [id], explanation: 'It says 24.', correctFact: 'Employees get 24 days of leave.' })));
+    expect(await checkFact('Employees get 30 days of leave', kb)).toMatchObject({ kind: 'fact', verdict: 'CONTRADICTED' });
+  });
+
+  it('does not guess about a vague text', async () => {
+    rewrite.mockResolvedValue({ json: { type: 'vague', same: null } });
+    const r = await checkFact('He was the head of it', kb);
+    expect(r).toMatchObject({ verdict: 'INSUFFICIENT_EVIDENCE', passages: [], explanation: 'This is too vague to check. Say who or what it is about.' });
+    expect(askJson).not.toHaveBeenCalled();
   });
 
   it('ignores a translation that changes a number, and keeps working if it fails', async () => {
-    askJson.mockResolvedValueOnce({ json: { en: 'Employees get 24 days', hi: null } });
+    rewrite.mockResolvedValueOnce({ json: { type: 'fact', en: 'Employees get 24 days', hi: null } });
     expect((await checkFact('कर्मचारियों को 30 दिन की छुट्टी मिलती है', kb)).verdict).toBe('INSUFFICIENT_EVIDENCE');
-    askJson.mockRejectedValueOnce(new Error('429'));
+    rewrite.mockRejectedValueOnce(new Error('429'));
     expect((await checkFact('कर्मचारियों को 30 दिन की छुट्टी मिलती है', kb)).verdict).toBe('INSUFFICIENT_EVIDENCE');
   });
+});
+
+it('accepts only rewrites that keep the claim', () => {
+  const pm = 'The PM is the head';
+  expect(sameClaim(pm, 'The Prime Minister is the head')).toBe(true);
+  expect(sameClaim(pm, 'The PM is the head.')).toBe(true);
+  expect(sameClaim(pm, 'The President is the head')).toBe(false);
+  expect(sameClaim('RBI prints notes', "The Reserve Bank of India prints notes")).toBe(true);
+  expect(sameClaim('Staff get 30 days', 'Staff get 24 days')).toBe(false);
+  expect(sameClaim('STAFF GET 30 DAYS', 'Staff get 30 days')).toBe(true);
+});
+
+it('judges a rewrite only if nothing but spelling and short forms changed', () => {
+  for (const [a, b] of [['The PM is the head', 'The Prime Minister is the head.'], ['The presidnt is the head of the union', 'The president is the head of the union'], ['RBI issues notes', 'The Reserve Bank of India issues notes']]) expect(sameWords(a, b), b).toBe(true);
+  for (const [a, b] of [['The Prime Minister is the head', 'The President is the head'], ['Pune opens at 9', 'Mumbai opens at 9'], ['The office is not in Pune', 'The office is in Pune']]) expect(sameWords(a, b), b).toBe(false);
 });
 
 it('tells facts from questions, and languages apart', () => {

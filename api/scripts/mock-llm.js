@@ -147,6 +147,11 @@ function judge(system, user) {
       }));
     return { claims };
   }
+  if (system.includes('You prepare ONE text')) {
+    const text = input.text_untrusted;
+    const vague = /^(he|she|it|they|this|that|tell me about (it|that|this))\b/i.test(text);
+    return { type: vague ? 'vague' : 'fact', same: vague ? null : text.replace(/\bPM\b/g, 'Prime Minister'), en: null, hi: null };
+  }
   if (system.includes('You correct ONE wrong claim') || system.includes('You answer ONE question')) {
     const cw = content(input.claim ?? input.question);
     const [best] = input.passages_untrusted

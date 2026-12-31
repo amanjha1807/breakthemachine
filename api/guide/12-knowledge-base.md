@@ -33,18 +33,20 @@ words: verify fact true false right fact compare my document pdf question answer
 The result is one of these:
 - **True**: your document says the same.
 - **Wrong**: your document says something else. You see the right fact.
-- **Not in your documents**: nothing in them proves or disproves it, so there is no guess.
+- **Not available in this database**: your documents do not cover it, or the text is too vague to check, such as "he was the head of it". There is no guess.
 - **Answer**: you asked a question, and this is what your document says.
 
 Below it you see the passages that prove it, with the file and page. **Just search, no AI** shows only the passages and costs no AI request.
 
 Example: the policy says 24 days of leave. "Employees get 30 days of leave" is **Wrong**, and the right fact is "Employees get 24 days of leave".
 
-A check needs one AI request, sometimes two or three, for example to translate a Hindi fact for an English document. The limit is 50 checks a day.
+A check needs two AI requests, one to rewrite and one to compare, and sometimes one or two more. A vague text needs only one. The limit is 50 checks a day.
 
 ## How document search works
 words: chunking passages 600 characters bm25 vector database retrieval technical embeddings hybrid semantic keyword search
 Documents are cut into passages of up to 600 characters. A passage never crosses a heading, never cuts a sentence in half, and remembers its headings and page. Table rows keep the names of their columns.
+
+Before the search, the AI rewrites your text in clear words: "PM" becomes "Prime Minister", and spelling mistakes are corrected. You see it as **We read it as**. It never corrects the fact itself: the result is about what you wrote.
 
 Every passage is stored with a vector, a list of 256 numbers that stands for its meaning. The vectors are made inside this server, so that costs nothing.
 
@@ -52,4 +54,4 @@ The search is **hybrid**. The semantic search compares meanings, so "vacation" f
 
 The best five passages go to the judge model, which may use only those. Our code then checks its answer against them. Nobody else's documents are ever searched.
 
-The semantic search knows English only. Hindi documents are found by their words, and a fact in another language is translated first.
+The semantic search knows English only. Hindi documents are found by their words, and a fact in another language is translated in the same step that rewrites it.
