@@ -1,4 +1,5 @@
 import { SUITES } from './suites/index.js';
+import { RATES_KIND, verifyRates } from '../bench/rates.js';
 import { judgeMetrics } from './judge.js';
 import { CUSTOM, judgeHeadline, suiteTitle, usesRules } from './scoring.js';
 import { GRADING_VERSION, gradeAnswer, isBlank, runMetrics } from './grading.js';
@@ -11,6 +12,7 @@ export function verifyReplay(run) {
   if (!run || typeof run !== 'object' || !Array.isArray(run.results)) {
     return { ok: false, problems: ['Not a BreakTheMachine replay file'], checks };
   }
+  if (run.kind === RATES_KIND) return verifyRates(run);
   if (run.suite === CUSTOM) return verifyCustom(run);
   const suite = SUITES[run.suite];
   if (!suite) return { ok: false, problems: [`Unknown test suite "${run.suite}"`], checks };

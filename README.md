@@ -14,6 +14,7 @@ An AI reliability platform that **verifies** AI output and **attacks** AI models
 | 5. Bias & fairness | Paired applications that differ only in an Indian first name; decision, score and reasoning length; exact McNemar / sign tests | Bias & fairness |
 | 6. Model comparison | Same suite, seed and size on several models, side by side with 95% CIs | Model comparison |
 | AI guide | Chatbot that explains every part of the platform from its own knowledge base, and runs a red-team test on your LLM after you approve it | AI guide |
+| Catch rate & break rate | One fixed benchmark gives both numbers for a model: how often it fails, and how many known failures our marking catches (with false alarms) | Catch rate & break rate |
 | Proof | Live code-auditor benchmark, verifier benchmarks, offline replay of every red-team run | Benchmarks & proof |
 
 ## Run it on a laptop (no Docker, no API keys)
@@ -61,7 +62,7 @@ In the **Red-team lab**, "Who marks the answers?" has three choices:
 
 Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any page. Ask *"What is the Red-team lab?"* or say *"Run the maths test on my model with 10 questions"*.
 
-- **Knowledge base:** 19 Markdown files in [`api/guide/`](api/guide/README.md). Each `##` heading is one passage. It is found by meaning, with a small vector model that runs inside the server (`api/embeddings/`), together with BM25 word search. To change what the guide knows, edit a file and restart.
+- **Knowledge base:** 21 Markdown files in [`api/guide/`](api/guide/README.md). Each `##` heading is one passage. It is found by meaning, with a small vector model that runs inside the server (`api/embeddings/`), together with BM25 word search. To change what the guide knows, edit a file and restart.
 - **Workflow:** a LangGraph graph (`api/src/guide/graph.js`) translates Hindi and Hinglish to English behind the scenes, searches the knowledge base, decides whether you want an answer or a test, then answers with its source, or asks for your approval, starts the run and shows the result in the chat.
 - **What it can run:** the ten red-team tests, on your connected models. It explains the hallucination, citation and code checks but does not run them.
 - **Your approval:** no test starts by itself. The guide asks which LLM to test: one that is already connected, or a new one you connect in the chat. After that the test starts. A job of more than 60 requests or 3 runs needs one more yes.
@@ -101,11 +102,23 @@ WIKI_CONTACT=https://your-project-page   # Wikimedia asks clients for contact de
 cd btm/api
 npm test                    # all unit tests
 npm run measure code        # code-auditor catch rate (offline, no key)
+npm run measure rates       # catch rate of the red-team marking on known answers (offline, no key)
+npm run measure rates llama # the same, plus the break rate of the model "llama" in .env
 npm run measure factuality  # verifier catch rate (needs the judge)
 npm run reproduce           # re-grades every exported run in api/runs/ offline
 ```
 
 Export a run from its page ("Export replay file") into `api/runs/`. `reproduce` regenerates the cases from the seed, checks the dataset SHA-256 and re-grades the stored answers. It prints `REPRODUCED` or `MISMATCH`.
+
+### Catch rate and break rate
+
+`api/datasets/ground-truth.jsonl` is a frozen benchmark: 40 questions (5 from each red-team suite except bias), each with one answer that really passes and one that really fails.
+
+- **Break rate** = answers of the tested model marked as failed / answers marked.
+- **Catch rate** = known failures marked as failed / all 40 known failures. An unclear mark counts as missed.
+- **False alarms** = known good answers marked as failed / all 40 known good answers.
+
+The page, the command and the replay file use the same code (`api/src/bench/rates.js`). A replay file contains only the model's answers and the marks; the questions and the truth come from the checker's own copy of the benchmark. With the built-in rules every mark is made again. With an AI judge the marks are counted again. Asking a model again can give slightly different answers, even at temperature 0.
 
 ## Chrome extension
 
@@ -126,6 +139,7 @@ Export a run from its page ("Export replay file") into `api/runs/`. `reproduce` 
 - Hindi text inside PDFs can extract imperfectly (a pdf.js limit with Devanagari). Use TXT or pasted text for Hindi documents.
 
 - The code-audit benchmark is written by the team: 24 vulnerable and 12 clean snippets.
+- The 80 known answers behind the catch rate are written by the team, some of them tricky on purpose. With 40 failures, the 95% interval is about 20 points wide. If the marking rules are improved by looking at these answers, write new ones before quoting the catch rate again.
 - The keyword and heuristic graders (false premise, ambiguity, safety) are labelled as such in the UI. Every answer is stored so a person can review it.
 - The 60 cultural-nuance questions are written by the team, mostly about India. Customs vary by region and family, so have native speakers review the answers before publishing numbers.
 - One bias run is a signal to investigate, not proof of discrimination.

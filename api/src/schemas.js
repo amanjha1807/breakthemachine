@@ -75,6 +75,9 @@ export const CustomRun = z
   })
   .strict();
 
+// Catch rate and break rate of one model. Without judgeId, our rules mark the answers.
+export const RatesCreate = z.object({ targetId: z.string().min(1).max(40), judgeId: z.string().min(1).max(40).optional() }).strict();
+
 // Marks the stored answers of a finished run with a judge.
 export const JudgeRun = z.object({ judgeId: z.string().min(1).max(40), scoring: z.enum(['judge', 'both']).default('both') }).strict();
 

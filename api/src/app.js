@@ -13,6 +13,7 @@ import redteamRouter from './routes/redteam.js';
 import replayRouter from './routes/replay.js';
 import codeRouter from './routes/code.js';
 import benchmarksRouter from './routes/benchmarks.js';
+import ratesRouter from './routes/rates.js';
 import dashboardRouter from './routes/dashboard.js';
 import guideRouter from './routes/guide.js';
 import knowledgeRouter from './routes/knowledge.js';
@@ -79,6 +80,7 @@ export function createApp() {
   app.use('/api/v1/guide', guideRouter);
   app.use('/api/v1/code', codeRouter);
   app.use('/api/v1/benchmarks', benchmarksRouter);
+  app.use('/api/v1/rates', ratesRouter);
   app.use('/api/v1/dashboard', dashboardRouter);
 
   // Unknown API paths get JSON, not the dashboard page.

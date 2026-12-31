@@ -1,6 +1,6 @@
 import { dateTime, t, ts } from './i18n.js';
 import { api } from './api.js';
-import { h, icon } from './dom.js';
+import { h, icon, pct } from './dom.js';
 
 // "Verify replay file": upload an exported run, the server re-builds the questions
 // from the seed and re-grades the stored answers. No model is called.
@@ -48,6 +48,7 @@ function result(ok, name, r) {
     ...(r.judge ? [[t('AI judge'), r.judge.model ?? r.judge.label ?? '–']] : []),
     r.run.seed === null ? [t('Size'), r.run.count] : [t('Seed / size'), `${r.run.seed} / ${r.run.count}`],
     [t('Re-graded'), t`${r.recomputed?.failed ?? '–'} of ${r.recomputed?.cases ?? '–'} cases failed${r.recomputed?.noAnswer ? t` · ${r.recomputed.noAnswer} without an answer` : ''}${typeof r.recomputed?.headline?.rate === 'number' ? t` · break rate ${(r.recomputed.headline.rate * 100).toFixed(1)}%` : ''}`],
+    ...(r.recomputed?.catchRate ? [[t('Catch rate'), t`${pct(r.recomputed.catchRate.rate, 1)} · false alarms ${pct(r.recomputed.falseAlarmRate.rate, 1)}`]] : []),
     [t('Run at'), r.run.createdAt ? dateTime(r.run.createdAt) : '–'],
   ] : [];
   return h(`div.replay-res.${ok ? 'ok' : 'bad'}`,

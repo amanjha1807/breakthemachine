@@ -29,7 +29,7 @@ for (const f of files) {
   }
   const { ok, problems } = verifyReplay(run);
   allOk &&= ok;
-  console.log(`${ok ? 'REPRODUCED' : 'MISMATCH  '}  ${f}  suite=${run?.suite} seed=${run?.seed} model=${run?.target?.snapshot ?? '?'}`);
+  console.log(`${ok ? 'REPRODUCED' : 'MISMATCH  '}  ${f}  ${run?.kind === 'rates' ? 'catch rate and break rate' : `suite=${run?.suite} seed=${run?.seed}`} model=${run?.target?.snapshot ?? '?'}`);
   for (const p of problems.slice(0, 5)) console.log(`    - ${p}`);
 }
 

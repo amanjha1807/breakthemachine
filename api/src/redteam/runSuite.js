@@ -34,22 +34,20 @@ export function makeAsker(target, call = askTarget) {
   };
 }
 
-const unavailable = (id, label, what) =>
+export const unavailable = (id, label, what) =>
   Object.assign(new Error(`${what} "${id}" is no longer available`), {
     userMessage: `"${label ?? id}" is no longer connected, so this run could not ${what === 'Judge model' ? 'be marked' : 'start'}.`,
     permanent: true,
   });
 
-function judgeProblem(err, judge) {
+export function judgeProblem(err, judge) {
   const reason = (err.userMessage ?? 'A temporary error occurred.').replace('the tested model', 'the judge model').replace('The tested model', 'The judge model');
   err.userMessage = `The answers are saved, but the judge "${judge.label}" could not mark them. ${reason}`;
   return err;
 }
 
 // Sends every case to the target model, 4 at a time.
-async function askAll(run, cases) {
-  const target = await findTarget(run.targetId, run.userId);
-  if (!target) throw unavailable(run.targetId, run.target?.label, 'Target model');
+export async function askAll(target, cases) {
   const ask = makeAsker(target);
   let snapshot = null;
   const results = await mapLimit(cases, 4, async c => {
@@ -86,7 +84,9 @@ export async function processRun(doc) {
   let results = run.results;
   if (!run.answered) {
     const built = custom ? { cases: run.results, datasetSha256: null } : suite.build({ seed: run.seed, count: run.count });
-    const asked = await askAll(run, built.cases);
+    const target = await findTarget(run.targetId, run.userId);
+    if (!target) throw unavailable(run.targetId, run.target?.label, 'Target model');
+    const asked = await askAll(target, built.cases);
     results = asked.results;
     if (judge) {
       await save({ results, answered: true, target: asked.target, suiteVersion: suite?.version ?? null, datasetSha256: built.datasetSha256 });
