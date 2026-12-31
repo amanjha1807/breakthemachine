@@ -40,6 +40,9 @@ export function applyRules(claimText, result, evidence, { search = null } = {}) 
 // The same text without capitals and punctuation, for comparing two texts.
 const plain = s => (toAsciiDigits(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(' ');
 
+// A judge may name the passages it used, as in "m1 and m2". Those are not numbers of its own.
+const withoutIds = (s, evidence) => evidence.reduce((text, e) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${e.id}(?![\\p{L}\\p{N}])`, 'giu'), ''), s);
+
 // "Contradicted" is an accusation, so the judge has to show which words of the claim are
 // wrong. This catches a judge that misreads the claim, for example one that answers
 // "Apollo 11, not Apollo 13" when the claim says Apollo 11. Returns what is wrong with
@@ -56,7 +59,7 @@ export function contradictionProblem(claimText, result, evidence) {
   if (plain(result.correctFact) === claim) return 'correctFact repeats the claim, so nothing is contradicted.';
 
   const known = new Set(numbersIn([claimText, ...evidence.flatMap(e => [e.title ?? '', e.snippet])].join('\n')));
-  const invented = numbersIn(`${result.sourceSays}\n${result.explanation}`).find(n => !known.has(n));
+  const invented = numbersIn(withoutIds(`${result.sourceSays}\n${result.explanation}`, evidence)).find(n => !known.has(n));
   if (invented !== undefined) return `You mentioned ${invented}, which is neither in the claim nor in any passage.`;
   return null;
 }
@@ -80,7 +83,7 @@ export function citeNumbers(result, evidence) {
   const ids = [...result.citedIds];
   const text = e => `${e.title ?? ''}\n${e.snippet}`;
   const explained = contentWords(result.explanation);
-  for (const n of new Set(numbersIn(result.explanation))) {
+  for (const n of new Set(numbersIn(withoutIds(result.explanation, evidence)))) {
     if (evidence.some(e => ids.includes(e.id) && numbersIn(text(e)).includes(n))) continue;
     // The number alone proves nothing: its sentence must be about the same thing.
     const fit = e => Math.max(0, ...e.snippet.split(/(?<=[.!?।])\s+/).filter(s => numbersIn(s).includes(n))

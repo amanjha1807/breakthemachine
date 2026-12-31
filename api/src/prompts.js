@@ -35,7 +35,7 @@ A passage can say that a fact-checker checked a statement and how they rated it.
 rating does. If the claim says the same as a statement rated false, the claim is CONTRADICTED, and sourceSays is the rating.
 If passages disagree, trust official bodies such as WHO over single studies and websites. If it stays unclear, use INSUFFICIENT_EVIDENCE.
 Cite only passage ids that appear in the input. Cite every passage that your explanation uses.
-Write the explanation in plain, simple English in at most two sentences.
+Write the explanation in plain, simple English in at most two sentences. Name the source, such as WHO, never a passage id.
 correctFact: only when verdict is CONTRADICTED, one short sentence that states what the cited passages say instead,
 in the language of the claim. It must answer the wrong part of the claim directly, about the same things: for "The Moon is
 bigger than the Earth", say how big the Moon is compared to the Earth, not that the Moon is a satellite. Copy names, numbers and dates exactly from the cited passages. Do not repeat the wrong

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { applyRules } from '../src/pipeline/rules.js';
+import { applyRules, contradictionProblem } from '../src/pipeline/rules.js';
 
 process.env.JWT_SECRET ??= 'x'.repeat(40);
 
@@ -86,14 +86,14 @@ describe('which sources are asked', () => {
   it('uses Brave when Tavily fails, and says what could not be reached', async () => {
     vi.stubEnv('TAVILY_API_KEY', 't-key');
     vi.stubEnv('BRAVE_API_KEY', 'b-key');
-    overrides['api.tavily.com'] = () => new Response('', { status: 432 });
+    overrides['api.tavily.com'] = () => new Response('', { status: 432 }); // the monthly limit is used up
     const r = await more(MINISTER, { field: 'general' });
     expect(r.evidence[0]).toMatchObject({ from: 'Brave Search', snippet: 'The minister has not resigned. The party denied it.' });
     expect(r).toMatchObject({ searched: ['Brave Search'], failed: ['Tavily'] });
   });
   it('goes on when one source is down, and drops results about something else', async () => {
     overrides['www.who.int'] = () => { throw new Error('down'); };
-    overrides['www.ebi.ac.uk'] = () => json({ resultList: { result: [{ id: '2', source: 'MED', title: 'Tomato yields', abstractText: 'Tomatoes grow.' }] } });
+    overrides['www.ebi.ac.uk'] = () => json({ resultList: { result: [{ id: '2', source: 'MED', title: 'Typhoid fever', abstractText: 'Typhoid, unlike measles, is caused by a bacterium.' }] } });
     const r = await more(CLAIM, HEALTH);
     expect(r.failed).toEqual(['WHO']);
     expect(r.evidence.map(e => e.from)).toEqual(['MedlinePlus', 'PubMed']);
@@ -107,6 +107,12 @@ describe('rules for these sources', () => {
     expect(applyRules(MINISTER, supported, [review]).verdict).toBe('INSUFFICIENT_EVIDENCE');
     expect(applyRules('The minister did not resign from the party.', supported, [review]).verdict).toBe('SUPPORTED');
     expect(applyRules(MINISTER, supported, [{ ...review, rating: 'True' }]).verdict).toBe('SUPPORTED');
+  });
+  it('naming the passages, as in "m2", is not an invented number', () => {
+    const e = [{ id: 'm1', snippet: 'Malaria is spread by mosquitoes.' }, { id: 'm2', snippet: 'An infected mosquito bites you.' }];
+    const judged = { verdict: 'CONTRADICTED', claimSays: 'houseflies', sourceSays: 'mosquitoes', explanation: 'Passages m1 and m2 name mosquitoes.', correctFact: null };
+    expect(contradictionProblem('Malaria is spread by houseflies.', judged, e)).toBeNull();
+    expect(contradictionProblem('Malaria is spread by houseflies.', { ...judged, explanation: 'There are 2 kinds.' }, e)).toMatch(/You mentioned 2/);
   });
   it('a Hindi claim can match an English passage through its search words', () => {
     const e = [{ id: 'm1', snippet: 'Measles is a disease caused by a virus.' }];

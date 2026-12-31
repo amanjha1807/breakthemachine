@@ -21,12 +21,17 @@ const PASSAGE_CHARS = 900;
 async function get(url, { params = {}, headers = {}, body, as = 'json' } = {}) {
   const u = new URL(url);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
-  const res = await fetch(u, {
+  const send = () => fetch(u, {
     method: body ? 'POST' : 'GET',
     headers: { 'User-Agent': UA, ...(body && { 'Content-Type': 'application/json' }), ...headers },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  let res = await send();
+  if (res.status === 429) { // too many requests: one more try after a moment
+    await new Promise(r => setTimeout(r, 1200));
+    res = await send();
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return as === 'json' ? res.json() : res.text();
 }
@@ -80,9 +85,15 @@ function titleFit(title, query) {
   const all = searchWords(title);
   const specific = all.filter(w => !GENERIC.has(w));
   const name = (specific.length ? specific : all).map(stem);
-  const same = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a)));
-  return name.filter(t => words.some(w => same(t, w))).length / Math.max(1, name.length);
+  return name.filter(t => words.some(w => sameWord(t, w))).length / Math.max(1, name.length);
 }
+const sameWord = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a)));
+
+// A study about typhoid can mention malaria and flies, but it is not about malaria.
+const studyFits = search => r => {
+  const words = searchWords(search).map(stem);
+  return searchWords(r.title).some(t => words.some(w => sameWord(stem(t), w)));
+};
 
 // WHO has no text search, so the list of its fact sheets is kept for a day and matched by title.
 const WHO = 'https://www.who.int/api/hubs/factsheets';
@@ -147,7 +158,7 @@ async function pubmed({ claim, search }) {
       title: text('ArticleTitle') + (year ? ` (${year})` : ''),
       text: excerpt(`${claim} ${search}`, abstract, { ending: true }),
     };
-  });
+  }).filter(studyFits(search));
 }
 
 async function europepmc({ claim, search }) {
@@ -159,7 +170,7 @@ async function europepmc({ claim, search }) {
       // PPR: a study that no other scientist has reviewed yet. The judge and the reader see that.
       title: `${plainText(plainText(r.title))}${r.pubYear ? ` (${r.pubYear})` : ''}${r.source === 'PPR' ? ' (preprint, not peer reviewed)' : ''}`,
       text: excerpt(`${claim} ${search}`, plainText(r.abstractText), { ending: true }),
-    }));
+    })).filter(studyFits(search));
   });
 }
 
