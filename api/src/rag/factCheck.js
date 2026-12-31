@@ -127,7 +127,7 @@ export async function checkFact(text, kb, { replyLang = 'en' } = {}) {
 
   const { citedIds, snapshot, ...rest } = result;
   // "d1" is only a name inside the request; the reader does not know it.
-  rest.explanation = rest.explanation.replace(/\b(?:passage )?d[1-9]\b/g, 'the passage');
+  rest.explanation = rest.explanation.replace(/\b(?:(?:the )?(?:passage|document) )?d[1-9]\b/g, 'the passage');
   return {
     kind: question ? 'question' : 'fact',
     text,
