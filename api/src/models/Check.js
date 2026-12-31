@@ -6,7 +6,7 @@ const { Schema, Types } = mongoose;
 
 const sourceSchema = new Schema(
   {
-    kind: { type: String, enum: ['wikipedia', 'document'], default: 'wikipedia' },
+    kind: { type: String, enum: ['wikipedia', 'document', 'who', 'medlineplus', 'pubmed', 'europepmc', 'crossref', 'factcheck', 'tavily', 'brave'], default: 'wikipedia' },
     url: String,
     title: String,
     snippet: String,
@@ -31,7 +31,10 @@ const claimSchema = new Schema(
     sources: { type: [sourceSchema], default: [] },
     judgeSnapshot: { type: String, default: null },
     evidenceError: { type: Boolean, default: undefined },
-    evidenceSource: { type: String, enum: ['wikipedia', 'documents', null], default: null },
+    evidenceSource: { type: String, enum: ['wikipedia', 'documents', 'more', null], default: null },
+    // The other sources that were searched, by name, and those that could not be reached.
+    searched: { type: [String], default: undefined },
+    notReached: { type: [String], default: undefined },
   },
   { _id: false }
 );

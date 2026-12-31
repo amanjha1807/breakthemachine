@@ -1,8 +1,10 @@
 import { extractClaims } from './extractClaims.js';
 import { findEvidence, EvidenceUnavailable } from '../services/evidence.js';
+import { findMore } from '../services/sources.js';
 import { judgeClaim, findCorrectFact } from './judge.js';
 import { applyRules, citeNumbers, groundedCorrectFact } from './rules.js';
 import { mapLimit } from '../util/mapLimit.js';
+import { config } from '../config.js';
 
 const MAX_FACTUAL_CLAIMS = 15; // bounds cost per check
 
@@ -26,9 +28,9 @@ async function lookUpFact(claimText, result, lang) {
 }
 
 // Judge the claim against one set of passages, then apply the safety rules.
-async function grade(claimText, evidence, source, replyLang, lang) {
+async function grade(claimText, evidence, source, replyLang, lang, search = null) {
   const judged = await judgeClaim(claimText, evidence, replyLang);
-  const final = applyRules(claimText, judged, evidence);
+  const final = applyRules(claimText, judged, evidence, { search });
   const citedIds = final.verdict === INSUFFICIENT ? final.citedIds : citeNumbers(final, evidence);
   const cited = evidence.filter(e => citedIds.includes(e.id));
   let correctFact = groundedCorrectFact(claimText, { ...final, citedIds }, evidence);
@@ -56,9 +58,11 @@ async function grade(claimText, evidence, source, replyLang, lang) {
 // Verifies one factual claim.
 //   mode 'wikipedia': Wikipedia only.
 //   mode 'documents': the user's own knowledge base only (RAG).
-//   mode 'auto':      Wikipedia first; if it has no decisive answer or cannot be
-//                     reached, the user's documents are searched instead.
-export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', kb = null, topic = null, replyLang = 'en' } = {}) {
+//   mode 'auto':      Wikipedia first. If it has no decisive answer or cannot be reached,
+//                     the user's documents, then the other sources (services/sources.js).
+//                     Each step is one more request to the judge, so it stops at the first answer.
+// field and search come from extractClaims and tell the other sources what to look for.
+export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', kb = null, topic = null, field = 'general', search = null, replyLang = 'en' } = {}) {
   const fromDocs = () => grade(claimText, kb ? kb.evidence(claimText) : [], 'documents', replyLang);
   const fromWiki = async () => grade(claimText, await findEvidence(claimText, { lang, topic }), 'wikipedia', replyLang, lang);
 
@@ -68,7 +72,7 @@ export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', 
     else if (r.verdict === INSUFFICIENT && r.explanation.startsWith('No sources')) r.explanation = 'None of your documents discuss this claim.';
     return r;
   }
-  if (mode !== 'auto' || !kb?.passages) return fromWiki();
+  if (mode !== 'auto') return fromWiki();
 
   let wiki = null;
   let wikiError = null;
@@ -79,14 +83,29 @@ export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', 
     if (!(err instanceof EvidenceUnavailable)) throw err;
     wikiError = err;
   }
-  const docs = await fromDocs();
-  if (docs.verdict !== INSUFFICIENT) {
-    docs.explanation = `${wikiError ? 'Wikipedia could not be reached' : 'Wikipedia had no clear answer'}, so your documents were used. ${docs.explanation}`.trim();
-    return docs;
+  const why = wikiError ? 'Wikipedia could not be reached' : 'Wikipedia had no clear answer';
+
+  let docs = null;
+  if (kb?.passages) {
+    docs = await fromDocs();
+    if (docs.verdict !== INSUFFICIENT) {
+      docs.explanation = `${why}, so your documents were used. ${docs.explanation}`.trim();
+      return docs;
+    }
   }
-  if (wiki) return wiki;
-  // Wikipedia was down and the documents do not cover the claim either.
-  return { ...docs, explanation: 'Wikipedia could not be reached and none of your documents discuss this claim.' };
+
+  // The offline demo must not use the internet.
+  const more = config.EVIDENCE_SOURCE === 'offline' ? null : await findMore(claimText, { search, topic, field });
+  const looked = more && { searched: more.searched, notReached: more.failed };
+  if (more?.evidence.length) {
+    const r = await grade(claimText, more.evidence, 'more', replyLang, lang, search);
+    if (r.verdict !== INSUFFICIENT) return { ...r, ...looked, explanation: `${why}, so more sources were searched. ${r.explanation}`.trim() };
+  }
+
+  if (wiki) return { ...wiki, ...looked };
+  if (more?.searched.length) return { verdict: INSUFFICIENT, explanation: 'Wikipedia could not be reached and the other sources had no clear answer.', correctFact: null, evidenceSource: 'more', sources: [], ...looked };
+  if (docs) return { ...docs, ...looked, explanation: 'Wikipedia could not be reached and none of your documents discuss this claim.' };
+  throw wikiError;
 }
 
 // Turns raw text into verified claims. Writes nothing to the database.
@@ -104,7 +123,7 @@ export async function analyzeText(text, lang = 'en', { mode = 'wikipedia', kb = 
       return { ...claim, verdict: 'INSUFFICIENT_EVIDENCE', explanation: 'Not checked: limit of 15 claims per check reached.', sources: [] };
     }
     try {
-      return { ...claim, ...(await verifyClaim(claim.text, lang, { mode, kb, topic: claim.topic, replyLang })) };
+      return { ...claim, ...(await verifyClaim(claim.text, lang, { mode, kb, topic: claim.topic, field: claim.field, search: claim.search, replyLang })) };
     } catch (err) {
       if (!(err instanceof EvidenceUnavailable)) throw err;
       // Said plainly instead of guessing: this claim was not checked.

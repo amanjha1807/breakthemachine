@@ -16,7 +16,7 @@ words: upload pdf txt file size format paste text delete document how to add sup
 1. Open **Knowledge base**.
 2. Drop files into the box, or paste text and give it a title.
 3. Under **Check a fact**, paste one fact or ask a question.
-4. For a whole AI answer, open **Hallucination check** and choose "Wikipedia, then my documents" or "My documents only".
+4. For a whole AI answer, open **Hallucination check** and choose "All" or "My documents only".
 
 Allowed files: PDF, TXT, Markdown, CSV, TSV, JSON, JSONL and HTML. Up to 10 MB each and 50 documents per account.
 

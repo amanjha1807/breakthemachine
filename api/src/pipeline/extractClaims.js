@@ -11,6 +11,8 @@ const ClaimList = z.object({
         type: z.enum(['factual', 'opinion', 'prediction', 'not_checkable']),
         // Where to look the claim up. Optional: a bad value never loses the claim.
         topic: z.string().trim().min(1).max(200).nullable().catch(null),
+        field: z.enum(['health', 'politics', 'science', 'general']).catch('general'), // which other sources fit
+        search: z.string().trim().min(2).max(200).nullable().catch(null), // English search words for them
       })
     )
     .max(40),

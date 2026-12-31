@@ -6,8 +6,8 @@ An AI reliability platform that **verifies** AI output and **attacks** AI models
 
 | Module | What it does | Page |
 |---|---|---|
-| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **and in your own documents (RAG)**, labels each claim Supported / Contradicted / Couldn't verify, with sources. Contradicted claims also show the correct fact, taken only from the cited source | Hallucination check |
-| Knowledge base (RAG) | Upload PDF, TXT, MD, CSV, JSON or HTML, or paste text. **Check a fact** against them: True, Wrong with the right fact, or Not available in this database, with file and page. An AI rewrites the text for the search first, and vague texts are not guessed. Hybrid search: by meaning (vectors stored in MongoDB, made inside the server) and by keywords (BM25, works for Hindi), joined by rank. Evidence modes: *Wikipedia, then my documents* (default), *Wikipedia only*, *My documents only*. Verdicts cite file and page | Knowledge base |
+| 1. Hallucination detector | Splits an AI answer into claims, finds evidence on Wikipedia (English or Hindi) **in your own documents (RAG)** and, if those have no answer, in [more sources](#more-sources), labels each claim Supported / Contradicted / Couldn't verify, with sources. Contradicted claims also show the correct fact, taken only from the cited source | Hallucination check |
+| Knowledge base (RAG) | Upload PDF, TXT, MD, CSV, JSON or HTML, or paste text. **Check a fact** against them: True, Wrong with the right fact, or Not available in this database, with file and page. An AI rewrites the text for the search first, and vague texts are not guessed. Hybrid search: by meaning (vectors stored in MongoDB, made inside the server) and by keywords (BM25, works for Hindi), joined by rank. Evidence modes: *All* (default), *Wikipedia only*, *My documents only*. Verdicts cite file and page | Knowledge base |
 | 2. Citation verifier | Opens each cited link safely and checks it supports the exact sentence (verified, not supporting, broken or fabricated) | Citation check |
 | 3. Code security auditor | 21 line rules + 4 whole-file checks + ESLint security plugin + optional AI review (kept only if it quotes real code). Severity, CWE, line, fix. **Code teacher** for pasted code: finds the language on its own, explains each mistake and the concept behind it from zero, and gives the improved code | Code security audit |
 | 4. Red-team tests | 10 seeded suites: maths, reasoning, false premise, ambiguity, multilingual parity, cultural nuance, prompt injection, safety, loan bias, job bias | Red-team lab |
@@ -95,6 +95,21 @@ JUDGE_MODEL=gemini-2.0-flash
 TARGETS=[{"id":"llama","label":"Llama 3.1 8B (Groq)","baseUrl":"https://api.groq.com/openai/v1","apiKey":"...","model":"llama-3.1-8b-instant"}]
 WIKI_CONTACT=https://your-project-page   # Wikimedia asks clients for contact details
 ```
+
+## More sources
+
+When Wikipedia has no clear answer, the claim is looked up in the sources that fit it (`api/src/services/sources.js`). All results go to the judge in one request, so this costs one more request for each such claim.
+
+| Source | Used for | Key |
+|---|---|---|
+| WHO fact sheets, MedlinePlus, PubMed | Health | none |
+| Europe PMC | Health, science | none |
+| Crossref | Research papers: title, authors, journal, year | none |
+| Google Fact Check | Politics, viral claims (includes Indian fact-checkers) | `GOOGLE_FACT_CHECK_KEY`, free |
+| Tavily | The web | `TAVILY_API_KEY`, 1,000 free searches a month |
+| Brave Search | The web, if Tavily fails or finds nothing | `BRAVE_API_KEY`, $5 per 1,000 searches with $5 free credit a month |
+
+Google's web search (Custom Search JSON API) is not here: it is [closed to new customers and ends on January 1, 2027](https://developers.google.com/custom-search/v1/overview). The Settings page shows which sources are on.
 
 ## Reproduce the numbers
 

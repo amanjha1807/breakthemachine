@@ -22,7 +22,14 @@ const SAMPLES = [
   },
 ];
 
-const MODE_LABEL = { auto: t('Wikipedia + documents'), wikipedia: 'Wikipedia', documents: t('My documents') };
+const MODE_LABEL = { auto: t('All sources'), wikipedia: 'Wikipedia', documents: t('My documents') };
+
+// Names of organisations are the same in every language.
+const SOURCE_NAME = {
+  who: 'WHO', medlineplus: 'MedlinePlus', pubmed: 'PubMed', europepmc: 'Europe PMC', crossref: 'Crossref', factcheck: 'Google Fact Check',
+  tavily: 'Web', brave: 'Web',
+};
+const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
 const RELATION = {
   supports: ['good', t('Says the same thing')],
@@ -36,7 +43,7 @@ export async function verifyPage({ el, params, meta }) {
   const [id] = params;
   el.append(
     h('div.page-head',
-      h('div', h('h1', t('Hallucination check')), h('p.sub', t('Paste an AI answer. We check every claim with Wikipedia and your own documents, and show you the source.'))),
+      h('div', h('h1', t('Hallucination check')), h('p.sub', t('Paste an AI answer. We check every claim with Wikipedia, your own documents and trusted sources like WHO, and show you where we found it.'))),
       id ? h('div.actions', h('a.btn.secondary', { href: '#/verify' }, t('New check'))) : null)
   );
   const layout = h('div.split');
@@ -58,7 +65,7 @@ export async function verifyPage({ el, params, meta }) {
   text.addEventListener('input', () => { counter.textContent = `${text.value.length.toLocaleString(locale)} / 12,000`; });
   const lang = h('select', { id: 'lang' }, h('option', { value: 'en' }, t('English')), h('option', { value: 'hi' }, 'हिंदी (Hindi)'));
   const mode = h('select', { id: 'mode' },
-    h('option', { value: 'auto' }, t('Wikipedia, then my documents')),
+    h('option', { value: 'auto' }, t('All: Wikipedia, my documents, then more sources')),
     h('option', { value: 'wikipedia' }, t('Wikipedia only')),
     h('option', { value: 'documents' }, t('My documents only')));
   const kbNote = h('span.hint', t('Loading knowledge base…'));
@@ -97,7 +104,7 @@ function howItWorks() {
   return h('div.card.card-pad',
     h('h2', t('How we check')),
     h('div.grid.g4.mt', step(1, t('Find the claims'), t('We split the answer into small claims. Opinions are set aside, because nobody can prove those.')),
-      step(2, t('Look for proof'), t('We search Wikipedia first, then your documents if needed. The judge can use only what we find there.')),
+      step(2, t('Look for proof'), t('We search Wikipedia first. If the answer isn\'t there, we look in your documents, then in medical, research, fact-check and web sources. The judge can use only what we find.')),
       step(3, t('Decide'), t('The judge compares each claim with that proof. No proof, no verdict.')),
       step(4, t('Double-check'), t('Our code then looks for weak verdicts, such as a number that isn\'t in the source, and marks them as not verified.')))
   );
@@ -170,6 +177,7 @@ function renderResult(c) {
       tile(t('Couldn\'t verify'), s.insufficientEvidence)),
     h('div.mt', verdictBar(s)),
     s.fromDocuments && c.evidenceMode === 'auto' ? h('div.mt', alertBox('info', t`${s.fromDocuments} claim${s.fromDocuments === 1 ? ' was' : 's were'} decided from your documents`, t('Wikipedia didn\'t have a clear answer, so we looked in your knowledge base.'))) : null,
+    s.fromMoreSources ? h('div.mt', alertBox('info', t`${s.fromMoreSources} claim${s.fromMoreSources === 1 ? ' was' : 's were'} decided from other sources`, t('Wikipedia didn\'t have a clear answer, so we looked further. The source is shown under each claim.'))) : null,
     s.evidenceErrors ? h('div.mt', alertBox('warning', t`${s.evidenceErrors} claim(s) could not be checked`, t('We couldn\'t reach the source for these, so they say "Couldn\'t verify". Try again a little later.'))) : null,
     h('p.small.muted.mt', t`Evidence coverage: ${pct(s.coverage)} of factual claims got a decisive verdict. `,
       t('We don\'t give one overall "truth score", because one wrong sentence doesn\'t make the whole answer false.')),
@@ -185,9 +193,13 @@ function renderResult(c) {
       cl.sources.map(src => h(`div.source${src.kind === 'document' ? '.doc' : ''}`,
         src.kind === 'document'
           ? h('div.row', { style: { gap: '6px' } }, icon('file'), h('b', src.title), h('span.badge.info', t('Your document')))
-          : h('a', { href: src.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), ` ${src.title}`),
+          : h('div.row', { style: { gap: '6px' } },
+              h('a', { href: src.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), ` ${src.title}`),
+              SOURCE_NAME[src.kind] ? h('span.badge.info', SOURCE_NAME[src.kind] === 'Web' ? siteOf(src.url) : SOURCE_NAME[src.kind]) : null),
         h('blockquote', `“${src.snippet}”`),
-        src.retrievedAt ? h('div.tiny.muted.mt-s', t`Retrieved ${dateTime(src.retrievedAt)}`) : null))
+        src.retrievedAt ? h('div.tiny.muted.mt-s', t`Retrieved ${dateTime(src.retrievedAt)}`) : null)),
+      cl.searched?.length && cl.verdict === 'INSUFFICIENT_EVIDENCE' ? h('div.tiny.muted.mt-s', t`Also searched: ${cl.searched.join(', ')}`) : null,
+      cl.notReached?.length ? h('div.tiny.muted.mt-s', t`Could not be reached: ${cl.notReached.join(', ')}`) : null
     )) : empty('help', t('We couldn\'t find any claims in this text.'))
   );
 

@@ -16,6 +16,7 @@ import benchmarksRouter from './routes/benchmarks.js';
 import dashboardRouter from './routes/dashboard.js';
 import guideRouter from './routes/guide.js';
 import knowledgeRouter from './routes/knowledge.js';
+import { sourceStatus } from './services/sources.js';
 import { judgeConfigured } from './services/llm.js';
 import { eslintAvailable } from './codeaudit/eslint.js';
 import { SUITES } from './redteam/suites/index.js';
@@ -68,6 +69,7 @@ export function createApp() {
       suites: Object.keys(SUITES).length,
       retentionDays: 7,
       evidenceSource: config.EVIDENCE_SOURCE,
+      moreSources: sourceStatus(),
     });
   });
 

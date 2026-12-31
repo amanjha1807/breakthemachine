@@ -31,5 +31,11 @@ services:
         sync: false
       - key: TARGETS              # JSON list of models to red-team
         sync: false
+      - key: GOOGLE_FACT_CHECK_KEY # optional, political and viral claims
+        sync: false
+      - key: TAVILY_API_KEY       # optional, web search
+        sync: false
+      - key: BRAVE_API_KEY        # optional, second web search
+        sync: false
       - key: GITHUB_TOKEN         # optional, raises the GitHub import limit
         sync: false

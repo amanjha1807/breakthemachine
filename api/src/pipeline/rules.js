@@ -2,15 +2,19 @@ import { contentWords, namesIn, numbersIn, terms, toAsciiDigits } from '../util/
 
 const SAME_SUBJECT = 0.45; // similarity of a claim and a passage, measured in rag/vectors.js
 
+const FALSE_RATING = /false|fake|incorrect|mislead|misrepresent|baseless|fabricat|not true|wrong|untrue|pants on fire|altered|doctored|edited|satire|झूठ|फ़र्ज़ी|फर्जी|फ़ेक|फेक|ग़लत|गलत|भ्रामक/i;
+const DENIES = /(?<!\p{L})(not|no|never|false|fake|hoax|myth|untrue|nahi|nahin|jhooth|galat)(?!\p{L})|n't|नहीं|झूठ|फ़र्ज़ी|फर्जी|ग़लत|गलत/iu;
+
 const downgrade = (result, why) => ({ ...result, verdict: 'INSUFFICIENT_EVIDENCE', explanation: why });
 
 // Deterministic checks applied after the judge. They can only make a verdict
 // more cautious, never more confident. Plain code, so they are fully testable.
-export function applyRules(claimText, result, evidence) {
+// `search`: English search words for the claim. They let a claim in Hindi match an English passage.
+export function applyRules(claimText, result, evidence, { search = null } = {}) {
   if (result.verdict === 'INSUFFICIENT_EVIDENCE') return result;
 
   const cited = evidence.filter(e => result.citedIds.includes(e.id));
-  const claimWords = contentWords(claimText);
+  const claimWords = contentWords(`${claimText} ${search ?? ''}`);
 
   // Rule 1: a cited passage must share at least two content words with the claim. A passage
   // from the user's documents may say it in other words, if its meaning is close.
@@ -23,6 +27,11 @@ export function applyRules(claimText, result, evidence) {
     const missing = numbersIn(claimText).filter(n => !sourceNumbers.has(n));
     if (missing.length) {
       return downgrade(result, `The source does not contain the number ${missing.join(', ')}, so this is not confirmed.`);
+    }
+    // Rule 3: a fact-check repeats the statement that it checks. If it rates the statement as
+    // false, it cannot support a claim, unless the claim itself says that something is not so.
+    if (cited.length && cited.every(e => FALSE_RATING.test(e.rating ?? '')) && !DENIES.test(claimText)) {
+      return downgrade(result, 'Fact-checkers rated a statement like this as false, so it is not confirmed.');
     }
   }
   return result;

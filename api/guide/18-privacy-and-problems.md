@@ -9,6 +9,7 @@ words: privacy data stored delete retention who can see gdpr confidential safe d
 - **Red-team runs** are kept, so that you can compare them later.
 - **The guide's chat** is deleted 7 days after your last message.
 - **What is sent to AI providers**: the text or code you check goes to the judge model. Test questions go to the model you test. If you use an AI judge, it gets the questions and answers. Your chat messages go to the model that powers the guide.
+- **What is sent to search services**: single claims from your text, or search words for them, go to Wikipedia. If you chose "All", they can also go to the other sources, such as PubMed or a web search. Your name and your documents are never sent there.
 
 Do not paste secrets or personal data that the AI provider must not see. What a provider does with the data depends on its own terms.
 
@@ -44,7 +45,7 @@ words: not working error help troubleshooting problem issue slow stuck fix bug u
 - **"Your session expired"**: sign in again.
 - **"Cannot reach the server"**: the app is not running, or the free host is waking up. Wait a minute and reload.
 - **Wikipedia could not be reached**: try later. The server's owner should set WIKI_CONTACT.
-- **All claims "Couldn't verify"**: the topic may not be on Wikipedia. Add your own documents.
+- **All claims "Couldn't verify"**: the sources may not cover the topic. Add your own documents, or ask the server's owner to switch on web search.
 
 ## Known limits of the platform
 words: limitations weaknesses honest cannot does not support future not available image voice

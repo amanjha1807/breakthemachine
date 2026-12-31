@@ -143,6 +143,8 @@ function judge(system, user) {
       .filter(s => s.length > 8)
       .map(s => ({
         text: s,
+        field: /\b(vaccin|disease|virus|cancer|vitamin|medicine|measles|diabetes|malaria)/i.test(s) ? 'health' : /\b(minister|election|parliament|government|party|president)\b/i.test(s) ? 'politics' : /\b(study|paper|journal|researchers?)\b/i.test(s) ? 'science' : 'general',
+        search: [...content(s)].filter(w => !/\d/.test(w)).slice(0, 5).join(' '),
         type: /\b(best|beautiful|i think|i feel|should)\b/i.test(s) ? 'opinion' : /\bwill\b/i.test(s) ? 'prediction' : 'factual',
       }));
     return { claims };

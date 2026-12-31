@@ -14,6 +14,7 @@ export function summarize(claims, citations = []) {
     coverage: factual.length ? (supported + contradicted) / factual.length : null,
     evidenceErrors: claims.filter(c => c.evidenceError).length,
     fromDocuments: factual.filter(c => c.evidenceSource === 'documents' && c.verdict !== 'INSUFFICIENT_EVIDENCE').length,
+    fromMoreSources: factual.filter(c => c.evidenceSource === 'more' && c.verdict !== 'INSUFFICIENT_EVIDENCE').length,
     citations: citations.length,
     citationsProblem: citations.filter(c => ['unreachable', 'unrelated', 'contradicts'].includes(c.relation)).length,
   };

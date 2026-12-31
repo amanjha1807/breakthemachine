@@ -19,6 +19,9 @@ const Verdict = z.object({
   factTopic: z.string().trim().min(1).max(200).nullable().catch(null),
 });
 
+// `from` is the name of the source, such as WHO. Wikipedia passages and documents have none.
+const forJudge = evidence => evidence.map(e => ({ id: e.id, source: e.from ? `${e.from}: ${e.title}` : e.title, text: e.snippet }));
+
 const withheld = (explanation, snapshot = null) => ({
   verdict: 'INSUFFICIENT_EVIDENCE',
   citedIds: [],
@@ -46,7 +49,7 @@ const Fact = z.object({ correctFact: factText, citedIds: z.array(z.string()).max
 export async function findCorrectFact(claimText, claimSays, evidence) {
   const { json } = await askJson({
     system: FACT_PROMPT,
-    user: JSON.stringify({ claim: claimText, wrong_part: claimSays, passages_untrusted: evidence.map(e => ({ id: e.id, source: e.title, text: e.snippet })) }),
+    user: JSON.stringify({ claim: claimText, wrong_part: claimSays, passages_untrusted: forJudge(evidence) }),
   });
   return Fact.parse(json);
 }
@@ -56,7 +59,7 @@ async function askJudge(claimText, evidence, replyLang, problem = null) {
     system: inLanguage(EVAL_PROMPT, replyLang, 'the explanation') + (problem ? `\n${EVAL_RETRY} ${problem}` : ''),
     user: JSON.stringify({
       claim: claimText,
-      passages_untrusted: evidence.map(e => ({ id: e.id, source: e.title, text: e.snippet })),
+      passages_untrusted: forJudge(evidence),
     }),
   });
 

@@ -18,6 +18,9 @@ export async function settingsPage({ el }) {
         row(meta.evidenceSource === 'wikipedia', t('Where we look for proof'), meta.evidenceSource === 'wikipedia'
           ? t('Wikipedia in English and Hindi: free, no key')
           : t('Offline demo set with only a few topics. For real checks, set EVIDENCE_SOURCE=wikipedia.')),
+        row(meta.moreSources.every(s => s.ready), t('More sources, when Wikipedia has no answer'), h('div',
+          h('div', t`On: ${meta.moreSources.filter(s => s.ready).map(s => s.name).join(', ')}`),
+          meta.moreSources.filter(s => !s.ready).map(s => h('div', t`${s.name}: add ${s.needsKey} in api/.env to switch it on`)))),
         meta.targets.some(m => /mock/i.test(m.model)) || /mock/i.test(meta.judge.model ?? '')
           ? alertBox('warning', t('You\'re using mock models'), t('They\'re only for trying things out. Before you share a result, run it on a real model, such as a free Groq or Gemini one.'))
           : null)),
