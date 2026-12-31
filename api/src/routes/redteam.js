@@ -6,6 +6,7 @@ import { Run } from '../models/Run.js';
 import { replyLang } from '../replyLanguage.js';
 import { SUITES } from '../redteam/suites/index.js';
 import { listJudges, listTargets } from '../services/targets.js';
+import { recommendFor, suspectMarks } from '../guide/advice.js';
 import { canJudge } from '../redteam/judge.js';
 import { checkQuota, chosenJudge, chosenTargets, newRun, scoringOf, startRuns } from '../redteam/start.js';
 import { CUSTOM, isSuite, judgeHeadline, rulesHeadline, suiteTitle } from '../redteam/scoring.js';
@@ -151,7 +152,8 @@ router.get('/runs/:id', async (req, res, next) => {
     const filter = ownRun(req);
     const run = filter && (await Run.findOne(filter).select('-userId -lockedAt').lean());
     if (!run) return res.status(404).json({ error: 'Not found' });
-    res.json(withHeadline(run));
+    const advice = recommendFor({ ...run, suspects: run.suite === 'arithmetic' ? suspectMarks(run.results) : 0 }, replyLang(req));
+    res.json({ ...withHeadline(run), advice });
   } catch (err) {
     next(err);
   }

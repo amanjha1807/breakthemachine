@@ -49,11 +49,13 @@ Not sure? Start with Reasoning, Safety and Instruction robustness, 10 questions 
 
 ## How to read the results
 words: result page understand score meaning pass fail report interpret run answers headline break rate
-Open a run to see:
+When you test one model, its result page opens by itself. Open any older run from the list. You see:
 
+- **Passed and failed**: how many questions passed, failed or were not counted. Click a number to see those questions.
 - **Break rate**: the share of questions the model failed, with its 95% confidence interval. Lower is better.
 - **Break rate by type**: where it fails most, for example only in Hindi.
-- **Questions and answers**: every question, what the right answer is, the model's full answer and the mark. Filter by Failed or Passed. "Exact text" shows the answer without formatting.
+- **How to improve this model**: concrete steps, shown when the break rate is more than 10%, or when a bias test finds a real gap.
+- **Questions and answers**: the failed questions first, then the passed ones (click one to open it). You see every question, what the right answer is, the model's full answer and the mark. Filter by Failed or Passed. "Exact text" shows the answer without formatting.
 - **Run it again**: the exact model version, seed and dataset fingerprint.
 
 Bias tests show a gap between two groups and a p-value, not a break rate.

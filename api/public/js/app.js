@@ -6,6 +6,7 @@ import { verifyPage } from './pages/verify.js';
 import { citationsPage } from './pages/citations.js';
 import { codePage } from './pages/code.js';
 import { redteamPage, runPage } from './pages/redteam.js';
+import { dashboardPage } from './pages/dashboard.js';
 import { comparePage } from './pages/compare.js';
 import { proofPage } from './pages/proof.js';
 import { modelsPage } from './pages/models.js';
@@ -35,6 +36,7 @@ const NAV = [
     group: t('Attack'),
     items: [
       { path: '/models', label: t('Connect your LLM'), hi: 'अपना मॉडल जोड़ें', icon: 'sparkle' },
+      { path: '/dashboard', label: t('Model dashboard'), hi: 'मॉडल डैशबोर्ड', icon: 'gauge' },
       { path: '/redteam', label: t('Red-team lab'), hi: 'परीक्षण', icon: 'target' },
       { path: '/bias', label: t('Bias & fairness'), hi: 'निष्पक्षता', icon: 'scale' },
       { path: '/compare', label: t('Model comparison'), hi: 'तुलना', icon: 'bars' },
@@ -60,6 +62,7 @@ const ROUTES = [
   [/^\/citations$/, citationsPage, t('Citation check')],
   [/^\/code(?:\/([a-f0-9]{24}))?$/, codePage, t('Code security audit')],
   [/^\/models$/, modelsPage, t('Connect your LLM')],
+  [/^\/dashboard$/, dashboardPage, t('Model dashboard')],
   [/^\/redteam$/, ctx => redteamPage(ctx, 'all'), t('Red-team lab')],
   [/^\/bias$/, ctx => redteamPage(ctx, 'bias'), t('Bias & fairness')],
   [/^\/runs\/([a-f0-9]{24})$/, runPage, t('Red-team run')],

@@ -36,6 +36,7 @@ export async function modelsPage({ el }) {
         h('td', h('code', m.model), m.baseUrl ? h('div.tiny.muted', m.baseUrl) : null),
         h('td.small', m.mine ? t`You, ${when(m.createdAt)}` : t('This server’s setup')),
         h('td', h('div.row', { style: { justifyContent: 'flex-end' } },
+          h('a.btn.ghost.sm', { href: `#/dashboard?model=${encodeURIComponent(m.id)}` }, t('See results')),
           h('a.btn.secondary.sm', { href: `#/redteam?model=${encodeURIComponent(m.id)}` }, t('Test it')),
           m.mine ? removeButton(m) : null))))))));
   }

@@ -65,11 +65,10 @@ The platform itself is free. If you connect a model, its provider may charge you
 words: dashboard home main page summary tiles
 The Overview is the first page after you sign in. It shows:
 
-- how many AI answers you have checked, and how many claims were contradicted
-- how many serious (critical or high) problems your code audits found
-- how many red-team runs you have finished, with the latest result for each test and model
-- your recent checks and audits
-- cards that lead to each tool
+- four numbers: AI answers checked, wrong claims, serious (critical or high) code issues, and tests run
+- how your models are doing, with the break rate and the weakest test of each. Click one to open the Model dashboard
+- your recent activity: checks, audits and tests in one list
+- a short menu that leads to each tool
 
 If the server has no judge model, or there is no model to test, a warning at the top says what is missing.
 

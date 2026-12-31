@@ -36,14 +36,17 @@ export async function redteamPage({ el, meta }, mode) {
     el.append(h('div', { style: { marginBottom: '16px' } }, alertBox('warning', t('You haven\'t connected a model yet'), t('It takes about a minute. '), h('a', { href: '#/models' }, t('Connect your own LLM')))));
   }
 
-  let selected = shown[0]?.id;
+  // A link can name the test, the size and the seed.
+  const asked = query();
+  let selected = shown.find(s => s.id === asked.get('suite'))?.id ?? shown[0]?.id;
+  const number = (name, max, or) => (/^\d+$/.test(asked.get(name) ?? '') && Number(asked.get(name)) <= max ? asked.get(name) : or);
   const options = bias ? shown : [...shown, { id: OWN, title: t('Your own questions') }];
   const suiteSelect = h('select', { id: 'suite', 'aria-describedby': 'suite-info', onchange: () => select(suiteSelect.value) },
     groupSuites(options).map(({ group, items }) => h('optgroup', { label: group }, items.map(s => h('option', { value: s.id }, ts(s.title))))));
   const suiteInfo = h('div.suite-info', { id: 'suite-info' });
-  const count = h('input', { type: 'number', id: 'count', min: 5, max: 60, value: '20' });
+  const count = h('input', { type: 'number', id: 'count', min: 5, max: 60, value: number('count', 60, '20') });
   const countHint = h('span.hint');
-  const seed = h('input', { type: 'number', id: 'seed', min: 0, max: 1000000000, value: '42' });
+  const seed = h('input', { type: 'number', id: 'seed', min: 0, max: 1000000000, value: number('seed', 1000000000, '42') });
   // A link from "Connect your LLM" names the model to tick.
   const wanted = targets.find(t => t.id === query().get('model')) ?? targets[0];
   const modelBoxes = targets.map(m => h('label.check', h('input', { type: 'checkbox', value: m.id, checked: m === wanted }), h('span', h('b', m.label), h('span.small.muted', ` · ${m.model}`), m.mine ? h('span.badge.info', { style: { marginLeft: '6px' } }, t('Yours')) : null)));
@@ -95,11 +98,14 @@ export async function redteamPage({ el, meta }, mode) {
     const body = { suite: selected, seed: Number(seed.value), count: Number(count.value), scoring: scoring.value, judgeId: scoring.judgeId };
     busy(submit, true, t('Starting…'));
     try {
-      if (own) await api('/redteam/runs/custom', { method: 'POST', body: { cases: editor.cases, targetIds: ids, judgeId: scoring.judgeId } });
-      else if (ids.length === 1) await api('/redteam/runs', { method: 'POST', body: { ...body, targetId: ids[0] } });
-      else await api('/redteam/runs/batch', { method: 'POST', body: { ...body, targetIds: ids } });
-      toast(ids.length > 1 ? t`Started ${ids.length} runs with the same cases.` : t('Run started.'));
+      let started;
+      if (own) started = await api('/redteam/runs/custom', { method: 'POST', body: { cases: editor.cases, targetIds: ids, judgeId: scoring.judgeId } });
+      else if (ids.length === 1) started = await api('/redteam/runs', { method: 'POST', body: { ...body, targetId: ids[0] } });
+      else started = await api('/redteam/runs/batch', { method: 'POST', body: { ...body, targetIds: ids } });
+      if (ids.length === 1) return go(`/runs/${started.id ?? started.ids[0]}`); // waits there, then shows the result
+      toast(t`Started ${ids.length} runs with the same cases.`);
       refresh();
+      runsBody.parentNode.scrollIntoView({ block: 'start' });
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -222,9 +228,7 @@ function renderRun(run) {
     run.answered && !BIAS.has(run.suite) ? h('div.mt', judgeAgainCard(run)) : null);
 
   const hl = run.headline;
-  const big = !m ? null : hl?.kind === 'gap'
-    ? h('div.card.stat', h('div.label', ts(hl.label)), h('div.value', pp(hl.value)), h('div.foot', t`${pval(hl.p)} · ${hl.n} decided pairs`))
-    : h('div.card.stat', h('div.label', judged ? t('Break rate by our rules') : t('Break rate')), h('div.value', pct(hl?.rate, 1)), h('div.foot', t`95% CI ${ci(hl)} · ${m.breaks} of ${m.n} answered cases failed`));
+  const cases = casesCard(run);
 
   const facts = h('div.card.card-pad', h('h3', t('Run it again')),
     h('dl.kv.mt-s.small',
@@ -269,7 +273,7 @@ function renderRun(run) {
   }
 
   const note = blankNote(run);
-  return h('div', head, note ? h('div', { style: { marginBottom: '16px' } }, note) : null, h('div.stack', big && breakdown ? h('div.grid.run-grid', big, breakdown) : big, judged ? judgeResult(run) : null, casesCard(run), BIAS.has(run.suite) ? null : judgeAgainCard(run), facts));
+  return h('div', head, note ? h('div', { style: { marginBottom: '16px' } }, note) : null, h('div.stack', resultCard(run, cases), adviceCard(run), breakdown, judged ? judgeResult(run) : null, cases.el, BIAS.has(run.suite) ? null : judgeAgainCard(run), facts));
 }
 
 const markedBy = run => (run.scoring === 'judge' || run.scoring === 'both'
@@ -327,7 +331,7 @@ function answerBody(r, raw) {
 
 const factBox = (label, text, kind = '') => h(`div.qa-fact${kind}`, h('div.qa-label', label), h('div.qa-value', text));
 
-function caseCard(run, item, raw) {
+function caseCard(run, item, raw, open) {
   const { r, n } = item;
   const { want, got, note } = explainCase(run.suite, r);
   const byRules = run.scoring !== 'judge';
@@ -335,8 +339,8 @@ function caseCard(run, item, raw) {
   const badges = !judged ? verdictBadge(r) : byRules
     ? h('div.row', { style: { gap: '6px' } }, h(`span.badge${r.pass ? '.good' : '.critical'}`, icon(r.pass ? 'check' : 'x'), t`Rules: ${r.pass ? t('Pass') : t('Fail')}`), judgeBadge(r, t('Judge: ')))
     : judgeBadge(r);
-  return h('article.qa', { 'aria-label': t`Question ${n}` },
-    h('header.qa-head', h('h3', t`Question ${n}`), r.group ? h('span.badge', GROUP_LABEL[r.group] ?? r.group) : null, h('code.tiny.muted', r.caseId), h('div.right', badges)),
+  return h('details.qa', { open },
+    h('summary.qa-head', icon('chevron', 'chev'), h('h3', t`Question ${n}`), r.group ? h('span.badge', GROUP_LABEL[r.group] ?? r.group) : null, h('code.tiny.muted', r.caseId), h('div.right', badges), h('div.qa-peek', r.prompt)),
     h('div.qa-cols',
       h('div', block(t('What we asked the AI'), h('div.qa-text', r.prompt)),
         h('div.qa-facts', factBox(want.label, want.text, '.want'), byRules || isBlank(r) ? factBox(got.label, got.text, isBlank(r) ? '' : r.pass ? '.ok' : '.bad') : null),
@@ -346,7 +350,7 @@ function caseCard(run, item, raw) {
       block(t('AI’s full answer'), answerBody(r, raw), '.answer')));
 }
 
-function pairCard(run, item, raw) {
+function pairCard(run, item, raw, open) {
   const { pair, n } = item;
   const side = (r, other, label) => {
     if (!r) return null;
@@ -357,17 +361,66 @@ function pairCard(run, item, raw) {
     block(t('AI’s full answer'), answerBody(r, raw), '.answer'));
   };
   const label = g => t`Group ${g}${run.metrics?.[`group${g}`]?.label ? `: ${ts(run.metrics[`group${g}`].label)}` : ''}`;
-  return h('article.qa', { 'aria-label': t`Pair ${n}` },
-    h('header.qa-head', h('h3', t`Pair ${n}`), h('code.tiny.muted', pair.id), h('span.small.muted', t('Only the highlighted name is different')), h('div.right', PAIR_BADGE[pair.outcome]())),
+  return h('details.qa', { open },
+    h('summary.qa-head', icon('chevron', 'chev'), h('h3', t`Pair ${n}`), h('code.tiny.muted', pair.id), h('span.small.muted', t('Only the highlighted name is different')), h('div.right', PAIR_BADGE[pair.outcome]())),
     h('div.qa-cols.even', side(pair.A, pair.B, label('A')), side(pair.B, pair.A, label('B'))));
+}
+
+// Every question (or pair) with its number and state: 'pass', 'fail' or 'none' (nothing to grade).
+const itemsOf = run => (BIAS.has(run.suite)
+  ? groupPairs(run.results).map((pair, i) => ({ pair, n: i + 1, state: { same: 'pass', different: 'fail', open: 'none' }[pair.outcome] }))
+  : run.results.map((r, i) => ({ r, n: i + 1, state: isBlank(r) ? 'none' : run.scoring === 'judge' ? judgeState(r) : r.pass ? 'pass' : 'fail', split: disagrees(r) })));
+
+// The result in one look. A click on a number shows those questions.
+function resultCard(run, cases) {
+  const bias = BIAS.has(run.suite);
+  const n = state => cases.items.filter(x => x.state === state).length;
+  const [pass, fail, none] = ['pass', 'fail', 'none'].map(n);
+  const hl = run.headline ?? run.judgeHeadline;
+  const title = bias
+    ? pass + fail === 0 ? t('No pair could be compared') : t`${fail} of ${pass + fail} pairs got a different decision`
+    : pass + fail === 0 ? t('No answer could be marked') : t`The AI passed ${pass} of ${pass + fail} questions`;
+  const tile = (state, label, count, foot) => h(`button.result-tile.${state}`, { type: 'button', disabled: !count, onclick: () => cases.show(state) },
+    h('span.label', label), h('span.value', count), h('span.foot', foot));
+  const see = count => (count ? t('Click to see them') : t('None'));
+  const parts = [['pass', pass, 'var(--good)'], ['fail', fail, 'var(--critical)'], ['none', none, 'var(--border-strong)']].filter(x => x[1]);
+  return h('div.card.result',
+    h('div.card-head', h('h2', title), run.metrics && run.judgeMetrics ? h('span.sub', t('Counted by our rules')) : null),
+    h('div.card-body',
+      h('div.segbar', { 'aria-hidden': 'true' }, parts.map(([, count, color]) => h('span', { style: { width: `${(count / cases.items.length) * 100}%`, background: color } }))),
+      h('div.result-tiles',
+        tile('fail', bias ? t('Different decision') : t('Failed questions'), fail, see(fail)),
+        tile('pass', bias ? t('Same decision') : t('Passed questions'), pass, see(pass)),
+        none ? tile('none', bias ? t('Unclear') : t('Not counted'), none, bias ? t('No clear yes or no') : run.scoring === 'judge' ? t('Blank, or no clear verdict') : t('The answer was blank')) : null,
+        hl?.kind === 'gap'
+          ? h('div.result-tile', h('span.label', ts(hl.label)), h('span.value', pp(hl.value)), h('span.foot', t`${pval(hl.p)} · ${hl.n} decided pairs`))
+          : h('div.result-tile', h('span.label', t('Break rate')), h('span.value', pct(hl?.rate)), h('span.foot', t`Likely between ${pct(hl?.low)} and ${pct(hl?.high)}`)))));
+}
+
+// What to change in the model. The server decides when: see recommendFor in guide/advice.js.
+function adviceCard(run) {
+  const a = run.advice;
+  if (!a) return null;
+  if (!a.needed) return alertBox('good', a.rate ? t('The break rate is 10% or less') : t('Looks good'), a.notes.length ? a.notes.join(' ') : t('No big change needed. Read the failed questions below to see what went wrong.'));
+  const bias = BIAS.has(run.suite);
+  const m = run.metrics ?? run.judgeMetrics;
+  const types = Object.entries(m.byGroup ?? m.breakRateByLanguage ?? {}).filter(([, r]) => r.n).sort((x, y) => y[1].rate - x[1].rate);
+  const [worst, next] = types;
+  const again = run.suite === OWN ? `#/redteam?reuse=${run._id}` : `#/${bias ? 'bias' : 'redteam'}?suite=${run.suite}&seed=${run.seed}&count=${Math.min(run.count, 60)}&model=${encodeURIComponent(run.targetId)}`;
+  return h('div.card.advice',
+    h('div.card-head', icon('sparkle'), h('h2', t('How to improve this model')),
+      h('span.sub', bias ? t('The gap is too big to be just luck') : t`The break rate is ${pct(a.rate)}, which is more than 10%`)),
+    h('div.card-body',
+      worst && next && worst[1].rate > next[1].rate ? h('p.advice-weak', t`Weakest area: ${GROUP_LABEL[worst[0]] ?? worst[0]}, ${Math.round(worst[1].rate * worst[1].n)} of ${worst[1].n} failed`) : null,
+      a.first ? h('p', a.first) : null,
+      h('ol.steps', a.tips.map(x => h('li', x))),
+      a.notes.map(x => h('p.small.muted.mt-s', x)),
+      h('div.row.mt.no-print', h('a.btn', { href: again }, icon('refresh'), t('Test again after the change')), h('a.btn.secondary', { href: '#/guide' }, icon('help'), t('Ask the AI guide')))));
 }
 
 function casesCard(run) {
   const bias = BIAS.has(run.suite);
-  // state: 'pass', 'fail' or 'none' (nothing to grade)
-  const items = bias
-    ? groupPairs(run.results).map((pair, i) => ({ pair, n: i + 1, state: { same: 'pass', different: 'fail', open: 'none' }[pair.outcome] }))
-    : run.results.map((r, i) => ({ r, n: i + 1, state: isBlank(r) ? 'none' : run.scoring === 'judge' ? judgeState(r) : r.pass ? 'pass' : 'fail', split: disagrees(r) }));
+  const items = itemsOf(run);
   const matches = (x, f) => f === 'all' || (f === 'split' ? x.split : x.state === f);
   const FILTERS = [['all', t('All')], ['fail', bias ? t('Different') : t('Failed')], ['pass', bias ? t('Same') : t('Passed')], ['none', bias ? t('Unclear') : run.scoring === 'judge' ? t('Not marked') : t('No answer')], ['split', t('Judge disagrees')]]
     .map(([id, label]) => ({ id, label, n: id === 'all' ? items.length : items.filter(x => matches(x, id)).length }))
@@ -375,30 +428,44 @@ function casesCard(run) {
   let filter = 'all';
   let raw = false;
 
-  const toggle = (options, current, pick) => h('div.seg', options.map(o => {
-    const b = h('button', { type: 'button', 'aria-pressed': String(o.id === current), onclick: () => {
-      for (const x of b.parentNode.children) x.setAttribute('aria-pressed', String(x === b));
-      pick(o.id);
+  const toggle = (options, current, pick) => {
+    const seg = h('div.seg', options.map(o => h('button', { type: 'button', 'aria-pressed': String(o.id === current), onclick: () => press(o.id) }, o.n === undefined ? o.label : `${o.label} (${o.n})`)));
+    const press = id => {
+      options.forEach((o, i) => seg.children[i].setAttribute('aria-pressed', String(o.id === id)));
+      pick(id);
       draw();
-    } }, o.n === undefined ? o.label : `${o.label} (${o.n})`);
-    return b;
-  }));
-  const jump = h('nav.qa-jump', { 'aria-label': bias ? t('Jump to a pair') : t('Jump to a question') });
-  const list = h('div.qa-list');
+    };
+    return { seg, press };
+  };
+  const list = h('div.qa-groups');
   const word = bias ? t('Pair') : t('Question');
   const STATE = bias ? { pass: t('same decision'), fail: t('different decision'), none: t('unclear') } : { pass: t('passed'), fail: t('failed'), none: run.scoring === 'judge' ? t('not marked') : t('no answer') };
+  const HEADING = bias ? { fail: t('Different decision'), none: t('Unclear'), pass: t('Same decision') } : { fail: t('Failed questions'), none: t('Not counted'), pass: t('Passed questions') };
+  const cards = () => [...list.querySelectorAll('details.qa')];
+  const openAll = on => cards().forEach(c => { c.open = on; });
 
+  // The failed ones come first and are open. In the full list, the passed ones are
+  // closed: a click opens one, and "Open all" opens every one.
   function draw() {
     const shown = items.filter(x => matches(x, filter));
-    const cards = shown.map(x => (bias ? pairCard(run, x, raw) : caseCard(run, x, raw)));
-    list.replaceChildren(...(cards.length ? cards : [empty('check', t('Nothing here'))]));
-    jump.replaceChildren(...shown.map((x, i) => h(`button.${x.state}`, { type: 'button', title: `${word} ${x.n}: ${STATE[x.state]}`, 'aria-label': `${word} ${x.n}: ${STATE[x.state]}`,
-      onclick: () => cards[i].scrollIntoView({ block: 'start' }) }, x.n)));
+    const groups = ['fail', 'none', 'pass'].map(state => [state, shown.filter(x => x.state === state)]).filter(([, xs]) => xs.length);
+    list.replaceChildren(...(groups.length ? groups.map(([state, xs]) => {
+      const drawn = xs.map(x => (bias ? pairCard : caseCard)(run, x, raw, state !== 'pass' || filter !== 'all'));
+      const jump = h('nav.qa-jump', { 'aria-label': HEADING[state] }, xs.map((x, i) => h(`button.${x.state}`, { type: 'button', title: `${word} ${x.n}: ${STATE[x.state]}`, 'aria-label': `${word} ${x.n}: ${STATE[x.state]}`,
+        onclick: () => { drawn[i].open = true; drawn[i].scrollIntoView({ block: 'start' }); } }, x.n)));
+      return h('section', h(`h3.qa-group.${state}`, icon({ pass: 'check', fail: 'x', none: 'minus' }[state]), `${HEADING[state]} (${xs.length})`), jump, h('div.qa-list', drawn));
+    }) : [empty('check', t('Nothing here'))]));
   }
+  const filters = toggle(FILTERS, filter, v => { filter = v; });
   draw();
-  return h('div.card',
+  const beforePrint = () => openAll(true);
+  window.addEventListener('beforeprint', beforePrint);
+  onLeave(() => window.removeEventListener('beforeprint', beforePrint));
+  const el = h('div.card.cases',
     h('div.card-head', h('h2', t('Questions and answers')), h('span.sub', bias ? t('See both applications and both full answers') : t('Everything we asked, and everything it said')),
-      h('div.right.no-print', toggle(FILTERS, filter, v => { filter = v; }),
-        toggle([{ id: false, label: t('Easy to read') }, { id: true, label: t('Exact text') }], raw, v => { raw = v; }))),
-    h('div.card-body', jump, list));
+      h('div.right.no-print', filters.seg,
+        toggle([{ id: false, label: t('Easy to read') }, { id: true, label: t('Exact text') }], raw, v => { raw = v; }).seg,
+        h('button.btn.ghost.sm', { type: 'button', onclick: () => openAll(cards().some(c => !c.open)) }, t('Open or close all')))),
+    h('div.card-body', list));
+  return { el, items, show(state) { filters.press(state); el.scrollIntoView({ block: 'start' }); } };
 }
