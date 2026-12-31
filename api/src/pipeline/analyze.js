@@ -1,22 +1,50 @@
 import { extractClaims } from './extractClaims.js';
 import { findEvidence, EvidenceUnavailable } from '../services/evidence.js';
-import { judgeClaim } from './judge.js';
-import { applyRules, groundedCorrectFact } from './rules.js';
+import { judgeClaim, findCorrectFact } from './judge.js';
+import { applyRules, citeNumbers, groundedCorrectFact } from './rules.js';
 import { mapLimit } from '../util/mapLimit.js';
 
 const MAX_FACTUAL_CLAIMS = 15; // bounds cost per check
 
 const INSUFFICIENT = 'INSUFFICIENT_EVIDENCE';
 
+// The passages that prove a claim wrong do not always say what is right: the article "Sun"
+// does not say that the Earth orbits the Sun. Then the article that does is looked up.
+// This is an extra: if it fails for any reason, the verdict stays and no fact is shown.
+async function lookUpFact(claimText, result, lang) {
+  if (result.verdict !== 'CONTRADICTED' || !result.factTopic) return null;
+  try {
+    const evidence = await findEvidence(`${result.factTopic} ${claimText}`, { lang, topic: result.factTopic });
+    if (!evidence.length) return null;
+    const { correctFact, citedIds } = await findCorrectFact(claimText, result.claimSays, evidence);
+    const fact = groundedCorrectFact(claimText, { ...result, correctFact, citedIds }, evidence);
+    return fact && { fact, cited: evidence.filter(e => citedIds.includes(e.id)) };
+  } catch (err) {
+    console.warn('Could not look up the correct fact:', err.message);
+    return null;
+  }
+}
+
 // Judge the claim against one set of passages, then apply the safety rules.
-async function grade(claimText, evidence, source, replyLang) {
+async function grade(claimText, evidence, source, replyLang, lang) {
   const judged = await judgeClaim(claimText, evidence, replyLang);
   const final = applyRules(claimText, judged, evidence);
-  const cited = evidence.filter(e => final.citedIds.includes(e.id));
+  const citedIds = final.verdict === INSUFFICIENT ? final.citedIds : citeNumbers(final, evidence);
+  const cited = evidence.filter(e => citedIds.includes(e.id));
+  let correctFact = groundedCorrectFact(claimText, { ...final, citedIds }, evidence);
+  if (!correctFact && source === 'wikipedia') {
+    const found = await lookUpFact(claimText, final, lang);
+    if (found) {
+      correctFact = found.fact;
+      // The source of the fact comes first, because the fact is what people read first.
+      const isNew = e => !found.cited.some(f => f.url === e.url && f.snippet === e.snippet);
+      cited.splice(0, cited.length, ...found.cited, ...cited.filter(isNew));
+    }
+  }
   return {
     verdict: final.verdict,
     explanation: final.explanation,
-    correctFact: groundedCorrectFact(claimText, final, evidence),
+    correctFact,
     evidenceSource: source,
     sources: cited.map(({ kind, url, title, snippet, retrievedAt, docId, page }) => ({
       kind: kind ?? 'wikipedia', url: url ?? null, title, snippet, retrievedAt, docId: docId ?? null, page: page ?? null,
@@ -32,7 +60,7 @@ async function grade(claimText, evidence, source, replyLang) {
 //                     reached, the user's documents are searched instead.
 export async function verifyClaim(claimText, lang = 'en', { mode = 'wikipedia', kb = null, topic = null, replyLang = 'en' } = {}) {
   const fromDocs = () => grade(claimText, kb ? kb.evidence(claimText) : [], 'documents', replyLang);
-  const fromWiki = async () => grade(claimText, await findEvidence(claimText, { lang, topic }), 'wikipedia', replyLang);
+  const fromWiki = async () => grade(claimText, await findEvidence(claimText, { lang, topic }), 'wikipedia', replyLang, lang);
 
   if (mode === 'documents') {
     const r = await fromDocs();

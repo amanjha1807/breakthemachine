@@ -147,6 +147,13 @@ function judge(system, user) {
       }));
     return { claims };
   }
+  if (system.includes('You correct ONE wrong claim')) {
+    const cw = content(input.claim);
+    const [best] = input.passages_untrusted
+      .flatMap(p => p.text.split(/(?<=[.!?।])\s+/).map(s => ({ id: p.id, s, score: [...content(s)].filter(w => cw.has(w)).length })))
+      .sort((a, b) => b.score - a.score);
+    return { correctFact: best?.s ?? null, citedIds: best ? [best.id] : [] };
+  }
   if (system.includes('You judge ONE claim')) {
     const cw = content(input.claim);
     let best = null;

@@ -39,7 +39,7 @@ words: pipeline technical steps extract claims retrieve evidence wikipedia grade
 3. **Decide**: the judge model compares the claim with those passages only, not with its own memory. It must name the passage it used.
 4. **Double-check**: plain code then checks the verdict and can only make it more careful. For example, "Supported" becomes "Couldn't verify" if a number in the claim is not in the source. For "Contradicted", the judge must copy the wrong words from the claim. If its reason does not fit the claim, it is asked once more, and then the claim becomes "Couldn't verify".
 
-The correct fact is shown only if the cited source really contains it. So the app does not invent corrections.
+The correct fact is shown only if the cited source really contains it. So the app does not invent corrections. If the first source shows that the claim is wrong but not what is right, the app looks up one more Wikipedia article for the correct fact.
 
 ## Limits of the Hallucination check
 words: limit wrong verdict accuracy maximum at most how many claims checked 15 per day mistakes problem not working failed could not verify everything
@@ -48,5 +48,5 @@ words: limit wrong verdict accuracy maximum at most how many claims checked 15 p
 - Wikipedia does not know everything, for example recent news, prices or your company's rules. Add your own documents for those.
 - The judge model can make mistakes, so open the source for anything important.
 - It needs the server's judge model. If the top bar says "Judge not set", checks fail until it is set up.
-- One check uses one request to split the text and one or two for each fact (one more when an answer of the judge is sent back), which matters on free plans.
+- One check uses one request to split the text and one or two for each fact (one more when an answer of the judge is sent back, and one more when the correct fact has to be looked up), which matters on free plans.
 - Checks are deleted after 7 days.

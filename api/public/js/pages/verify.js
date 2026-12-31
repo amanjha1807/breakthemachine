@@ -186,7 +186,7 @@ function renderResult(c) {
         src.kind === 'document'
           ? h('div.row', { style: { gap: '6px' } }, icon('file'), h('b', src.title), h('span.badge.info', t('Your document')))
           : h('a', { href: src.url, target: '_blank', rel: 'noopener noreferrer' }, icon('globe'), ` ${src.title}`),
-        h('blockquote', `“${src.snippet.slice(0, 420)}${src.snippet.length > 420 ? '…' : ''}”`),
+        h('blockquote', `“${src.snippet}”`),
         src.retrievedAt ? h('div.tiny.muted.mt-s', t`Retrieved ${dateTime(src.retrievedAt)}`) : null))
     )) : empty('help', t('We couldn\'t find any claims in this text.'))
   );

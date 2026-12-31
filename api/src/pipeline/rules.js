@@ -49,6 +49,36 @@ export function contradictionProblem(claimText, result, evidence) {
   return null;
 }
 
+// Does the fact answer the claim? "The Sun is at the centre of the Solar System" is true,
+// but it does not correct "The Sun revolves around the Earth every 24 hours". A fact that
+// does is about the same things, so it shares two words with the claim, or one word if it
+// replaces a wrong number. Word beginnings are compared: "boils" fits "boiling".
+function answersClaim(fact, claimText, claimSays) {
+  const starts = s => new Set([...contentWords(s)].filter(w => !/^\d+$/.test(w)).map(w => w.slice(0, 4)));
+  const claim = starts(claimText);
+  const shared = [...starts(fact)].filter(w => claim.has(w)).length;
+  const claimNumbers = numbersIn(claimText);
+  const newNumber = numbersIn(claimSays).length > 0 && numbersIn(fact).some(n => !claimNumbers.includes(n));
+  return shared >= Math.min(newNumber ? 1 : 2, claim.size);
+}
+
+// The judge sometimes explains with a number from a passage that it forgot to cite, so the
+// reader cannot check it. Returns the cited ids plus the passages with those numbers.
+export function citeNumbers(result, evidence) {
+  const ids = [...result.citedIds];
+  const text = e => `${e.title ?? ''}\n${e.snippet}`;
+  const explained = contentWords(result.explanation);
+  for (const n of new Set(numbersIn(result.explanation))) {
+    if (evidence.some(e => ids.includes(e.id) && numbersIn(text(e)).includes(n))) continue;
+    // The number alone proves nothing: its sentence must be about the same thing.
+    const fit = e => Math.max(0, ...e.snippet.split(/(?<=[.!?।])\s+/).filter(s => numbersIn(s).includes(n))
+      .map(s => [...contentWords(s)].filter(w => explained.has(w)).length));
+    const [best] = evidence.map(e => ({ e, score: fit(e) })).filter(x => x.score >= 3).sort((a, b) => b.score - a.score);
+    if (best) ids.push(best.e.id);
+  }
+  return ids;
+}
+
 const MIN_GROUNDED = 0.7; // share of the fact's content words that the cited passages must contain
 const CASELESS = /^[^\p{Ll}]*$/u; // words from scripts without capitals, such as Devanagari
 
@@ -60,6 +90,7 @@ export function groundedCorrectFact(claimText, result, evidence) {
   if (result.verdict !== 'CONTRADICTED' || !fact) return null;
 
   if (plain(fact) === plain(claimText)) return null; // just repeats the wrong claim
+  if (!answersClaim(fact, claimText, result.claimSays)) return null;
 
   const cited = evidence.filter(e => result.citedIds.includes(e.id));
   const source = cited.map(e => `${e.title ?? ''}\n${e.snippet}`).join('\n');

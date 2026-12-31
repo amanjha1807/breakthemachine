@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { askJson } from '../services/llm.js';
-import { EVAL_PROMPT, EVAL_RETRY } from '../prompts.js';
+import { EVAL_PROMPT, EVAL_RETRY, FACT_PROMPT } from '../prompts.js';
 import { inLanguage } from '../replyLanguage.js';
 import { contradictionProblem } from './rules.js';
+
+const factText = z.string().trim().min(3).max(400).nullable().catch(null);
 
 const Verdict = z.object({
   // For CONTRADICTED: the wrong words of the claim, and what a passage says instead.
@@ -12,7 +14,9 @@ const Verdict = z.object({
   citedIds: z.array(z.string()).max(5).default([]),
   explanation: z.string().default('').transform(s => s.slice(0, 600)),
   // Optional extra: a malformed value is dropped without losing the verdict.
-  correctFact: z.string().trim().min(3).max(400).nullable().catch(null),
+  correctFact: factText,
+  // The Wikipedia article to open if the passages do not state the right fact.
+  factTopic: z.string().trim().min(1).max(200).nullable().catch(null),
 });
 
 const withheld = (explanation, snapshot = null) => ({
@@ -34,6 +38,16 @@ export async function judgeClaim(claimText, evidence, replyLang = 'en') {
   const second = await askJudge(claimText, evidence, replyLang, problem);
   if (!contradictionProblem(claimText, second, evidence)) return second;
   return withheld("Verdict withheld: the judge's reason did not match the claim.", second.snapshot);
+}
+
+// For a claim already found to be wrong: what do these new passages say is right?
+const Fact = z.object({ correctFact: factText, citedIds: z.array(z.string()).max(5).default([]) });
+export async function findCorrectFact(claimText, claimSays, evidence) {
+  const { json } = await askJson({
+    system: FACT_PROMPT,
+    user: JSON.stringify({ claim: claimText, wrong_part: claimSays, passages_untrusted: evidence.map(e => ({ id: e.id, source: e.title, text: e.snippet })) }),
+  });
+  return Fact.parse(json);
 }
 
 async function askJudge(claimText, evidence, replyLang, problem = null) {
