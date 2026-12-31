@@ -7,6 +7,7 @@ import { replyLang } from '../replyLanguage.js';
 import { SUITES } from '../redteam/suites/index.js';
 import { listJudges, listTargets } from '../services/targets.js';
 import { recommendFor, suspectMarks } from '../guide/advice.js';
+import { catchMistakes, catchOf } from '../redteam/catchRate.js';
 import { canJudge } from '../redteam/judge.js';
 import { checkQuota, chosenJudge, chosenTargets, newRun, scoringOf, startRuns } from '../redteam/start.js';
 import { CUSTOM, isSuite, judgeHeadline, rulesHeadline, suiteTitle } from '../redteam/scoring.js';
@@ -105,7 +106,7 @@ router.get('/runs', async (req, res, next) => {
     const items = await Run.find(filter)
       .sort({ createdAt: -1 })
       .limit(Math.min(Number(req.query.limit) || 50, 100))
-      .select('suite suiteVersion seed count status targetId target scoring judge metrics judgeMetrics error createdAt')
+      .select('suite suiteVersion seed count status targetId target scoring judge metrics judgeMetrics catchRate error createdAt')
       .lean();
     res.json({ items: items.map(withHeadline) });
   } catch (err) {
@@ -153,7 +154,8 @@ router.get('/runs/:id', async (req, res, next) => {
     const run = filter && (await Run.findOne(filter).select('-userId -lockedAt').lean());
     if (!run) return res.status(404).json({ error: 'Not found' });
     const advice = recommendFor({ ...run, suspects: run.suite === 'arithmetic' ? suspectMarks(run.results) : 0 }, replyLang(req));
-    res.json({ ...withHeadline(run), advice });
+    const { known: _, ...rest } = withHeadline(run);
+    res.json({ ...rest, advice, catchRate: catchOf(run), catchMistakes: catchMistakes(run) });
   } catch (err) {
     next(err);
   }
@@ -165,10 +167,10 @@ router.get('/runs/:id/export', async (req, res, next) => {
     const filter = ownRun(req);
     const run = filter && (await Run.findOne({ ...filter, status: 'completed' }).lean());
     if (!run) return res.status(404).json({ error: 'Not found' });
-    const { _id, suite, suiteVersion, seed, count, target, datasetSha256, results, metrics, grading, createdAt, scoring, judge, judgeMetrics } = run;
+    const { _id, suite, suiteVersion, seed, count, target, datasetSha256, results, metrics, grading, createdAt, scoring, judge, judgeMetrics, known } = run;
     const judged = judgeMetrics ? { scoring, judge, judgeMetrics } : {};
     res.attachment(`run-${suite}-${target?.id ?? 'model'}-${_id}.json`);
-    res.json({ id: _id, suite, suiteVersion, seed, count, target, datasetSha256, createdAt, grading, ...judged, metrics, results });
+    res.json({ id: _id, suite, suiteVersion, seed, count, target, datasetSha256, createdAt, grading, ...judged, metrics, catchRate: catchOf(run), known, results });
   } catch (err) {
     next(err);
   }

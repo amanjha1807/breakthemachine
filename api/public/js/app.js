@@ -9,7 +9,6 @@ import { redteamPage, runPage } from './pages/redteam.js';
 import { dashboardPage } from './pages/dashboard.js';
 import { comparePage } from './pages/compare.js';
 import { proofPage } from './pages/proof.js';
-import { ratesPage } from './pages/rates.js';
 import { modelsPage } from './pages/models.js';
 import { settingsPage } from './pages/settings.js';
 import { knowledgePage } from './pages/knowledge.js';
@@ -46,7 +45,6 @@ const NAV = [
   {
     group: t('Proof'),
     items: [
-      { path: '/rates', label: t('Catch rate & break rate'), hi: 'पकड़ और ग़लती', icon: 'gauge' },
       { path: '/proof', label: t('Benchmarks'), hi: 'प्रमाण', icon: 'flask' },
       { path: '/settings', label: t('Settings'), hi: 'सेटिंग', icon: 'cog' },
     ],
@@ -69,7 +67,6 @@ const ROUTES = [
   [/^\/bias$/, ctx => redteamPage(ctx, 'bias'), t('Bias & fairness')],
   [/^\/runs\/([a-f0-9]{24})$/, runPage, t('Red-team run')],
   [/^\/compare$/, comparePage, t('Model comparison')],
-  [/^\/rates(?:\/([a-f0-9]{24}))?$/, ratesPage, t('Catch rate & break rate')],
   [/^\/proof$/, proofPage, t('Benchmarks & proof')],
   [/^\/settings$/, settingsPage, t('Setup & privacy')],
 ];

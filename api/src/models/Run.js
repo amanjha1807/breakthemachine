@@ -55,6 +55,8 @@ const runSchema = new Schema(
     results: { type: [resultSchema], default: [] },
     metrics: { type: Schema.Types.Mixed, default: null },
     judgeMetrics: { type: Schema.Types.Mixed, default: null },
+    catchRate: { type: Schema.Types.Mixed, default: null }, // see redteam/catchRate.js
+    known: { type: [Schema.Types.Mixed], default: undefined }, // a judge's marks on the known answers
     grading: { type: Number, default: null }, // see redteam/grading.js
   },
   { timestamps: true }

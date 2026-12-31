@@ -1,5 +1,5 @@
 import { SUITES } from './suites/index.js';
-import { RATES_KIND, verifyRates } from '../bench/rates.js';
+import { verifyCatch } from './catchRate.js';
 import { judgeMetrics } from './judge.js';
 import { CUSTOM, judgeHeadline, suiteTitle, usesRules } from './scoring.js';
 import { GRADING_VERSION, gradeAnswer, isBlank, runMetrics } from './grading.js';
@@ -12,7 +12,6 @@ export function verifyReplay(run) {
   if (!run || typeof run !== 'object' || !Array.isArray(run.results)) {
     return { ok: false, problems: ['Not a BreakTheMachine replay file'], checks };
   }
-  if (run.kind === RATES_KIND) return verifyRates(run);
   if (run.suite === CUSTOM) return verifyCustom(run);
   const suite = SUITES[run.suite];
   if (!suite) return { ok: false, problems: [`Unknown test suite "${run.suite}"`], checks };
@@ -50,6 +49,9 @@ export function verifyReplay(run) {
     const judged = run.judgeMetrics ? recountJudge(run, regraded, byRules) : null;
     if (judged && !judged.ok) checks.metrics = false;
     if (!checks.metrics) problems.push('Published numbers differ after re-grading the stored answers');
+    const caught = run.catchRate ? verifyCatch({ ...run, results: cases }) : null; // files from before the catch rate have none
+    if (caught) checks.catchRate = caught.ok;
+    if (caught && !caught.ok) problems.push('The catch rate differs after marking the known answers again');
     const headline = byRules ? suite.headline?.(recomputed) ?? null : judged?.headline ?? null;
     return {
       ok: problems.length === 0,
@@ -57,7 +59,7 @@ export function verifyReplay(run) {
       checks,
       judge: judged ? judgeInfo(run) : null,
       run: { suite: run.suite, title: suite.title, suiteVersion: run.suiteVersion, seed: run.seed, count: run.count, model: run.target?.snapshot ?? run.target?.model ?? null, createdAt: run.createdAt ?? null },
-      recomputed: { headline, cases: regraded.length, failed: byRules ? regraded.filter(r => r.pass === false).length : judged?.metrics.breaks ?? 0, noAnswer: regraded.filter(r => isBlank(r.response)).length },
+      recomputed: { headline, catch: caught?.rules ?? caught?.judge ?? null, cases: regraded.length, failed: byRules ? regraded.filter(r => r.pass === false).length : judged?.metrics.breaks ?? 0, noAnswer: regraded.filter(r => isBlank(r.response)).length },
     };
   } catch (err) {
     return { ok: false, problems: [`Could not re-grade the file: ${err.message}`], checks };

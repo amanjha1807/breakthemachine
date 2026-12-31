@@ -5,6 +5,7 @@ import { findJudge, findTarget } from '../services/targets.js';
 import { mapLimit } from '../util/mapLimit.js';
 import { GRADING_VERSION, gradeAnswer, isBlank, runMetrics } from './grading.js';
 import { JUDGE_VERSION, judgeAnswers, judgeMetrics } from './judge.js';
+import { hasCatchRate, measureCatch, rowsForJudge, rulesCatch } from './catchRate.js';
 import { CUSTOM, usesJudge, usesRules } from './scoring.js';
 
 // Reasoning models think before they answer, and the thinking counts towards the
@@ -34,20 +35,22 @@ export function makeAsker(target, call = askTarget) {
   };
 }
 
-export const unavailable = (id, label, what) =>
+const unavailable = (id, label, what) =>
   Object.assign(new Error(`${what} "${id}" is no longer available`), {
     userMessage: `"${label ?? id}" is no longer connected, so this run could not ${what === 'Judge model' ? 'be marked' : 'start'}.`,
     permanent: true,
   });
 
-export function judgeProblem(err, judge) {
+function judgeProblem(err, judge) {
   const reason = (err.userMessage ?? 'A temporary error occurred.').replace('the tested model', 'the judge model').replace('The tested model', 'The judge model');
   err.userMessage = `The answers are saved, but the judge "${judge.label}" could not mark them. ${reason}`;
   return err;
 }
 
 // Sends every case to the target model, 4 at a time.
-export async function askAll(target, cases) {
+async function askAll(run, cases) {
+  const target = await findTarget(run.targetId, run.userId);
+  if (!target) throw unavailable(run.targetId, run.target?.label, 'Target model');
   const ask = makeAsker(target);
   let snapshot = null;
   const results = await mapLimit(cases, 4, async c => {
@@ -67,6 +70,14 @@ export async function askAll(target, cases) {
   return { results, target: { id: target.id, label: target.label, model: target.model, snapshot } };
 }
 
+// The same judge marked the same known answers before: use those marks again.
+async function earlierMarks(run, judge) {
+  const same = { userId: run.userId, status: 'completed', suite: run.suite, seed: run.seed, 'judge.id': judge.id, 'judge.model': judge.model, 'judge.version': JUDGE_VERSION, replyLang: run.replyLang, 'known.0': { $exists: true } };
+  const ids = rowsForJudge(run).map(r => r.caseId);
+  const old = await Run.findOne({ ...same, 'catchRate.sha256': rulesCatch(run).sha256 }).sort({ createdAt: -1 }).select('known').lean();
+  return old && JSON.stringify(old.known.map(k => k.caseId)) === JSON.stringify(ids) ? old.known : null;
+}
+
 // Asks the questions, unless this run already has the answers, then marks them
 // with the suite's deterministic oracle, a judge model or both, and stores
 // everything for replay.
@@ -84,9 +95,7 @@ export async function processRun(doc) {
   let results = run.results;
   if (!run.answered) {
     const built = custom ? { cases: run.results, datasetSha256: null } : suite.build({ seed: run.seed, count: run.count });
-    const target = await findTarget(run.targetId, run.userId);
-    if (!target) throw unavailable(run.targetId, run.target?.label, 'Target model');
-    const asked = await askAll(target, built.cases);
+    const asked = await askAll(run, built.cases);
     results = asked.results;
     if (judge) {
       await save({ results, answered: true, target: asked.target, suiteVersion: suite?.version ?? null, datasetSha256: built.datasetSha256 });
@@ -108,6 +117,11 @@ export async function processRun(doc) {
     };
   }
 
+  // Last, so that a problem here never costs the result of the test.
+  const caught = hasCatchRate(run)
+    ? await measureCatch({ ...run, results }, judge ? { ask: makeAsker(judge), earlier: await earlierMarks({ ...run, results }, judge) } : {})
+    : { catchRate: null };
+
   await save({
     status: 'completed',
     answered: true,
@@ -119,5 +133,6 @@ export async function processRun(doc) {
     grading: GRADING_VERSION,
     error: null,
     ...judged,
+    ...caught,
   });
 }

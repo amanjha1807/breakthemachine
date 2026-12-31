@@ -31,7 +31,7 @@ const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 100;
 const MAX_TEXT = 1000; // of a message. Pasted code may be longer, but only its start is kept in the chat
 const WAIT_MS = 120_000; // then the guide answers without AI
-const RUN_FIELDS = 'suite count status seed targetId target scoring metrics judgeMetrics error createdAt';
+const RUN_FIELDS = 'suite count status seed targetId target scoring metrics judgeMetrics catchRate error createdAt';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const usedToday = chat => (chat?.usage?.day === today() ? chat.usage.count : 0);

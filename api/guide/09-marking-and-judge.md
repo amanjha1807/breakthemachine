@@ -32,3 +32,18 @@ Open a finished run and scroll to "Mark these answers with an AI judge" (or "Ask
 The stored answers are used, so the tested model is not asked again. The result is saved as a new run.
 
 This also rescues a run whose judge failed, for example because its daily limit was used up. The answers are always saved before marking starts.
+
+## Break rate and catch rate of a test
+words: catch rate break rate difference both numbers ground truth known answers false alarms missed failures checker accurate kitni pakdi
+Every finished red-team test shows two numbers:
+
+- **Break rate**: how often the AI model gave a wrong answer.
+- **Catch rate**: how many wrong answers our checker finds.
+
+Nobody knows in advance whether a model's new answer is right. So for each question of the test, the checker also marks two answers whose truth we already know: one good and one wrong. The catch rate is the share of these wrong answers that it finds. The result also shows how many good answers it marked wrong by mistake.
+
+Example: a maths test with 20 questions gives 20 known wrong and 20 known good answers. If the checker finds 19 of the wrong ones, the catch rate is 95%.
+
+The built-in rules do this for free. An AI judge marks the known answers to the first 20 questions, which takes up to 8 more requests. If it already marked the same ones, those marks are used again.
+
+Bias tests and your own questions have no catch rate, because there are no answers whose truth we know. To reproduce both numbers, export the replay file and upload it at /#/replay.

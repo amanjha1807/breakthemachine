@@ -55,6 +55,9 @@ export function describeRun(run, lang = 'en') {
   if (run.judgeMetrics) lines.push(...rateLines(run.judgeMetrics, lang, run.metrics ? t.judgeSays : ''));
   const blank = run.metrics?.noAnswer ?? run.judgeMetrics?.noAnswer ?? 0;
   if (blank) lines.push(t.blank(blank));
+  for (const [who, c] of [[t.ourRules, run.catchRate?.rules], [t.theJudge, run.catchRate?.judge]]) {
+    if (c) lines.push(t.catchRate(who, c.caught, c.wrong, pct(c.catchRate.rate), c.falseAlarms, c.good));
+  }
   return { ...base, lines, advice: adviceFor(run, lang) };
 }
 

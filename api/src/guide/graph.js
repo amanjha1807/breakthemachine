@@ -1,6 +1,7 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { SUITES } from '../redteam/suites/index.js';
 import { canJudge } from '../redteam/judge.js';
+import { judgeRequests } from '../redteam/catchRate.js';
 import { aboutResults, isConnect, isNo, isOtherModel, isQuestion, isYes, matchModels, modelsIn, suiteName, suitesIn, understand, wantsAdvice, wantsCodeAudit } from './commands.js';
 import { buildPrompt, readDecision, readRewrite, readTranslation, rewritePrompt, translatePrompt } from './prompt.js';
 import { codeIn } from './codeInChat.js';
@@ -234,7 +235,7 @@ export function buildGuide(deps) {
 
       const sizes = jobs.map(j => ({ ...j, requests: requestsFor(j.suite, j) }));
       for (const j of sizes) if (j.requests < count) notes.push(t.onlyHas(suiteName(j.suite), j.requests));
-      const requests = sizes.reduce((s, j) => s + j.requests + (j.judgeId ? Math.ceil(j.requests / 5) : 0), 0) * models.length;
+      const requests = sizes.reduce((s, j) => s + j.requests + (j.judgeId ? Math.ceil(j.requests / 5) + judgeRequests(j.requests) : 0), 0) * models.length;
       const runs = jobs.length * models.length;
       if (runs > left) return say(t.tooManyRuns(runs, left));
 

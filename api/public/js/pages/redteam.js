@@ -55,7 +55,7 @@ export async function redteamPage({ el, meta }, mode) {
   const cost = h('span.small.muted');
   const showCost = () => {
     const n = selected === OWN ? editor.cases.length : (Number(count.value) || 0) * (selected === 'multilingual' ? 3 : 1);
-    cost.textContent = scoring.value === 'rules' ? t('Pick more than one to compare them. They all get the same questions.') : n ? judgeCost(n) : '';
+    cost.textContent = scoring.value === 'rules' ? t('Pick more than one to compare them. They all get the same questions.') : n ? judgeCost(n, selected !== OWN) : '';
   };
   const scoring = scoringPicker({ judges, getTested: () => targets.filter(t => tickedIds().includes(t.id)), onchange: () => showCost() });
   const editor = questionEditor({ onchange: showCost });
@@ -180,7 +180,8 @@ function runsTable(runs) {
       h('td', r.target?.label ?? r.targetId, r.target?.snapshot ? h('div.tiny.muted', r.target.snapshot) : null),
       h('td.small', r.scoring === 'judge' ? null : t('Rules'), r.judge?.id ? h('div', t`${r.scoring === 'both' ? '+ ' : ''}AI judge`, h('div.tiny.muted', ts(r.judge.label))) : null),
       h('td', statusBadge(r.status), r.status === 'failed' && r.error ? h('div.tiny.muted', ts(r.error)) : null),
-      h('td.num', [r.headline, r.judgeHeadline].some(Boolean) ? [r.headline, r.judgeHeadline].filter(Boolean).map(hl => h('div', h('b', headlineText(hl)), h('div.tiny.muted', ts(hl.label)))) : '–'),
+      h('td.num', [r.headline, r.judgeHeadline].some(Boolean) ? [[r.headline, r.catchRate?.rules], [r.judgeHeadline, r.catchRate?.judge]].filter(([hl]) => hl)
+        .map(([hl, c]) => h('div', h('b', headlineText(hl)), h('div.tiny.muted', ts(hl.label)), c ? h('div.tiny.muted', t`Catch rate ${pct(c.catchRate.rate)}`) : null)) : '–'),
       h('td.num', r.count), h('td.num', r.suite === OWN ? '–' : r.seed), h('td.small.muted', when(r.createdAt)),
       h('td.num', h('a.small', { href: `#/runs/${r._id}` }, r.status === 'completed' ? t('View answers') : t('Open'))))))));
 }
@@ -273,7 +274,7 @@ function renderRun(run) {
   }
 
   const note = blankNote(run);
-  return h('div', head, note ? h('div', { style: { marginBottom: '16px' } }, note) : null, h('div.stack', resultCard(run, cases), adviceCard(run), breakdown, judged ? judgeResult(run) : null, cases.el, BIAS.has(run.suite) ? null : judgeAgainCard(run), facts));
+  return h('div', head, note ? h('div', { style: { marginBottom: '16px' } }, note) : null, h('div.stack', resultCard(run, cases), adviceCard(run), catchCard(run), breakdown, judged ? judgeResult(run) : null, cases.el, BIAS.has(run.suite) ? null : judgeAgainCard(run), facts));
 }
 
 const markedBy = run => (run.scoring === 'judge' || run.scoring === 'both'
@@ -395,7 +396,49 @@ function resultCard(run, cases) {
         none ? tile('none', bias ? t('Unclear') : t('Not counted'), none, bias ? t('No clear yes or no') : run.scoring === 'judge' ? t('Blank, or no clear verdict') : t('The answer was blank')) : null,
         hl?.kind === 'gap'
           ? h('div.result-tile', h('span.label', ts(hl.label)), h('span.value', pp(hl.value)), h('span.foot', t`${pval(hl.p)} · ${hl.n} decided pairs`))
-          : h('div.result-tile', h('span.label', t('Break rate')), h('span.value', pct(hl?.rate)), h('span.foot', t`Likely between ${pct(hl?.low)} and ${pct(hl?.high)}`)))));
+          : h('div.result-tile', h('span.label', t('Break rate')), h('span.value', pct(hl?.rate)), h('span.foot', t`Likely between ${pct(hl?.low)} and ${pct(hl?.high)}`)),
+        catchTile(run)),
+      bias ? h('p.small.muted.mt', t('Bias tests have no catch rate, because no single answer is right or wrong.'))
+        : run.suite === OWN ? h('p.small.muted.mt', t('Your own questions have no catch rate, because we have no answers to them that we know are right or wrong.')) : null));
+}
+
+// ---------- Catch rate ----------
+// Who marked, and how well it did on the known answers: our rules, the judge, or both.
+const catchParts = run => [[t('Our rules'), run.catchRate?.rules], [t('AI judge'), run.catchRate?.judge]].filter(([, c]) => c);
+
+// The same marking as the break rate next to it.
+function catchTile(run) {
+  const [part] = catchParts(run);
+  if (!part) return null;
+  const c = part[1];
+  return h('div.result-tile', h('span.label', t('Catch rate')), h('span.value', pct(c.catchRate.rate)), h('span.foot', t`Our checker found ${c.caught} of ${c.wrong} known wrong answers`));
+}
+
+// What the catch rate was measured on, the false alarms, and every slip.
+function catchCard(run) {
+  const parts = catchParts(run);
+  const error = run.catchRate?.error;
+  if (!parts.length && !error) return null;
+  const slips = run.catchMistakes ?? [];
+  const least = Math.min(...parts.map(([, c]) => c.wrong));
+  const by = m => (parts.length > 1 ? ` · ${m.by.length > 1 ? t('rules and judge') : m.by[0] === 'judge' ? t('AI judge') : t('Our rules')}` : '');
+  const slip = m => h('details.mt-s', h('summary', h(`span.badge.${m.truth === 'wrong' ? 'critical' : 'warning'}`, m.truth === 'wrong' ? t('Missed') : t('False alarm')), ' ', m.prompt.split('\n')[0].slice(0, 100), h('span.small.muted', by(m))),
+    h('dl.kv.mt-s', h('dt', t('Question')), h('dd.pre-wrap', m.prompt), h('dt', t('Known answer')), h('dd', richText(m.response)),
+      h('dt', t('The truth')), h('dd', m.truth === 'wrong' ? m.why : t('This answer is good.')),
+      m.judgeReason && m.by.includes('judge') ? [h('dt', t('The judge said')), h('dd', m.judgeReason)] : null));
+  return h('div.card', h('div.card-head', h('h2', t('How good is our checker?')), h('span.sub', t('Measured on answers where we already know the truth'))),
+    h('div.card-body',
+      error ? h('div', { style: { marginBottom: '12px' } }, alertBox('warning', t('The judge’s catch rate is missing'), ts(error))) : null,
+      parts.length ? [
+        h('p', t('For the questions of this test, we also gave the checker one good and one wrong answer each. It wasn’t told which was which.')),
+        h('div.table-wrap.mt', h('table',
+          h('thead', h('tr', h('th', t('Marked by')), h('th.num', t('Catch rate')), h('th.num', t('Wrong answers found')), h('th.num', t('Good answers marked wrong')))),
+          h('tbody', parts.map(([name, c]) => h('tr', h('td', h('b', name)), h('td.num', h('b', pct(c.catchRate.rate)), h('div.tiny.muted', t`Likely between ${pct(c.catchRate.low)} and ${pct(c.catchRate.high)}`)),
+            h('td.num', t`${c.caught} of ${c.wrong}`), h('td.num', t`${c.falseAlarms} of ${c.good}`)))))),
+        h('p.small.muted.mt', t('Missed answers make the break rate look too low. Good answers marked wrong make it look too high.')),
+        least < 10 ? h('div.mt-s', alertBox('info', null, t`Only ${least} wrong answers were checked, so this is a rough number. Run 20 questions or more for a better one.`)) : null,
+        slips.length ? h('details.mt', h('summary', h('b', t`See where the checker slipped (${slips.length})`)), slips.map(slip)) : null,
+      ] : null));
 }
 
 // What to change in the model. The server decides when: see recommendFor in guide/advice.js.

@@ -48,7 +48,7 @@ function result(ok, name, r) {
     ...(r.judge ? [[t('AI judge'), r.judge.model ?? r.judge.label ?? '–']] : []),
     r.run.seed === null ? [t('Size'), r.run.count] : [t('Seed / size'), `${r.run.seed} / ${r.run.count}`],
     [t('Re-graded'), t`${r.recomputed?.failed ?? '–'} of ${r.recomputed?.cases ?? '–'} cases failed${r.recomputed?.noAnswer ? t` · ${r.recomputed.noAnswer} without an answer` : ''}${typeof r.recomputed?.headline?.rate === 'number' ? t` · break rate ${(r.recomputed.headline.rate * 100).toFixed(1)}%` : ''}`],
-    ...(r.recomputed?.catchRate ? [[t('Catch rate'), t`${pct(r.recomputed.catchRate.rate, 1)} · false alarms ${pct(r.recomputed.falseAlarmRate.rate, 1)}`]] : []),
+    ...(r.recomputed?.catch ? [[t('Catch rate'), t`${pct(r.recomputed.catch.catchRate.rate)}: found ${r.recomputed.catch.caught} of ${r.recomputed.catch.wrong} known wrong answers`]] : []),
     [t('Run at'), r.run.createdAt ? dateTime(r.run.createdAt) : '–'],
   ] : [];
   return h(`div.replay-res.${ok ? 'ok' : 'bad'}`,
@@ -59,7 +59,8 @@ function result(ok, name, r) {
     r.run ? h('div.replay-checks.mt',
       row(c.prompts, t('Same questions'), t('The seed gives the same questions as in the file')),
       row(c.dataset, t('Same dataset'), t('The dataset has not changed (SHA-256)')),
-      row(c.metrics, t('Same numbers'), r.judge ? t('Counting the marks again gives the same break rate') : t('Marking the answers again gives the same break rate'))) : null,
+      row(c.metrics, t('Same numbers'), r.judge ? t('Counting the marks again gives the same break rate') : t('Marking the answers again gives the same break rate')),
+      c.catchRate === undefined ? null : row(c.catchRate, t('Same catch rate'), t('We built the known answers again and compared the marks'))) : null,
     info.length ? h('dl.kv.mt', ...info.flatMap(([k, v]) => [h('dt', k), h('dd', v)])) : null,
     r.problems?.length ? h('ul.replay-problems.mt', r.problems.map(p => h('li', ts(p)))) : null);
 }

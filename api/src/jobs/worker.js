@@ -4,8 +4,6 @@ import { processCheck } from './processCheck.js';
 import { CodeAudit } from '../models/CodeAudit.js';
 import { processAudit } from './processAudit.js';
 import { processRun } from '../redteam/runSuite.js';
-import { Measurement } from '../models/Measurement.js';
-import { processMeasurement } from './processMeasurement.js';
 
 // A job queue built on MongoDB, so there is no Redis to run or pay for.
 // Jobs survive restarts: a job whose worker died is retried when its lock expires.
@@ -16,7 +14,6 @@ const KINDS = [
   [Check, processCheck],
   [CodeAudit, processAudit],
   [Run, processRun],
-  [Measurement, processMeasurement],
 ];
 
 // Atomically takes the oldest ready job, so two workers never take the same one.

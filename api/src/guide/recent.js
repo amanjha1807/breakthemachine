@@ -64,7 +64,7 @@ export function auditLine(a, now) {
   return `Code security audit of ${cut(what, 80)}, ${ago(a.createdAt, now)}, ${a.status ?? 'completed'}. ${a.summary ? (levels ? `Found: ${levels}.` : 'No problem found.') : ''}`.trim();
 }
 
-const RUN_LIST = 'suite count status seed targetId target scoring metrics judgeMetrics error createdAt';
+const RUN_LIST = 'suite count status seed targetId target scoring metrics judgeMetrics catchRate error createdAt';
 
 // { list, details, runIds }. `details` is about the newest finished run of the named
 // tests, and is read only when the message is about results.

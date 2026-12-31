@@ -126,9 +126,8 @@ export const QUESTIONS = [
   ['maths test kya check karta hai', 'maths-test'],
   ['test kaise chalaye', 'how-to-run-a-test'],
   ['kya mera api key secure hai', 'is-my-api-key-safe'],
-  ['how is the catch rate measured with known answers', 'measure-catch-rate'],
-  ['catch rate aur break rate mein kya farak hai', 'measure-catch-rate'],
-  ['how can a judge reproduce the catch rate on the same model', 'reproduce-the-catch-rate'],
+  ['how is the catch rate measured', 'break-rate-and-catch-rate'],
+  ['catch rate aur break rate mein kya farak hai', 'break-rate-and-catch-rate'],
 ];
 // Nothing in the knowledge base answers these.
 export const OFF_TOPIC = ['What is the weather in Delhi today?', 'Write a poem about rain', 'Who won the cricket match yesterday?', 'best biryani recipe', 'capital of Australia'];

@@ -71,8 +71,10 @@ export function scoringPicker({ judges, getTested, onchange }) {
   };
 }
 
-export const judgeCost = n => {
-  const calls = Math.ceil(n / JUDGE_BATCH);
+// known: it also marks known answers for the catch rate, two for each of the first 20 questions.
+export const judgeCost = (n, known) => {
+  const calls = Math.ceil(n / JUDGE_BATCH) + (known ? Math.ceil((2 * Math.min(n, 20)) / JUDGE_BATCH) : 0);
+  if (known) return t`The judge uses about ${calls} extra requests per tested model: some to mark the answers, the rest to measure its catch rate.`;
   return t`The judge marks up to ${JUDGE_BATCH} answers per request, so ${n} answer${n === 1 ? ' uses' : 's use'} about ${calls} extra request${calls === 1 ? '' : 's'} per tested model.`;
 };
 
