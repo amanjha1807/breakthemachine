@@ -1275,6 +1275,7 @@ export const server = {
   'Verdict withheld: the judge gave an invalid answer.': 'Decision nahi dikhaya: judge ka jawab samajh nahi aaya.',
   'Verdict withheld: the judge cited a source that does not exist.': 'Decision nahi dikhaya: judge ne aisa source bataya, jo hai hi nahi.',
   'Verdict withheld: no source was cited.': 'Decision nahi dikhaya: judge ne koi source nahi bataya.',
+  "Verdict withheld: the judge's reason did not match the claim.": 'Decision nahi dikhaya: judge ki wajah claim se match nahi hui.',
   'Your knowledge base is empty. Add documents first.': 'Aapka knowledge base khaali hai. Pehle documents add karein.',
   'None of your documents discuss this claim.': 'Aapke kisi document mein is claim ki baat nahi hai.',
   'Wikipedia could not be reached, so your documents were used. {0}': 'Wikipedia nahi khula, isliye aapke documents mein dekha. {0}',

@@ -165,7 +165,7 @@ function judge(system, user) {
     };
     if (!best || bestScore < 2) return { verdict: 'INSUFFICIENT_EVIDENCE', citedIds: [], explanation: 'Mock judge: no passage clearly discusses this claim.' };
     if (/\b(myth|not visible|is not|false|misconception)\b/i.test(best.text) && !/\b(myth|not)\b/i.test(input.claim)) {
-      return { verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: 'Mock judge: the passage says this is not true.' };
+      return { claimSays: input.claim, sourceSays: 'this is not true', verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: 'Mock judge: the passage says this is not true.' };
     }
     const claimNums = nums(input.claim);
     const passNums = new Set(nums(best.text));
@@ -173,12 +173,12 @@ function judge(system, user) {
       return { verdict: 'SUPPORTED', citedIds: [best.id], explanation: 'Mock judge: the passage contains the same facts and numbers.' };
     }
     if (claimNums.length && passNums.size) {
-      return { verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: 'Mock judge: the passage gives a different number.' };
+      return { claimSays: String(claimNums.find(n => !passNums.has(n))), sourceSays: String([...passNums][0]), verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: 'Mock judge: the passage gives a different number.' };
     }
     const names = String(input.claim).match(/\b[A-Z][a-z]{3,}\b/g) ?? [];
     const missing = names.filter(n => !best.text.includes(n));
     if (missing.length && bestScore >= 3) {
-      return { verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: `Mock judge: the passage does not name ${missing[0]} here.` };
+      return { claimSays: missing[0], sourceSays: 'another name', verdict: 'CONTRADICTED', citedIds: [best.id], correctFact: correctFact(), explanation: `Mock judge: the passage does not name ${missing[0]} here.` };
     }
     return { verdict: 'SUPPORTED', citedIds: [best.id], explanation: 'Mock judge: the passage discusses the same facts.' };
   }

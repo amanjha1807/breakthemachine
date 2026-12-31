@@ -37,7 +37,7 @@ words: pipeline technical steps extract claims retrieve evidence wikipedia grade
 1. **Find the claims**: the judge model splits the text into single facts and marks opinions as not checkable.
 2. **Look for proof**: the app looks up the Wikipedia article about each claim's subject, searches for related articles, and searches your documents if needed.
 3. **Decide**: the judge model compares the claim with those passages only, not with its own memory. It must name the passage it used.
-4. **Double-check**: plain code then checks the verdict and can only make it more careful. For example, "Supported" becomes "Couldn't verify" if a number in the claim is not in the source.
+4. **Double-check**: plain code then checks the verdict and can only make it more careful. For example, "Supported" becomes "Couldn't verify" if a number in the claim is not in the source. For "Contradicted", the judge must copy the wrong words from the claim. If its reason does not fit the claim, it is asked once more, and then the claim becomes "Couldn't verify".
 
 The correct fact is shown only if the cited source really contains it. So the app does not invent corrections.
 
@@ -48,5 +48,5 @@ words: limit wrong verdict accuracy maximum at most how many claims checked 15 p
 - Wikipedia does not know everything, for example recent news, prices or your company's rules. Add your own documents for those.
 - The judge model can make mistakes, so open the source for anything important.
 - It needs the server's judge model. If the top bar says "Judge not set", checks fail until it is set up.
-- One check uses one request to split the text and one or two for each fact, which matters on free plans.
+- One check uses one request to split the text and one or two for each fact (one more when an answer of the judge is sent back), which matters on free plans.
 - Checks are deleted after 7 days.

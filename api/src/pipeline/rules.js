@@ -25,6 +25,30 @@ export function applyRules(claimText, result, evidence) {
   return result;
 }
 
+// The same text without capitals and punctuation, for comparing two texts.
+const plain = s => (toAsciiDigits(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(' ');
+
+// "Contradicted" is an accusation, so the judge has to show which words of the claim are
+// wrong. This catches a judge that misreads the claim, for example one that answers
+// "Apollo 11, not Apollo 13" when the claim says Apollo 11. Returns what is wrong with
+// the judge's answer, in words the judge can act on, or null if it holds together.
+export function contradictionProblem(claimText, result, evidence) {
+  if (result.verdict !== 'CONTRADICTED') return null;
+  const claim = plain(claimText);
+  const claimSays = plain(result.claimSays);
+  const sourceSays = plain(result.sourceSays);
+
+  if (!claimSays || !` ${claim} `.includes(` ${claimSays} `)) return 'claimSays was not copied word for word from the claim.';
+  if (!sourceSays) return 'sourceSays was empty.';
+  if (claimSays === sourceSays) return 'claimSays and sourceSays are the same, so nothing is contradicted.';
+  if (plain(result.correctFact) === claim) return 'correctFact repeats the claim, so nothing is contradicted.';
+
+  const known = new Set(numbersIn([claimText, ...evidence.flatMap(e => [e.title ?? '', e.snippet])].join('\n')));
+  const invented = numbersIn(`${result.sourceSays}\n${result.explanation}`).find(n => !known.has(n));
+  if (invented !== undefined) return `You mentioned ${invented}, which is neither in the claim nor in any passage.`;
+  return null;
+}
+
 const MIN_GROUNDED = 0.7; // share of the fact's content words that the cited passages must contain
 const CASELESS = /^[^\p{Ll}]*$/u; // words from scripts without capitals, such as Devanagari
 
@@ -35,8 +59,7 @@ export function groundedCorrectFact(claimText, result, evidence) {
   const fact = result.correctFact;
   if (result.verdict !== 'CONTRADICTED' || !fact) return null;
 
-  const key = s => (toAsciiDigits(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(' ');
-  if (key(fact) === key(claimText)) return null; // just repeats the wrong claim
+  if (plain(fact) === plain(claimText)) return null; // just repeats the wrong claim
 
   const cited = evidence.filter(e => result.citedIds.includes(e.id));
   const source = cited.map(e => `${e.title ?? ''}\n${e.snippet}`).join('\n');

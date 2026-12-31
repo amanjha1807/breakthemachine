@@ -1,9 +1,13 @@
 import { z } from 'zod';
 import { askJson } from '../services/llm.js';
-import { EVAL_PROMPT } from '../prompts.js';
+import { EVAL_PROMPT, EVAL_RETRY } from '../prompts.js';
 import { inLanguage } from '../replyLanguage.js';
+import { contradictionProblem } from './rules.js';
 
 const Verdict = z.object({
+  // For CONTRADICTED: the wrong words of the claim, and what a passage says instead.
+  claimSays: z.string().nullable().catch(null),
+  sourceSays: z.string().nullable().catch(null),
   verdict: z.enum(['SUPPORTED', 'CONTRADICTED', 'INSUFFICIENT_EVIDENCE']),
   citedIds: z.array(z.string()).max(5).default([]),
   explanation: z.string().default('').transform(s => s.slice(0, 600)),
@@ -19,11 +23,22 @@ const withheld = (explanation, snapshot = null) => ({
   snapshot,
 });
 
+// A "contradicted" verdict that does not fit the claim is sent back once. If the second
+// answer does not fit either, no verdict is given: a true claim must not be called false.
 export async function judgeClaim(claimText, evidence, replyLang = 'en') {
   if (evidence.length === 0) return withheld('No sources were found for this claim.');
 
+  const first = await askJudge(claimText, evidence, replyLang);
+  const problem = contradictionProblem(claimText, first, evidence);
+  if (!problem) return first;
+  const second = await askJudge(claimText, evidence, replyLang, problem);
+  if (!contradictionProblem(claimText, second, evidence)) return second;
+  return withheld("Verdict withheld: the judge's reason did not match the claim.", second.snapshot);
+}
+
+async function askJudge(claimText, evidence, replyLang, problem = null) {
   const { json, snapshot } = await askJson({
-    system: inLanguage(EVAL_PROMPT, replyLang, 'the explanation'),
+    system: inLanguage(EVAL_PROMPT, replyLang, 'the explanation') + (problem ? `\n${EVAL_RETRY} ${problem}` : ''),
     user: JSON.stringify({
       claim: claimText,
       passages_untrusted: evidence.map(e => ({ id: e.id, source: e.title, text: e.snippet })),

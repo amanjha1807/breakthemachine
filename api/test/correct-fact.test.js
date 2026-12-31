@@ -54,7 +54,7 @@ describe('judge and pipeline', () => {
     const { verifyClaim } = await import('../src/pipeline/analyze.js');
     return verifyClaim(DATE);
   };
-  const base = { verdict: 'CONTRADICTED', citedIds: ['e1'], explanation: 'x' };
+  const base = { claimSays: '1925', sourceSays: '1889', verdict: 'CONTRADICTED', citedIds: ['e1'], explanation: 'x' };
 
   it('returns the correct fact with the verdict', async () => {
     expect(await run({ ...base, correctFact: 'The Eiffel Tower was completed in 1889.' }))
