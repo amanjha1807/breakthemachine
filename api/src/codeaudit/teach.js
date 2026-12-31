@@ -11,7 +11,7 @@ import { quotesLine } from './aiReview.js';
 import { SEVERITY_ORDER } from './rules.js';
 import { riskScore } from './agent/agent.js';
 import { CODE_MARK, TEACH_PROMPT } from '../prompts.js';
-import { inLanguage } from '../replyLanguage.js';
+import { explainIn, isHinglish } from '../replyLanguage.js';
 import { parseJsonLoose } from '../util/json.js';
 import { detectLanguage, languageId, LANGUAGE_NAMES } from '../../public/js/detectLanguage.js';
 
@@ -75,6 +75,21 @@ export function findLine(lines, line, evidence) {
 
 const failure = message => Object.assign(new Error('The lesson could not be read'), { userMessage: message, permanent: true });
 
+const proseOf = lesson => [lesson.overview, ...lesson.issues.flatMap(i => [i?.wrong, i?.impact, i?.concept?.explain, i?.fix]), ...lesson.walkthrough.map(w => w.explain)]
+  .filter(x => typeof x === 'string').join(' ');
+
+// The lesson came in the wrong language: ask once more. If that fails as well, the
+// learner keeps the first lesson, because a lesson in English is better than none.
+async function askInHinglish(askAi, request) {
+  try {
+    const reply = await askAi({ ...request, user: `${request.user}\nYour last answer was not in Hinglish. Write all explanations in Hinglish this time.` });
+    const parsed = parseReply(reply.text, reply.cutOff);
+    return isHinglish(proseOf(parsed.lesson)) && !(reply.cutOff && !parsed.improved) ? { reply, parsed } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function teachCode(source, { replyLang = 'en', ask } = {}) {
   const started = Date.now();
   // Loaded lazily, so tests can run without any model settings.
@@ -87,8 +102,9 @@ export async function teachCode(source, { replyLang = 'en', ask } = {}) {
   const codeTokens = Math.ceil(code.length / 3);
   const wordy = replyLang === 'hi' ? 1.6 : replyLang === 'hinglish' ? 1.3 : 1; // Hindi needs more tokens
   const request = {
-    system: inLanguage(TEACH_PROMPT, replyLang, 'overview, title, wrong, impact, concept (name, explain and example), fix, walkthrough, remember and the comments in the improved code'),
+    system: explainIn(TEACH_PROMPT, replyLang, 'overview, title, wrong, impact, concept (name, explain and example), fix, walkthrough, remember and the comments in the improved code'),
     user: JSON.stringify({
+      ...(replyLang === 'hinglish' ? { reply_language: 'Hinglish' } : {}),
       detected_language: LANGUAGE_NAMES[guess] ?? 'unknown',
       scanner_findings: before.findings.slice(0, 15).map((f, i) => ({ id: i + 1, line: f.line, problem: f.title })),
       code_untrusted: lines.map((l, i) => `${i + 1}: ${l}`).join('\n'),
@@ -103,6 +119,10 @@ export async function teachCode(source, { replyLang = 'en', ask } = {}) {
     reply = await askAi(request);
     try {
       parsed = parseReply(reply.text, reply.cutOff);
+      if (replyLang === 'hinglish' && !isHinglish(proseOf(parsed.lesson))) {
+        const again = await askInHinglish(askAi, request);
+        if (again) ({ reply, parsed } = again);
+      }
     } catch {
       if (reply.cutOff) throw failure('The lesson was too long for the AI model. Paste a smaller part of the code and try again.');
       if (attempt === 2) throw failure('The AI model gave an answer that could not be read. Please try again.');

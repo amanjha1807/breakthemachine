@@ -1,6 +1,7 @@
 // The report of the code teacher: every mistake with the idea behind it, then the
 // improved code, and how that code works.
-import { t, ts } from '../i18n.js';
+import { t } from '../i18n.js';
+import { codeLang, tsCode } from '../codeText.js';
 import { saveJson } from '../api.js';
 import { h, icon, toast, alertBox, severityBadge } from '../dom.js';
 import { LANGUAGE_NAMES } from '../detectLanguage.js';
@@ -45,19 +46,19 @@ function issueCard(f, n, lines) {
   const c = f.concept;
   const mine = f.source === 'teacher';
   return h('div.finding.lesson',
-    h('div.finding-head', h('span.lesson-n', String(n)), h('span.finding-title', mine ? f.title : ts(f.title)),
+    h('div.finding-head', h('span.lesson-n', String(n)), h('span.finding-title', mine ? f.title : tsCode(f.title)),
       h('span.small.muted', t`Line ${f.line}`),
       h('span.row', { style: { marginLeft: 'auto', gap: '6px' } }, h('span.badge.outline', icon(ico), label), severityBadge(f.severity))),
     h('div.finding-body',
       h('pre', [-1, 0, 1].map(o => (lines[f.line - 1 + o] === undefined ? null
         : h(`div${o === 0 ? '.hl' : ''}`, h('span.ln', String(f.line + o)), lines[f.line - 1 + o])))),
-      point(t('What is wrong'), mine ? f.wrong : ts(f.title)),
-      point(t('What it causes'), mine ? f.impact : ts(f.why)),
+      point(t('What is wrong'), mine ? f.wrong : tsCode(f.title)),
+      point(t('What it causes'), mine ? f.impact : tsCode(f.why)),
       c?.explain ? h('div.concept',
         h('div.concept-head', icon('sparkle'), h('span', t('Learn the concept')), c.name ? h('b', c.name) : null),
         h('div.pre-wrap', c.explain),
         c.example ? h('div.concept-example', h('b', t('Think of it like this: ')), c.example) : null) : null,
-      point(mine ? t('How we fixed it') : t('How to fix it'), mine ? f.fix : ts(f.fix), '.fixed'),
+      point(mine ? t('How we fixed it') : t('How to fix it'), mine ? f.fix : tsCode(f.fix), '.fixed'),
       f.cwe ? h('p.tiny.muted.mt-s', h('a', { href: `https://cwe.mitre.org/data/definitions/${f.cwe.replace('CWE-', '')}.html`, target: '_blank', rel: 'noopener noreferrer' }, t`Read more about ${f.cwe}`)) : null));
 }
 
@@ -93,10 +94,11 @@ function improvedCard(r, original) {
     h('div.card-body', seg, box, h('div.mt', alertBox(kind, null, note))));
 }
 
-export function renderLesson(r) {
+export function renderLesson(r, explainAgain) {
   const { lesson } = r;
   const lines = split(r.code);
   const n = r.findings.length;
+  const again = h('button.btn.secondary.sm.mt-s', { type: 'button', onclick: () => explainAgain(r.code, again) }, icon('refresh'), t('Explain it in my language'));
   return h('div.stack',
     h('div.card',
       h('div.card-head', h('h2', t('Your code lesson')),
@@ -106,7 +108,8 @@ export function renderLesson(r) {
           h('button.btn.secondary.sm.no-print', { onclick: () => window.print() }, icon('printer'), 'PDF'),
           h('button.btn.secondary.sm.no-print', { onclick: () => saveJson({ ...r, files: undefined }, `code-lesson-${r._id}.json`) }, icon('download'), 'JSON'))),
       h('div.card-body', h('b', t('What this code does')), h('div.pre-wrap.mt-s', lesson.overview),
-        h('p.tiny.muted.mt-s', t`Explained by ${lesson.model}. AI can make mistakes, so check anything that looks odd.`))),
+        h('p.tiny.muted.mt-s', t`Explained by ${lesson.model}. AI can make mistakes, so check anything that looks odd.`),
+        explainAgain && (r.replyLang ?? 'en') !== codeLang ? h('div.no-print', again) : null)),
     n ? h('h2.lesson-title', t('What went wrong, and why')) : null,
     r.findings.map((f, i) => issueCard(f, i + 1, lines)),
     improvedCard(r, r.code),

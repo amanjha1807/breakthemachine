@@ -992,6 +992,7 @@ export const texts = {
   'No publication date': 'Date nahi mili',
 
   // The code teacher
+  'Explain it in my language': 'Meri language mein samjhayein',
   'Beginner program': 'Beginner program',
   'Paste code in any language. You see what is wrong, learn the concept behind each mistake from zero, and get the improved code. For a whole project, the AI agent finds the security holes. Your code is never run.': 'Kisi bhi language ka code paste karein. Galti kya hai, uske peeche ka concept kya hai, sab zero se samjhein, aur better code bhi paayein. Poora project ho to AI agent security ki kamiyan dhoondhta hai. Aapka code kabhi run nahi hota.',
   'Language found: {0}': 'Language pehchaan li: {0}',

@@ -56,6 +56,38 @@ const BEGINNER = {
   ],
   remember: ['Lists start at index 0. Loop over the items themselves when you can.', 'Know the type of each value before you use + on it.', 'Always try your code with an empty input.'],
 };
+const BEGINNER_HINGLISH = {
+  overview: 'Mock teacher (fixed text): yeh program marks ki list ko jodta hai, average nikalta hai aur use naam ke saath print karta hai.',
+  issues: [
+    ['Pehla mark gina hi nahi jaata', 'Loop 1 se start hota hai, lekin list ka pehla item position 0 par hota hai. Isliye 72 chhoot jaata hai.',
+      'Program 85 + 90 = 175 ko 3 se divide karta hai aur 58.33 batata hai, jabki sahi average 82.33 hai.', 'Zero se ginti',
+      'List mein items ek line mein rakhe hote hain, aur har item ka ek number hota hai jise index kehte hain. Python mein pehla index 0 hota hai, 1 nahi. Index batata hai ki us item tak pahunchne ke liye kitne items chhodne hain, aur pehle item ke liye kuch nahi chhodna padta. range(1, 3) se sirf 1 aur 2 milte hain, isliye index 0 kabhi aata hi nahi.',
+      'Building mein ground floor 0 hota hai aur uske upar wala floor 1. Agar aap floor 1 se shuru karein, to ground floor ke sab log chhoot jaayenge.',
+      'Ab loop seedha marks par chalta hai, isliye index galat hone ka sawaal hi nahi.'],
+    ['Text aur number ko + se joda hai', 'name ek text hai, lekin average(marks) ek number hai. Python in dono ko + se nahi jodta.',
+      'Program aakhri line par "TypeError: can only concatenate str (not \"float\") to str" dekar ruk jaata hai, aur result kisi ko nahi dikhta.', 'Data types',
+      'Har value ka ek type hota hai. Text ko string (str) kehte hain, aur decimal wale number ko float. Type se hi tay hota hai ki + kya karega: do numbers ko jodega, aur do strings ko aapas mein chipka dega. Ek text aur ek number ho to Python ko pata nahi chalta ki aap kya chahte hain, isliye woh error deta hai.',
+      '2 kg aur 3 kg jud sakte hain, aur rassi ke do tukde bhi. Lekin "2 kg plus rassi" ka koi matlab nahi hota.',
+      'f-string, yaani f"...", number ko khud text bana deta hai. :.2f se point ke baad do digit dikhte hain.'],
+    ['List khaali ho to program crash hota hai', 'Agar marks hi nahi hain, to len(marks) 0 hota hai, aur code 0 se divide karta hai.',
+      'Jis student ke marks nahi hain, uske liye program "ZeroDivisionError" dekar ruk jaata hai.', 'Edge cases',
+      'Edge case matlab aisa input jo kam aata hai par aa sakta hai, jaise khaali list, zero ya bahut lamba naam. Code aksar normal input par chalta hai aur yahin toot jaata hai. Achhe programmer pehle sochte hain ki sabse chhota ya ajeeb input kya hoga, aur tab kya hona chahiye.',
+      'Pizza baantne se pehle dekh lein ki koi aaya bhi hai ya nahi. Zero logon mein pizza nahi baant sakte.',
+      'Function pehle dekhta hai ki list khaali to nahi, aur khaali ho to 0 return karta hai.'],
+  ],
+  walkthrough: ['Marks ki list leta hai. List khaali ho to 0 deta hai, warna total ko marks ki ginti se divide karta hai.', 'User se naam poochta hai aur use text ki tarah rakhta hai.', 'Naam aur average ko ek hi line mein dikhata hai.'],
+  remember: ['List 0 se shuru hoti hai. Ho sake to seedha items par loop chalayein.', '+ lagane se pehle dekh lein ki dono values ka type kya hai.', 'Code ko khaali input ke saath bhi zaroor chala kar dekhein.'],
+};
+const inHinglish = lesson => ({
+  ...lesson,
+  overview: BEGINNER_HINGLISH.overview,
+  issues: lesson.issues.map((issue, i) => {
+    const [title, wrong, impact, name, explain, example, fix] = BEGINNER_HINGLISH.issues[i];
+    return { ...issue, title, wrong, impact, concept: { name, explain, example }, fix };
+  }),
+  walkthrough: lesson.walkthrough.map((w, i) => ({ ...w, explain: BEGINNER_HINGLISH.walkthrough[i] })),
+  remember: BEGINNER_HINGLISH.remember,
+});
 const BEGINNER_CODE = `marks = [72, 85, 90]
 
 
@@ -73,10 +105,18 @@ def average(marks):
 name = input("Your name: ")
 # An f-string turns the number into text. .2f means two decimals.
 print(f"{name} scored {average(marks):.2f}")`;
-function teach(input) {
+function teach(input, hinglish) {
   const code = String(input.code_untrusted).split('\n').map(l => l.replace(/^\d+: /, ''));
   const known = code.some(l => l.includes('range(1, len(marks))'));
-  const lesson = known ? BEGINNER : {
+  const lesson = known ? (hinglish ? inHinglish(BEGINNER) : BEGINNER) : hinglish ? {
+    language: input.detected_language,
+    overview: 'Mock teacher: is code ko sirf asli AI model samjha sakta hai. Neeche ki problems hamare scanner ne dhoondhi hain, aur code waisa hi wapas diya gaya hai.',
+    issues: input.scanner_findings.slice(0, 2).map(f => ({
+      title: f.problem, type: 'security', severity: 'high', line: f.line, evidence: code[f.line - 1], cwe: null, scanner: [f.id],
+      wrong: `Mock teacher: scanner ko yahan "${f.problem}" mila hai.`, impact: 'Yeh sirf mock text hai.', concept: { name: 'Mock concept', explain: 'Asli model yahan concept ko zero se samjhata hai.', example: '' }, fix: 'Yeh sirf mock text hai.',
+    })),
+    walkthrough: [], remember: [],
+  } : {
     language: input.detected_language,
     overview: 'Mock teacher: only a real AI model can explain this code. The problems below come from our own scanner, and the code is returned unchanged.',
     issues: input.scanner_findings.slice(0, 2).map(f => ({
@@ -85,7 +125,11 @@ function teach(input) {
     })),
     walkthrough: [], remember: [],
   };
-  return `${JSON.stringify(lesson)}\n=====IMPROVED CODE=====\n${known ? BEGINNER_CODE : code.join('\n')}`;
+  const beginner = !hinglish ? BEGINNER_CODE : BEGINNER_CODE
+    .replace('Without marks there is nothing to divide by, so stop here.', 'Marks hi nahi hain to divide kisse karein? Isliye yahin ruk jao.')
+    .replace('Go through every mark, including the first one.', 'Har mark par jao, pehle wale par bhi.')
+    .replace('An f-string turns the number into text. .2f means two decimals.', 'f-string number ko text bana deta hai. .2f matlab do decimal.');
+  return `${JSON.stringify(lesson)}\n=====IMPROVED CODE=====\n${known ? beginner : code.join('\n')}`;
 }
 
 // ---------- judge ----------
@@ -150,7 +194,7 @@ function judge(system, user) {
     if (!best || ratio < 0.4) return { relation: 'unrelated', passageId: null, limitations: ['Mock judge: low word overlap.'] };
     return { relation: ratio > 0.7 ? 'supports' : 'partially_supports', passageId: best.id, limitations: [] };
   }
-  if (system.includes('patient programming teacher')) return teach(input);
+  if (system.includes('patient programming teacher')) return teach(input, system.includes('HINGLISH'));
   if (system.includes('application-security reviewer')) {
     const lines = String(input.code_untrusted).split('\n');
     const findings = [];
@@ -315,7 +359,8 @@ function target(model, prompt) {
 // Follows the method in the prompt: outline, scan, trace, read, then reports the
 // scanner findings it can patch, one deliberately wrong report (to show that
 // unverifiable evidence is rejected), and finish.
-function agentStep(messages) {
+function agentStep(messages, hinglish) {
+  const say = (en, hi) => (hinglish ? hi : en);
   const done = messages.filter(m => m.role === 'assistant').length;
   const task = JSON.parse(messages.find(m => m.role === 'user').content);
   const lines = String(task.code_untrusted).split('\n').map(l => l.replace(/^\d+: /, ''));
@@ -334,21 +379,21 @@ function agentStep(messages) {
   const firstSerious = scan.find(f => ['critical', 'high'].includes(f.severity));
   const input = outline?.userInputLines?.[0];
   const plan = [
-    { thought: 'Map the routes, inputs and dangerous calls first.', tool: 'outline', args: {} },
-    { thought: 'Run the deterministic scanners for a baseline.', tool: 'scan', args: {} },
-    { thought: 'Follow user input to see which sinks it reaches.', tool: 'trace', args: { name: input && /req\.query/.test(lines[input - 1]) ? 'req.query' : input && /req\.params/.test(lines[input - 1]) ? 'req.params' : 'request' } },
-    { thought: 'Read the code around the most serious finding.', tool: 'read', args: { start: Math.max(1, (firstSerious?.line ?? 1) - 2), end: (firstSerious?.line ?? 1) + 3 } },
+    { thought: say('Map the routes, inputs and dangerous calls first.', 'Pehle routes, inputs aur khatarnak calls dekhta hoon.'), tool: 'outline', args: {} },
+    { thought: say('Run the deterministic scanners for a baseline.', 'Ab scanners chalata hoon.'), tool: 'scan', args: {} },
+    { thought: say('Follow user input to see which sinks it reaches.', 'Dekhta hoon ki user ka input kahan tak jaata hai.'), tool: 'trace', args: { name: input && /req\.query/.test(lines[input - 1]) ? 'req.query' : input && /req\.params/.test(lines[input - 1]) ? 'req.params' : 'request' } },
+    { thought: say('Read the code around the most serious finding.', 'Sabse serious problem ke aas-paas ka code padhta hoon.'), tool: 'read', args: { start: Math.max(1, (firstSerious?.line ?? 1) - 2), end: (firstSerious?.line ?? 1) + 3 } },
     ...patches.map(({ f, rep }) => ({
-      thought: `Confirmed ${f.ruleId} on line ${f.line}; reporting it with a minimal patch.`,
+      thought: say(`Confirmed ${f.ruleId} on line ${f.line}; reporting it with a minimal patch.`, `Line ${f.line} par ${f.ruleId} pakka hai. Chhote se fix ke saath report karta hoon.`),
       tool: 'report',
       args: {
         title: f.title, severity: f.severity, line: f.line, cwe: f.cwe, evidence: (lines[f.line - 1] ?? '').trim().slice(0, 60),
-        why: 'Confirmed by tracing user input to this line.', exploit: 'An attacker sends a crafted request to this route.',
+        why: say('Confirmed by tracing user input to this line.', 'User ka input seedha is line tak pahunchta hai.'), exploit: say('An attacker sends a crafted request to this route.', 'Attacker is route par apni banayi hui request bhej sakta hai.'),
         patch: { start: f.line, end: f.line, replacement: rep },
       },
     })),
     { thought: 'Possible hard-coded admin password (unverified guess).', tool: 'report', args: { title: 'Hard-coded admin password', severity: 'high', line: 1, evidence: 'ADMIN_PASSWORD = "hunter2"', why: 'Guess.', exploit: '' } },
-    { thought: 'All confirmed issues are reported.', tool: 'finish', args: { summary: `Mock agent: ${patches.length} issue(s) reported with patches after tracing user input. Testing only.` } },
+    { thought: say('All confirmed issues are reported.', 'Saari pakki problems report ho gayi hain.'), tool: 'finish', args: { summary: say(`Mock agent: ${patches.length} issue(s) reported with patches after tracing user input. Testing only.`, `Mock agent: ${patches.length} problem fix ke saath report ki hain. Yeh sirf testing ke liye hai.`) } },
   ];
   return plan[Math.min(done, plan.length - 1)];
 }
@@ -372,7 +417,7 @@ http
         const system = messages.find(m => m.role === 'system')?.content;
         const user = messages.findLast(m => m.role === 'user')?.content ?? '';
         const content = system?.includes('autonomous application-security agent')
-          ? JSON.stringify(agentStep(messages))
+          ? JSON.stringify(agentStep(messages, system.includes('HINGLISH')))
           : system ? asText(judge(system, user)) : target(model, user);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
