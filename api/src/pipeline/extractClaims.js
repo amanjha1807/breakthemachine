@@ -18,6 +18,8 @@ const ClaimList = z.object({
     .max(40),
 });
 
+const inLatin = s => (s && !/[^\p{Script=Latin}\p{Script=Common}\p{M}]/u.test(s) ? s : null);
+
 export async function extractClaims(text, lang = 'en') {
   const { json } = await askJson({
     system: CLAIM_PROMPT,
@@ -35,5 +37,6 @@ export async function extractClaims(text, lang = 'en') {
       seen.add(key);
       return true;
     })
-    .map((c, i) => ({ claimId: `c${i + 1}`, ...c }));
+    // Some models write the search words in Hindi. The English databases cannot use those.
+    .map((c, i) => ({ claimId: `c${i + 1}`, ...c, search: inLatin(c.search) ?? inLatin(c.topic) }));
 }

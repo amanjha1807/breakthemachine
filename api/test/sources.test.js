@@ -58,7 +58,7 @@ describe('which sources are asked', () => {
     const r = await more(CLAIM, HEALTH);
     expect(r.searched).toEqual(['WHO', 'MedlinePlus', 'PubMed', 'Europe PMC']);
     expect(r.evidence.map(e => [e.from, e.title])).toEqual([
-      ['WHO', 'Measles'], ['PubMed', 'Measles virus. (2019)'], ['Europe PMC', 'Measles cause revisited (2026) (preprint, not peer reviewed)'],
+      ['WHO', 'Measles'], ['MedlinePlus', 'Measles'], ['PubMed', 'Measles virus. (2019)'], ['Europe PMC', 'Measles cause revisited (2026) (preprint, not peer reviewed)'],
     ]);
     expect(r.evidence[0]).toMatchObject({ id: 'm1', kind: 'who', url: 'https://www.who.int/news-room/fact-sheets/detail/measles', snippet: 'Measles is a highly contagious disease caused by a virus.' });
     expect(calls.find(c => c.url.pathname.endsWith('esearch.fcgi')).url.searchParams.get('term')).toMatch(/^measles cause AND/);
@@ -113,6 +113,17 @@ describe('rules for these sources', () => {
     expect(applyRules('खसरा एक वायरस से होता है।', supported, e).verdict).toBe('INSUFFICIENT_EVIDENCE');
     expect(applyRules('खसरा एक वायरस से होता है।', supported, e, { search: 'measles virus cause' }).verdict).toBe('SUPPORTED');
   });
+});
+
+it('extractClaims keeps English search words and replaces Hindi ones', async () => {
+  const claim = { text: 'खसरा एक बैक्टीरिया से होता है।', type: 'factual' };
+  vi.doMock('../src/services/llm.js', () => ({ askJson: async () => ({ json: { claims: [
+    { ...claim, field: 'health', search: 'measles cause' },
+    { ...claim, text: 'खसरा फैलता है।', topic: 'Measles', field: 'illness', search: 'खसरा' },
+    { ...claim, text: 'खसरा रोग है।', topic: 'खसरा' },
+  ] } }) }));
+  const { extractClaims } = await import('../src/pipeline/extractClaims.js');
+  expect((await extractClaims('x', 'hi')).map(c => [c.field, c.search])).toEqual([['health', 'measles cause'], ['general', 'Measles'], ['general', null]]);
 });
 
 describe('verifyClaim', () => {

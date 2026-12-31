@@ -2,12 +2,13 @@ import * as cheerio from 'cheerio';
 import { config } from '../config.js';
 import { safeFetch } from '../net/safeFetch.js';
 import { extractArticle } from '../net/articleText.js';
-import { topPassages } from '../pipeline/passages.js';
-import { contentWords, stem } from '../util/text.js';
+import { articlePassages, topPassages } from '../pipeline/passages.js';
+import { contentWords, numbersIn, stem } from '../util/text.js';
 
 // Where a claim is looked up when Wikipedia has no clear answer. Each source has
 //   for:  the kinds of claim it is asked about (field, from pipeline/extractClaims.js)
 //   key:  the setting it needs, or nothing if it is free to use without a key
+//   byTitle: its texts were chosen by their title, so they are about the subject of the claim
 //   find: ({ claim, search }) -> [{ url, title, text }], best first
 // `claim` is the user's sentence. `search` is a few English search words from the judge
 // model, without the value that may be wrong; most of these sources only know English.
@@ -42,16 +43,19 @@ function oneAtATime(gapMs) {
 const ncbi = oneAtATime(350); // at most 3 requests a second without a key
 const crossref = oneAtATime(200); // one at a time, at most 5 a second
 
-const plainText = html => cheerio.load(`<body>${html ?? ''}</body>`)('body').text().replace(/\s+/g, ' ').trim();
+// A block such as a heading or a list item is followed by a space, so words are not glued together.
+const plainText = html => cheerio.load(`<body>${String(html ?? '').replace(/<\/?(?:p|div|li|ul|ol|h\d|br|tr|td|jats:p|jats:title)\b[^>]*>/gi, ' $& ')}</body>`)('body').text().replace(/\s+/g, ' ').trim();
 const searchWords = s => [...contentWords(s)];
 
 // These services want every search word in the text, so a long search can find nothing.
-// Then only the first three words are used: the subject comes first.
-async function widen(search, run) {
+// Then fewer words are used, down to `least`. The subject comes first, so it stays.
+async function widen(search, run, least = 2) {
   const all = searchWords(search).slice(0, 7);
-  if (!all.length) return [];
-  const hits = await run(all);
-  return hits.length || all.length <= 3 ? hits : run(all.slice(0, 3));
+  for (const n of new Set([all.length, 3, least].filter(x => x > 0 && x <= all.length))) {
+    const hits = await run(all.slice(0, n));
+    if (hits.length) return hits;
+  }
+  return [];
 }
 
 // The part of a long text that fits the claim. A study's result is in its last lines.
@@ -65,6 +69,20 @@ function excerpt(claim, text, { ending = false } = {}) {
 }
 
 // ---------- Health ----------
+
+// How much of a topic's name is in the claim, from 0 to 1. "Oral contraceptives" does not
+// fit "oral rehydration" (a half), and "Diarrhoeal disease" fits "diarrhoea".
+const GENERIC = new Set(['disease', 'diseases', 'disorder', 'disorders', 'infection', 'infections', 'health', 'type', 'virus', 'fever']);
+function titleFit(title, query) {
+  // "Diabetes Type 1" is the wrong page for a claim about type 2.
+  if (numbersIn(title).some(n => !numbersIn(query).includes(n))) return 0;
+  const words = searchWords(query).map(stem);
+  const all = searchWords(title);
+  const specific = all.filter(w => !GENERIC.has(w));
+  const name = (specific.length ? specific : all).map(stem);
+  const same = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a)));
+  return name.filter(t => words.some(w => same(t, w))).length / Math.max(1, name.length);
+}
 
 // WHO has no text search, so the list of its fact sheets is kept for a day and matched by title.
 const WHO = 'https://www.who.int/api/hubs/factsheets';
@@ -86,29 +104,28 @@ function whoFactSheets() {
 }
 
 async function who({ claim, search }) {
-  const wanted = new Set([...searchWords(search), ...searchWords(claim)].map(stem));
-  const matches = (await whoFactSheets())
-    .map(item => {
-      const title = [...contentWords(item.Title)].map(stem);
-      return { item, share: title.filter(w => wanted.has(w)).length / Math.max(1, title.length) };
-    })
-    .filter(m => m.share >= 0.5)
-    .sort((a, b) => b.share - a.share)
-    .slice(0, PER_SOURCE);
-  return Promise.all(matches.map(async ({ item }) => {
-    const sheet = await get(`${WHO}(${item.Id})`, { params: { sf_culture: 'en', $select: 'Content' } });
-    return { url: `https://www.who.int/news-room/fact-sheets/detail${item.ItemDefaultUrl}`, title: item.Title, text: excerpt(`${claim} ${search}`, plainText(sheet.Content)) };
-  }));
+  const [best] = (await whoFactSheets())
+    .map(item => ({ item, fit: titleFit(item.Title, `${claim} ${search}`) }))
+    .filter(m => m.fit > 0.5)
+    .sort((a, b) => b.fit - a.fit);
+  if (!best) return [];
+  const { item } = best;
+  const sheet = await get(`${WHO}(${item.Id})`, { params: { sf_culture: 'en', $select: 'Content' } });
+  // The key facts at the top, and the part that fits the claim best.
+  return articlePassages(`${claim} ${search}`, plainText(sheet.Content), { keep: PER_SOURCE })
+    .map(text => ({ url: `https://www.who.int/news-room/fact-sheets/detail${item.ItemDefaultUrl}`, title: item.Title, text }));
 }
 
 async function medlineplus({ claim, search }) {
   return widen(search, async words => {
-    const $ = cheerio.load(await get('https://wsearch.nlm.nih.gov/ws/query', { params: { db: 'healthTopics', term: words.join(' '), retmax: PER_SOURCE, tool: 'breakthemachine' }, as: 'text' }), { xml: true });
+    const $ = cheerio.load(await get('https://wsearch.nlm.nih.gov/ws/query', { params: { db: 'healthTopics', term: words.join(' '), retmax: 10, tool: 'breakthemachine' }, as: 'text' }), { xml: true });
+    // Its search also finds topics that only mention the words.
+    const fit = r => titleFit(r.title, `${claim} ${search}`);
     return $('document').toArray().map(d => {
       const part = name => plainText($(d).find(`content[name="${name}"]`).first().text());
       return { url: $(d).attr('url'), title: part('title'), text: excerpt(`${claim} ${search}`, part('FullSummary')) };
-    });
-  });
+    }).filter(r => fit(r) > 0.5).sort((a, b) => fit(b) - fit(a));
+  }, 1);
 }
 
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
@@ -135,21 +152,21 @@ async function pubmed({ claim, search }) {
 
 async function europepmc({ claim, search }) {
   return widen(search, async words => {
-    const query = `${words.join(' ')} AND HAS_ABSTRACT:y NOT PUB_TYPE:"retracted publication"`;
+    const query = `${words.map(w => `TITLE_ABS:${w}`).join(' AND ')} AND HAS_ABSTRACT:y NOT PUB_TYPE:"retracted publication"`;
     const data = await get('https://www.ebi.ac.uk/europepmc/webservices/rest/search', { params: { query, format: 'json', resultType: 'core', pageSize: PER_SOURCE } });
     return (data.resultList?.result ?? []).map(r => ({
       url: `https://europepmc.org/article/${r.source}/${r.id}`,
       // PPR: a study that no other scientist has reviewed yet. The judge and the reader see that.
-      title: `${plainText(r.title)}${r.pubYear ? ` (${r.pubYear})` : ''}${r.source === 'PPR' ? ' (preprint, not peer reviewed)' : ''}`,
+      title: `${plainText(plainText(r.title))}${r.pubYear ? ` (${r.pubYear})` : ''}${r.source === 'PPR' ? ' (preprint, not peer reviewed)' : ''}`,
       text: excerpt(`${claim} ${search}`, plainText(r.abstractText), { ending: true }),
     }));
   });
 }
 
 // ---------- Research papers: who published what, where and when ----------
-async function crossrefPapers({ claim, search }) {
+async function crossrefPapers({ claim }) {
   const data = await crossref(() => get('https://api.crossref.org/works', {
-    params: { 'query.bibliographic': `${search} ${claim}`.slice(0, 300), rows: 4, select: 'title,author,container-title,publisher,issued,DOI,abstract' },
+    params: { 'query.bibliographic': claim.slice(0, 300), rows: 4, select: 'title,author,container-title,publisher,issued,DOI,abstract' },
   }));
   return (data.message?.items ?? [])
     .filter(w => w.title?.[0] && !/^\W*(retracted|withdrawn)/i.test(w.title[0]))
@@ -222,8 +239,8 @@ async function brave({ claim }) {
 // ---------- All of them ----------
 // The order is the order in which the passages reach the judge and the reader.
 const ALL = [
-  { id: 'who', name: 'WHO', for: ['health'], find: who },
-  { id: 'medlineplus', name: 'MedlinePlus', for: ['health'], find: medlineplus },
+  { id: 'who', name: 'WHO', for: ['health'], byTitle: true, find: who },
+  { id: 'medlineplus', name: 'MedlinePlus', for: ['health'], byTitle: true, find: medlineplus },
   { id: 'pubmed', name: 'PubMed', for: ['health'], find: pubmed },
   { id: 'europepmc', name: 'Europe PMC', for: ['health', 'science'], find: europepmc },
   { id: 'crossref', name: 'Crossref', for: ['science'], find: crossrefPapers },
@@ -239,10 +256,10 @@ const ready = s => !s.key || Boolean(config[s.key]);
 // For the Settings page: which sources can be used here. Never the keys themselves.
 export const sourceStatus = () => [...ALL, ...WEB].map(s => ({ id: s.id, name: s.name, needsKey: s.key ?? null, ready: ready(s) }));
 
-// Search engines always return something. A result has to share two words with the claim.
+// Search engines always return something. A result has to share two words with the claim, or three if it is long.
 function relevantTo(claim, search) {
   const wanted = new Set([...contentWords(claim), ...contentWords(search)].map(stem));
-  const need = Math.min(2, wanted.size);
+  const need = Math.min(wanted.size > 5 ? 3 : 2, wanted.size);
   return text => new Set([...contentWords(text)].map(stem).filter(w => wanted.has(w))).size >= need;
 }
 
@@ -251,7 +268,7 @@ async function ask(source, query) {
   try {
     const fits = relevantTo(query.claim, query.search);
     return (await source.find(query))
-      .filter(r => r.text && /^https?:\/\//.test(r.url ?? '') && isEvidence(r.url) && fits(`${r.title} ${r.text}`))
+      .filter(r => r.text && /^https?:\/\//.test(r.url ?? '') && isEvidence(r.url) && (source.byTitle || fits(`${r.title} ${r.text}`)))
       .slice(0, PER_SOURCE)
       .map(r => ({ ...r, source }));
   } catch (err) {
@@ -280,11 +297,11 @@ export async function findMore(claim, { search = null, topic = null, field = 'ge
   const enough = field === 'health' && asked.flatMap(a => a.found ?? []).length >= 3;
   if (!enough) await askWeb(query, asked);
 
-  const seen = new Set();
-  const lists = asked.map(a => (a.found ?? []).filter(r => {
-    // PubMed and Europe PMC often return the same study.
-    const key = r.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-    return !seen.has(key) && seen.add(key);
+  const studies = new Set();
+  const lists = asked.map(({ source, found }) => (found ?? []).filter(r => {
+    if (!['pubmed', 'europepmc'].includes(source.id)) return true;
+    const key = r.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); // both often return the same study
+    return !studies.has(key) && studies.add(key);
   }));
   // The best result of every source comes before the second one of any.
   const evidence = Array.from({ length: PER_SOURCE }, (_, i) => lists.flatMap(l => l[i] ?? [])).flat().slice(0, MAX_PASSAGES);

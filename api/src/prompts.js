@@ -13,7 +13,7 @@ The subject is what the claim is about, not the value it states. "Gold has the s
 Use the full, exact title, such as "Mercury (planet)". Use null if there is no clear subject.
 field: "health" for medicine, the body and diseases; "politics" for governments, elections, politicians, laws, public
 schemes and viral news; "science" for research, studies, papers and other science; otherwise "general".
-search: 2 to 6 English words to look the claim up in other databases, also when the claim is in Hindi or Hinglish. The
+search: 2 to 6 words to look the claim up in English databases. Always in English: translate a Hindi or Hinglish claim. The
 subject comes first. Leave out the value that may be wrong: "Measles is caused by a bacterium" has the search "measles cause".
 Ignore URLs; they are checked separately.
 Type each claim as factual, opinion, prediction, or not_checkable.
