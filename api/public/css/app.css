@@ -514,6 +514,12 @@ pre.code-block { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14p
 .guide-form select { width: auto; margin: 0; height: 38px; font-size: 12.5px; padding: 0 6px; flex: none; }
 .guide-box { margin: 0; min-height: 38px; height: 38px; resize: none; font-size: 14.5px; }
 .guide-form .btn { height: 38px; width: 44px; padding: 0; flex: none; }
+.guide-form .guide-mic { width: 38px; }
+.guide-form .guide-mic.on, .guide-form .guide-mic.on:hover { background: #dc2626; border-color: #dc2626; color: #fff; animation: mic-on 1.4s ease-in-out infinite; }
+@keyframes mic-on { 50% { box-shadow: 0 0 0 5px rgb(220 38 38 / .25); } }
+@media (prefers-reduced-motion: reduce) { .guide-mic.on { animation: none; } }
+.guide-heard { margin: 8px 0; }
+.guide-heard:empty { display: none; }
 .guide-note { margin-top: 6px; }
 .guide-launch { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: none; border-radius: 999px; background: var(--primary); color: var(--primary-text); font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .guide-launch:hover { background: var(--primary-hover); }

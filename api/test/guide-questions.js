@@ -118,6 +118,7 @@ export const QUESTIONS = [
   ['how can I make my LLM better', 'improve-'],
   ['can you see my recent tests', 'ask-about-your-recent-tests'],
   ['can you run my code', 'run-or-check-code'],
+  ['can i talk with the microphone instead of typing', 'speak-to-the-guide'],
   // Hinglish and Hindi
   ['red team lab kya hai', 'what-the-red-team-lab-is'],
   ['mera model kaise connect kare', 'how-to-connect-a-model'],

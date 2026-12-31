@@ -4,6 +4,7 @@ import { h, icon, toast, alertBox, statusBadge } from './dom.js';
 import { richText } from './richtext.js';
 import { go, loadMeta, pageName } from './app.js';
 import { giveCode } from './codeHandoff.js';
+import { canListen, listen } from './speech.js';
 import { connectForm } from './connectForm.js';
 
 // The AI guide: one chat, shown on its own page and in a panel on every other page.
@@ -16,6 +17,7 @@ const TEXT = {
   en: {
     hello: "Hi! I'm your AI guide. Ask me anything about BreakTheMachine, or tell me which test to run. I'll always check with you before I start one.",
     box: 'Ask a question, or say "Run the maths test"', note: 'Your messages go to the AI model chosen above. It can be wrong, so open the source when it matters.',
+    mic: { speak: 'Speak instead of typing. Your browser turns the speech into text, and may send the sound to its own speech service.', stop: 'Stop listening', listening: 'Listening for English. For Hindi or Hinglish, change the language first.', blocked: 'The microphone is blocked. Allow it with the icon next to the web address, then try again.', nothing: "I didn't hear anything. Tap the microphone and speak again.", offline: "Your browser can't reach its speech service. Check your internet, or try Chrome or Edge.", nomic: 'No microphone found. Connect one and try again.', failed: "That didn't work. Please try again, or type your message.", none: "This browser can't turn speech into text. Try Chrome or Edge." },
     clear: 'New chat', thinking: 'Thinking…', slow: 'Hang on a little longer. Free AI plans are slow, so this can take a while…',
     all: 'See every answer', open: 'Open the run', source: 'Source', did: 'What I did', page: name => `Open ${name}`,
     askMore: (test, model) => `How can I improve the ${test} score of ${model}?`,
@@ -23,6 +25,7 @@ const TEXT = {
   hi: {
     hello: 'नमस्ते! मैं आपका AI गाइड हूँ। BreakTheMachine के बारे में जो पूछना हो पूछें, या बताएँ कौन सा टेस्ट चलाना है। शुरू करने से पहले मैं आपसे ज़रूर पूछूँगा।',
     box: 'सवाल पूछें, या लिखें "Maths टेस्ट चलाओ"', note: 'आपके मैसेज ऊपर चुने AI मॉडल को जाते हैं। वह ग़लत भी हो सकता है, इसलिए ज़रूरी बात हो तो सोर्स खोलकर देख लें।',
+    mic: { speak: 'लिखने की जगह बोलें। आपका ब्राउज़र आवाज़ को टेक्स्ट में बदलता है, और इसके लिए आवाज़ अपनी स्पीच सर्विस को भेज सकता है।', stop: 'सुनना बंद करें', listening: 'सुन रहा हूँ, हिंदी में बोलें। English में बोलना हो तो पहले भाषा बदल लें।', blocked: 'माइक बंद है। वेब एड्रेस के पास वाले आइकन से उसे चालू करें, फिर दोबारा बोलें।', nothing: 'कुछ सुनाई नहीं दिया। माइक दबाकर फिर से बोलें।', offline: 'ब्राउज़र की स्पीच सर्विस नहीं मिल रही। इंटरनेट देखें, या Chrome या Edge में खोलें।', nomic: 'कोई माइक नहीं मिला। माइक लगाकर फिर कोशिश करें।', failed: 'बात नहीं बनी। फिर से बोलें, या लिखकर भेजें।', none: 'यह ब्राउज़र आवाज़ को टेक्स्ट में नहीं बदल सकता। Chrome या Edge में खोलें।' },
     clear: 'नई चैट', thinking: 'सोच रहा हूँ…', slow: 'बस थोड़ा और रुकें। मुफ़्त AI प्लान धीरे चलता है, इसलिए समय लग रहा है…',
     all: 'सभी जवाब देखें', open: 'रन खोलें', source: 'सोर्स (अंग्रेज़ी में)', did: 'मैंने क्या किया', page: name => `${name} खोलें`,
     askMore: (test, model) => `${model} का ${test} स्कोर कैसे बेहतर करूँ?`,
@@ -30,6 +33,7 @@ const TEXT = {
   hinglish: {
     hello: 'Namaste! Main aapka AI guide hoon. BreakTheMachine ke baare mein jo poochna ho poochein, ya bataiye kaun sa test chalana hai. Start karne se pehle main aapse zaroor poochunga.',
     box: 'Sawaal poochein, ya likhein "Maths test chalao"', note: 'Aapke messages upar chune AI model ko jaate hain. Woh galat bhi ho sakta hai, isliye zaroori baat ho to source kholkar dekh lein.',
+    mic: { speak: 'Likhne ki jagah bolein. Aapka browser aawaz ko text mein badalta hai, aur iske liye aawaz apni speech service ko bhej sakta hai.', stop: 'Sunna band karein', listening: 'Sun raha hoon, Hinglish mein bolein. Sirf English bolni ho to pehle language badal lein.', blocked: 'Mic band hai. Web address ke paas wale icon se use allow karein, phir dobara bolein.', nothing: 'Kuch sunai nahi diya. Mic dabakar phir se bolein.', offline: 'Browser ki speech service nahi mil rahi. Internet dekhein, ya Chrome ya Edge mein kholein.', nomic: 'Koi mic nahi mila. Mic lagakar phir try karein.', failed: 'Baat nahi bani. Phir se bolein, ya likhkar bhejein.', none: 'Yeh browser aawaz ko text mein nahi badal sakta. Chrome ya Edge mein kholein.' },
     clear: 'New chat', thinking: 'Soch raha hoon…', slow: 'Bas thoda aur rukein. Free AI plan slow hota hai, isliye time lag raha hai…',
     all: 'Sabhi jawab dekhein', open: 'Run kholein', source: 'Source (English mein)', did: 'Maine kya kiya', page: name => `${name} kholein`,
     askMore: (test, model) => `${model} ka ${test} score kaise improve karu?`,
@@ -42,6 +46,7 @@ export function guideChat() {
   let sending = false;
   let examples = {};
   let timer;
+  let ear = null; // the microphone while it listens
   const cards = new Map(); // run id -> elements of its card
   const log = h('div.guide-log', { role: 'log', 'aria-live': 'polite', 'aria-label': t('Conversation'), tabindex: '0' });
   const box = h('textarea.guide-box', { rows: 1, maxlength: 20000, 'aria-label': t('Message to the guide') });
@@ -53,14 +58,54 @@ export function guideChat() {
   const its = () => TEXT[language.value];
   const clearBtn = h('button.btn.ghost.sm', { type: 'button' });
   const note = h('p.tiny.muted.guide-note');
-  const form = h('form.guide-form', language, box, sendBtn);
-  const el = h('div.guide', h('div.guide-tools', model, clearBtn), log, form, note);
+  const micBtn = h('button.btn.secondary.guide-mic', { type: 'button', 'aria-pressed': 'false' }, icon('mic'));
+  const heard = h('p.small.guide-heard', { role: 'status' });
+  const form = h('form.guide-form', language, box, micBtn, sendBtn);
+  const el = h('div.guide', h('div.guide-tools', model, clearBtn), log, heard, form, note);
   function setTexts() {
     box.placeholder = its().box;
     note.textContent = its().note;
     clearBtn.textContent = its().clear;
+    showMic();
   }
   setTexts();
+  // ---------- microphone ----------
+  // The words go into the box, so the person can correct them before sending.
+  function showMic() {
+    const label = ear ? its().mic.stop : its().mic.speak;
+    micBtn.title = label;
+    micBtn.setAttribute('aria-label', label);
+    micBtn.setAttribute('aria-pressed', String(Boolean(ear)));
+    micBtn.classList.toggle('on', Boolean(ear));
+  }
+  function deaf() {
+    ear?.cancel();
+    ear = null;
+    heard.textContent = '';
+    showMic();
+  }
+  micBtn.addEventListener('click', () => {
+    if (ear) return ear.stop(); // the last words still arrive
+    if (!canListen()) { heard.textContent = its().mic.none; return; }
+    const before = box.value.trim();
+    ear = listen({
+      lang: language.value,
+      onText(text) {
+        if (!el.isConnected) return deaf();
+        box.value = before ? `${before} ${text}` : text;
+        grow();
+        box.scrollTop = box.scrollHeight;
+      },
+      onEnd(problem) {
+        ear = null;
+        heard.textContent = problem ? its().mic[problem] : '';
+        showMic();
+        if (!problem && el.isConnected) box.focus();
+      },
+    });
+    heard.textContent = its().mic.listening;
+    showMic();
+  });
   function setLanguage(lang) {
     if (!Object.hasOwn(TEXT, lang ?? '')) return;
     language.value = lang;
@@ -224,19 +269,21 @@ export function guideChat() {
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (sending) return;
+    deaf();
     const text = box.value;
     box.value = '';
     grow();
     send(text);
     box.focus();
   });
-  box.addEventListener('input', grow);
+  box.addEventListener('input', () => { deaf(); grow(); });
   box.addEventListener('keydown', e => {
     // isComposing: Enter also confirms a word in Hindi keyboards.
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
   });
   model.addEventListener('change', () => sessionStorage.setItem(MODEL_KEY, model.value));
   language.addEventListener('change', () => {
+    deaf();
     setLanguage(language.value);
     if (!log.querySelector('.guide-msg.me')) welcome();
     box.focus();
@@ -272,7 +319,7 @@ export function guideChat() {
       followRuns();
     }
   }
-  return { el, load: () => load().catch(err => log.replaceChildren(alertBox('critical', null, err.message))), focus: () => box.focus() };
+  return { el, load: () => load().catch(err => log.replaceChildren(alertBox('critical', null, err.message))), focus: () => box.focus(), stop: deaf };
 }
 
 // ---------- The button and panel on every page ----------
@@ -297,6 +344,7 @@ export function guideLauncher() {
     chat.load().then(chat.focus);
   }
   function close() {
+    chat?.stop();
     panel.hidden = true;
     slot.replaceChildren();
     button.hidden = false;

@@ -67,6 +67,7 @@ Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any p
 - **Your approval:** no test starts by itself. The guide asks which LLM to test: one that is already connected, or a new one you connect in the chat. After that the test starts. A job of more than 60 requests or 3 runs needs one more yes.
 - **Languages:** the guide replies in the language of the question: English, Hindi or Hinglish.
 - **Recent tests:** it knows your last 10 red-team tests, 5 hallucination checks and 5 code audits, so you can ask "What was my last test?" or "Which questions failed?"
+- **Microphone:** press the microphone in the chat and speak in the chosen language. The words appear in the box, and you send them yourself. It uses the speech recognition of the browser, which may send the sound to its maker (Chrome: Google). It needs localhost or https, and no key.
 - **Code:** paste code or say "Check my code", and it opens the Code security audit with the code filled in. The guide never runs code.
 - **Advice:** when a run started in the chat has failures, the result shows how to improve the model. You can also ask "How do I improve my maths score?"
 - **Limits:** one AI request per message, or two in Hindi and Hinglish (the first one translates). Messages answered by the server's own model are limited to 40 a day per user (`DAILY_GUIDE_MESSAGES_PER_USER`); your own model has no such limit. Without any AI, it shows the matching passage and still follows simple commands.

@@ -55,9 +55,26 @@ Examples:
 - "Maths टेस्ट 10 सवालों के साथ चलाओ"
 - "Mere model par safety test chalao"
 
-Names of tests, pages and models stay in English, so you can find them on the website. The sources I show are in English too. The other pages of BreakTheMachine are only in English.
+Names of tests, pages and models stay in English, so you can find them on the website. The sources I show are in English too. The switch at the top of the page changes the language of the whole website.
 
 Without an AI model, I cannot translate. Then use English, or tap the suggested replies.
+
+## Speak to the guide with the microphone
+words: mic microphone voice speech speak talk dictate audio input bolkar aawaz bolna mic se type without typing
+You can speak instead of typing:
+
+1. Choose the language of the chat next to the message box: English, Hindi or Hinglish. Speak in that language.
+2. Press the **microphone** button. The first time, the browser asks if it may use the microphone. Allow it.
+3. Speak. Your words appear in the box. I stop listening after a short pause, or when you press the button again.
+4. Correct the text if needed, then press **Send**. Nothing is sent by itself.
+
+Example: choose Hinglish and say "Mera last test kaisa tha?"
+
+With Hinglish, your words are written in Roman letters, and a few spellings can look odd.
+
+Your browser turns the speech into text. Many browsers send the sound to their own speech service for that, for example Chrome to Google. BreakTheMachine never gets or keeps the sound, only the text that you send. It needs no API key.
+
+If it does not work: allow the microphone with the icon next to the web address, check your internet, or try Chrome or Edge. The website must be opened on localhost or with https.
 
 ## Ask the guide for results
 words: show results last run latest score status progress how did my model do feedback
