@@ -147,12 +147,12 @@ function judge(system, user) {
       }));
     return { claims };
   }
-  if (system.includes('You correct ONE wrong claim')) {
-    const cw = content(input.claim);
+  if (system.includes('You correct ONE wrong claim') || system.includes('You answer ONE question')) {
+    const cw = content(input.claim ?? input.question);
     const [best] = input.passages_untrusted
       .flatMap(p => p.text.split(/(?<=[.!?।])\s+/).map(s => ({ id: p.id, s, score: [...content(s)].filter(w => cw.has(w)).length })))
       .sort((a, b) => b.score - a.score);
-    return { correctFact: best?.s ?? null, citedIds: best ? [best.id] : [] };
+    return { [input.question ? 'answer' : 'correctFact']: best?.s ?? null, citedIds: best ? [best.id] : [] };
   }
   if (system.includes('You judge ONE claim')) {
     const cw = content(input.claim);

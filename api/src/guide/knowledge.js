@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { Bm25Index } from '../rag/bm25.js';
-import { terms } from '../util/text.js';
+import { stem, terms } from '../util/text.js';
 import { loadEmbedder, similarity } from './embed.js';
 
 // What the AI guide knows: the Markdown files in api/guide, cut into one passage
@@ -32,11 +32,6 @@ const FILLER = new Set(('is am be do does did what whats how why when where who 
   + 'kya hai hain ka ki ke ko se mein main mera meri mere aap tum yeh ye wo kaise kyon kyun batao bataiye samjhao karo kare karna karta hota hoti chahiye mujhe liye aur '
   + 'क्या कैसे क्यों कौन बताओ बताइए मुझे मेरा मेरे आप यह करें करना होता').split(' '));
 
-// A light stemmer, so "tests", "tested" and "testing" all find "test".
-export function stem(w) {
-  if (!/^[a-z]{4,}$/.test(w)) return w;
-  return w.replace(/ies$/, 'y').replace(/(ing|ed|es|s)$/, (m, end, at) => (at >= 3 && !/ss$/.test(w) ? '' : m)).replace(/(.)\1$/, '$1').replace(/e$/, '');
-}
 const keywords = (s, keepAll) => terms(s.replace(/red[\s-]team/gi, 'redteam')).filter(w => keepAll || !FILLER.has(w)).map(stem);
 
 // Headings and extra words count more than the text itself.

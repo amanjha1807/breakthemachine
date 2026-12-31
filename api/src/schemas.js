@@ -30,7 +30,10 @@ export const KnowledgeUpload = z.union([
   z.object({ name: docName, text: z.string().trim().min(20).max(500_000) }).strict(),
 ]);
 
-export const KnowledgeSearch = z.object({ q: z.string().trim().min(2).max(1000) }).strict();
+const docId = z.string().regex(/^[0-9a-f]{24}$/).optional(); // only this document
+export const KnowledgeSearch = z.object({ q: z.string().trim().min(2).max(1000), docId }).strict();
+// A fact to check against the user's documents, or a question to answer from them.
+export const FactCheck = z.object({ text: z.string().trim().min(3).max(1000), docId }).strict();
 
 export const CitationCheck = z
   .object({

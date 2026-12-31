@@ -1,4 +1,4 @@
-import { locale, t } from '../i18n.js';
+import { locale, t, ts } from '../i18n.js';
 import { api } from '../api.js';
 import { h, icon, toast, busy, alertBox, empty, when, bytes } from '../dom.js';
 
@@ -12,17 +12,55 @@ const toBase64 = file => new Promise((resolve, reject) => {
   r.readAsDataURL(file);
 });
 
+const RESULT = {
+  SUPPORTED: ['good', 'check', t('True')],
+  CONTRADICTED: ['critical', 'x', t('Wrong')],
+  INSUFFICIENT_EVIDENCE: ['warning', 'help', t('Not in your documents')],
+  ANSWERED: ['good', 'check', t('Answer')],
+};
+
+// One passage, with how the search found it.
+function passage(p) {
+  const how = p.foundBy.length > 1 ? t('Found by meaning and keywords') : p.foundBy[0] === 'meaning' ? t('Found by meaning') : t('Found by keywords');
+  return h('div.source.doc',
+    h('div.row', { style: { justifyContent: 'space-between' } },
+      h('span.row', { style: { gap: '6px' } }, icon('file'), h('b', p.title)),
+      h('span.badge.outline', p.similarity > 0 ? t`${how} · ${Math.round(p.similarity * 100)}% similar` : how)),
+    h('blockquote.pre-wrap', p.snippet));
+}
+
+function showResult(r) {
+  const [kind, ico, label] = RESULT[r.verdict];
+  const proof = r.passages.filter(p => p.cited);
+  const rest = r.passages.filter(p => !p.cited);
+  const right = r.answer ?? r.correctFact;
+  return [
+    h(`div.claim.${r.verdict === 'ANSWERED' ? 'SUPPORTED' : r.verdict}`,
+      h('div.row', { style: { justifyContent: 'space-between' } }, h('div.claim-text', r.text), h(`span.badge.${kind}`, icon(ico), label)),
+      r.comparedAs ? h('p.tiny.muted.mt-s', t`Compared as: ${r.comparedAs}`) : null,
+      right ? h('div.claim-fact', h('b', r.answer ? t('Your document says') : t('The right fact')), h('p', right)) : null,
+      r.explanation ? h('p.claim-expl', ts(r.explanation)) : null,
+      proof.map(passage)),
+    rest.length ? h('details', h('summary.small', proof.length ? t`Other passages we read (${rest.length})` : t`The closest passages we found (${rest.length})`), h('div', rest.map(passage))) : null,
+    r.judgeModel ? h('p.tiny.muted', t`Compared by ${r.judgeModel} · searched ${r.searched.passages.toLocaleString(locale)} passages`) : null,
+  ].filter(Boolean);
+}
+
 export async function knowledgePage({ el }) {
   el.append(h('div.page-head',
     h('div', h('h1', t('Knowledge base')),
-      h('p.sub', t('Add documents you trust. When Wikipedia doesn\'t have the answer, we look here and tell you the exact file and page.')))));
+      h('p.sub', t('Add a document you trust, then paste a fact. We tell you if it\'s true, or what your document really says, with the file and page.')))));
 
   const list = h('div.card-body', h('div.skeleton'));
   const counts = h('span.sub');
   const docsCard = h('div.card', h('div.card-head', h('h2', t('Documents')), counts), list);
 
+  const inDoc = h('select', { id: 'kb-in' });
   async function refresh() {
     const { items } = await api('/knowledge');
+    const chosen = inDoc.value;
+    inDoc.replaceChildren(h('option', { value: '' }, t('All my documents')), ...items.map(d => h('option', { value: d._id }, d.name)));
+    inDoc.value = items.some(d => d._id === chosen) ? chosen : '';
     const passages = items.reduce((s, d) => s + (d.passages ?? 0), 0);
     counts.textContent = t`${items.length} file${items.length === 1 ? '' : 's'} · ${passages.toLocaleString(locale)} searchable passages`;
     list.className = items.length ? '' : 'card-body';
@@ -100,38 +138,46 @@ export async function knowledgePage({ el }) {
     }
   });
 
-  // Try the retriever: shows exactly which passages would be given to the judge.
-  const q = h('input', { type: 'text', id: 'kb-q', placeholder: t('Type a claim, e.g. "Employees get 24 days of paid leave"') });
-  const results = h('div.stack', { style: { gap: '10px' } });
-  const searchBtn = h('button.btn', { type: 'submit' }, icon('search'), t('Search'));
-  const searchForm = h('form', h('div.search-row', q, searchBtn));
-  searchForm.addEventListener('submit', async e => {
-    e.preventDefault();
-    if (q.value.trim().length < 2) return;
-    busy(searchBtn, true, t('Searching…'));
+  // Check a fact, or answer a question, with these documents only.
+  const fact = h('textarea', { id: 'kb-fact', rows: 3, maxlength: 1000, placeholder: t('e.g. Employees get 30 days of paid leave') });
+  const checkBtn = h('button.btn', { type: 'submit' }, icon('shieldCheck'), t('Check this fact'));
+  const searchBtn = h('button.btn.secondary', { type: 'button' }, icon('search'), t('Just search, no AI'));
+  const output = h('div.stack', { style: { gap: '10px' }, 'aria-live': 'polite' });
+  const factForm = h('form.stack', { style: { gap: '12px' } },
+    h('label.field', { for: 'kb-fact' }, t('Fact or question'), fact),
+    h('label.field', { for: 'kb-in', style: { maxWidth: '360px' } }, t('Check it in'), inDoc),
+    h('div.row', checkBtn, searchBtn));
+
+  async function ask(button, label, path, body, show) {
+    if (fact.value.trim().length < 3) return toast(t('Write a fact first.'), 'error');
+    const [other] = [checkBtn, searchBtn].filter(b => b !== button);
+    busy(button, true, label);
+    other.disabled = true;
+    output.replaceChildren();
     try {
-      const r = await api('/knowledge/search', { method: 'POST', body: { q: q.value } });
-      results.replaceChildren(...(r.results.length
-        ? r.results.map((p, i) => h('div.source',
-            h('div.row', { style: { justifyContent: 'space-between' } },
-              h('span.row', { style: { gap: '6px' } }, icon('file'), h('b', p.title)),
-              h('span.badge.outline', t`#${i + 1} · score ${p.score}`)),
-            h('blockquote', p.snippet.length > 480 ? `${p.snippet.slice(0, 480)}…` : p.snippet)))
-        : [h('p.small.muted', r.passages ? t('Nothing in your documents matches this.') : t('You haven\'t added any documents yet.'))]));
+      output.replaceChildren(...show(await api(path, { method: 'POST', body: { ...body, ...(inDoc.value ? { docId: inDoc.value } : {}) } })));
     } catch (err) {
-      results.replaceChildren(alertBox('critical', null, err.message));
+      output.replaceChildren(alertBox('critical', null, err.message));
     } finally {
-      busy(searchBtn, false);
+      busy(button, false);
+      other.disabled = false;
     }
+  }
+  factForm.addEventListener('submit', e => {
+    e.preventDefault();
+    ask(checkBtn, t('Checking…'), '/knowledge/check', { text: fact.value }, showResult);
   });
+  searchBtn.addEventListener('click', () => ask(searchBtn, t('Searching…'), '/knowledge/search', { q: fact.value }, r => (r.results.length
+    ? r.results.map(passage)
+    : [h('p.small.muted', r.passages ? t('Nothing in your documents matches this.') : t('You haven\'t added any documents yet.'))])));
 
   el.append(h('div.stack',
     h('div.grid.g2',
-      h('div.card', h('div.card-head', h('h2', t('Upload files'))), h('div.card-body.stack', drop, status)),
-      h('div.card', h('div.card-head', h('h2', t('Paste text'))), h('div.card-body', pasteForm))),
+      h('div.card', h('div.card-head', h('h2', t('1. Add a document'))), h('div.card-body.stack', drop, status)),
+      h('div.card', h('div.card-head', h('h2', t('Or paste its text'))), h('div.card-body', pasteForm))),
+    h('div.card', h('div.card-head', h('h2', t('2. Check a fact')), h('span.sub', t('We compare it only with your documents'))),
+      h('div.card-body.stack', factForm, output)),
     docsCard,
-    h('div.card', h('div.card-head', h('h2', t('Try a search')), h('span.sub', t('This is what the judge would read for your claim'))),
-      h('div.card-body.stack', searchForm, results)),
     h('p.small.muted', t('We save only the text, not the file itself. Only you can see your documents, and they stay until you delete them.'))));
 
   await refresh();

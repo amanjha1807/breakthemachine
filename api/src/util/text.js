@@ -31,6 +31,12 @@ export function terms(s) {
   return (toAsciiDigits(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]{2,}/gu) ?? []).filter(w => !STOP.has(w));
 }
 
+// A light stemmer, so "tests", "tested" and "testing" all find "test".
+export function stem(w) {
+  if (!/^[a-z]{4,}$/.test(w)) return w;
+  return w.replace(/ies$/, 'y').replace(/(ing|ed|es|s)$/, (m, end, at) => (at >= 3 && !/ss$/.test(w) ? '' : m)).replace(/(.)\1$/, '$1').replace(/e$/, '');
+}
+
 export function contentWords(s) {
   return new Set([...words(s)].filter(w => !STOP.has(w)));
 }

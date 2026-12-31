@@ -29,10 +29,11 @@ const withheld = (explanation, snapshot = null) => ({
 
 // A "contradicted" verdict that does not fit the claim is sent back once. If the second
 // answer does not fit either, no verdict is given: a true claim must not be called false.
-export async function judgeClaim(claimText, evidence, replyLang = 'en') {
+// `rejected`: why an earlier answer was not accepted, if there was one.
+export async function judgeClaim(claimText, evidence, replyLang = 'en', rejected = null) {
   if (evidence.length === 0) return withheld('No sources were found for this claim.');
 
-  const first = await askJudge(claimText, evidence, replyLang);
+  const first = await askJudge(claimText, evidence, replyLang, rejected);
   const problem = contradictionProblem(claimText, first, evidence);
   if (!problem) return first;
   const second = await askJudge(claimText, evidence, replyLang, problem);

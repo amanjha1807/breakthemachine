@@ -43,9 +43,9 @@ words: retrieval augmented generation chunk chunking vector embeddings search in
 - A search finds the passages that fit the question best.
 - The AI may use only those passages, and says which ones it used.
 
-**BM25** is the search method used here. It scores passages by the words they share with the question, and gives rare words more weight. It works offline, is free and works for Hindi.
+Two searches work together, which is called **hybrid search**. **BM25** scores passages by the words they share with the question, and gives rare words more weight. **Semantic search** compares meanings: every passage has a vector, a list of numbers that stands for its meaning. Both run inside this server and are free.
 
-RAG is used in two places: the Hallucination check with your own documents, and this AI guide with its built-in knowledge about the platform.
+RAG is used in two places: your own documents (Knowledge base and Hallucination check), and this AI guide with its built-in knowledge about the platform.
 
 ## Judge model and AI judge
 words: llm as a judge marker grader examiner evaluate define difference judge jury

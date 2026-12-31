@@ -3,13 +3,14 @@ import { terms } from '../util/text.js';
 // Okapi BM25 over passages. Free, offline, explainable, and it works for
 // Hindi because terms() keeps Devanagari vowel signs inside words.
 export class Bm25Index {
-  constructor(passages, { k1 = 1.4, b = 0.75 } = {}) {
+  constructor(passages, { k1 = 1.4, b = 0.75, words = terms } = {}) {
     this.k1 = k1;
     this.b = b;
+    this.words = words; // how a text is cut into search terms
     this.passages = passages;
     this.docs = passages.map(p => {
       const tf = new Map();
-      const t = terms(p.text);
+      const t = words(p.text);
       for (const w of t) tf.set(w, (tf.get(w) ?? 0) + 1);
       return { tf, len: t.length };
     });
@@ -29,7 +30,7 @@ export class Bm25Index {
   // Top passages for the query. A passage must share enough distinct query
   // terms to count, so one common word cannot make an unrelated passage match.
   search(query, { k = 5, minShared } = {}) {
-    const q = [...new Set(terms(query))];
+    const q = [...new Set(this.words(query))];
     if (!q.length || !this.docs.length) return [];
     const need = minShared ?? (q.length <= 2 ? 1 : 2);
     const scored = [];

@@ -1,5 +1,7 @@
 import { contentWords, namesIn, numbersIn, terms, toAsciiDigits } from '../util/text.js';
 
+const SAME_SUBJECT = 0.45; // similarity of a claim and a passage, measured in rag/vectors.js
+
 const downgrade = (result, why) => ({ ...result, verdict: 'INSUFFICIENT_EVIDENCE', explanation: why });
 
 // Deterministic checks applied after the judge. They can only make a verdict
@@ -10,9 +12,10 @@ export function applyRules(claimText, result, evidence) {
   const cited = evidence.filter(e => result.citedIds.includes(e.id));
   const claimWords = contentWords(claimText);
 
-  // Rule 1: a cited passage must share at least two content words with the claim.
+  // Rule 1: a cited passage must share at least two content words with the claim. A passage
+  // from the user's documents may say it in other words, if its meaning is close.
   const overlap = Math.max(0, ...cited.map(e => [...contentWords(e.snippet)].filter(w => claimWords.has(w)).length));
-  if (overlap < 2) return downgrade(result, 'The cited passage does not clearly discuss this claim.');
+  if (overlap < 2 && !cited.some(e => e.similarity >= SAME_SUBJECT)) return downgrade(result, 'The cited passage does not clearly discuss this claim.');
 
   // Rule 2: "supported" needs every number in the claim to appear in a cited passage.
   if (result.verdict === 'SUPPORTED') {
@@ -84,17 +87,22 @@ const CASELESS = /^[^\p{Ll}]*$/u; // words from scripts without capitals, such a
 
 // The judge's corrected statement, kept only if the cited passages back it up.
 // Otherwise null: showing no correction is better than showing an invented one.
-// `result` is the final result, after applyRules.
-export function groundedCorrectFact(claimText, result, evidence) {
+// `result` is the final result, after applyRules. `sameMeaning(a, b)` can tell that a fact
+// answers the claim in other words, such as "founded" for "started".
+export function groundedCorrectFact(claimText, result, evidence, { sameMeaning = () => false } = {}) {
   const fact = result.correctFact;
   if (result.verdict !== 'CONTRADICTED' || !fact) return null;
 
   if (plain(fact) === plain(claimText)) return null; // just repeats the wrong claim
-  if (!answersClaim(fact, claimText, result.claimSays)) return null;
+  if (!answersClaim(fact, claimText, result.claimSays) && !sameMeaning(fact, claimText)) return null;
 
   const cited = evidence.filter(e => result.citedIds.includes(e.id));
+  // Documents often say the same in other words ("staff", "holiday"), so there the words of
+  // the claim may be used again, except the ones that were wrong.
+  const wrong = new Set(terms(result.claimSays));
+  const reusable = new Set(cited.length && cited.every(e => e.kind === 'document') ? terms(claimText).filter(w => !wrong.has(w)) : []);
   const source = cited.map(e => `${e.title ?? ''}\n${e.snippet}`).join('\n');
-  const sourceTerms = new Set(terms(source));
+  const sourceTerms = new Set([...terms(source), ...reusable]);
 
   // Every number and every name must come from a cited passage.
   const sourceNumbers = new Set(numbersIn(source));

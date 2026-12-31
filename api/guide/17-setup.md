@@ -34,7 +34,7 @@ words: environment variables env judge_model jwt_secret targets wiki_contact con
 - `ALLOW_LOCAL_MODELS`: whether users may connect models on this computer.
 - `EVIDENCE_SOURCE`: `wikipedia`, or `offline` for a small demo set.
 - `WIKI_CONTACT`: a web address or email that you own. Wikipedia asks for it.
-- `DAILY_CHECKS_PER_USER` (20), `DAILY_RUNS_PER_USER` (30), `DAILY_AUDITS_PER_USER` (50), `DAILY_GUIDE_MESSAGES_PER_USER` (40): daily limits.
+- `DAILY_CHECKS_PER_USER` (20), `DAILY_RUNS_PER_USER` (30), `DAILY_AUDITS_PER_USER` (50), `DAILY_GUIDE_MESSAGES_PER_USER` (40), `DAILY_FACT_CHECKS_PER_USER` (50): daily limits.
 - `AGENT_MAX_FILES` (4): files the security agent investigates.
 - `GITHUB_TOKEN`: optional, for more or private GitHub imports.
 

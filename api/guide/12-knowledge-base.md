@@ -3,7 +3,7 @@ link: #/knowledge
 
 ## What the Knowledge base is
 words: my documents upload rag own files company policy use case private data dastavez
-The **Knowledge base** holds your own trusted documents. The Hallucination check can then compare AI answers with them and name the exact file and page.
+The **Knowledge base** holds your own trusted documents. Paste a fact there, and it tells you if the fact is true according to your documents, or what they really say, with the file and page. The Hallucination check can also use them for a whole AI answer.
 
 Use it for facts that Wikipedia does not know: company rules, product details, course material.
 
@@ -15,8 +15,8 @@ It is separate from the AI guide's own knowledge. The guide does not read your d
 words: upload pdf txt file size format paste text delete document how to add supported formats csv json html
 1. Open **Knowledge base**.
 2. Drop files into the box, or paste text and give it a title.
-3. Use **Try a search** to type a claim and see which passages would be found.
-4. On **Hallucination check**, choose "Wikipedia, then my documents" or "My documents only".
+3. Under **Check a fact**, paste one fact or ask a question.
+4. For a whole AI answer, open **Hallucination check** and choose "Wikipedia, then my documents" or "My documents only".
 
 Allowed files: PDF, TXT, Markdown, CSV, TSV, JSON, JSONL and HTML. Up to 10 MB each and 50 documents per account.
 
@@ -24,10 +24,32 @@ Scanned PDFs have no text, so they need text recognition (OCR) first. Hindi text
 
 Documents stay until you delete them. Only the text is stored, not the original file.
 
+## Check a fact against your documents
+words: verify fact true false right fact compare my document pdf question answer paste fact own knowledge base result
+1. Open **Knowledge base** and add a document.
+2. Paste a fact under **Check a fact**. You can also choose one document to check it in.
+3. Click **Check this fact**.
+
+The result is one of these:
+- **True**: your document says the same.
+- **Wrong**: your document says something else. You see the right fact.
+- **Not in your documents**: nothing in them proves or disproves it, so there is no guess.
+- **Answer**: you asked a question, and this is what your document says.
+
+Below it you see the passages that prove it, with the file and page. **Just search, no AI** shows only the passages and costs no AI request.
+
+Example: the policy says 24 days of leave. "Employees get 30 days of leave" is **Wrong**, and the right fact is "Employees get 24 days of leave".
+
+A check needs one AI request, sometimes two or three, for example to translate a Hindi fact for an English document. The limit is 50 checks a day.
+
 ## How document search works
-words: chunking passages 900 characters bm25 index retrieval technical embeddings vector
-The text is cut into passages of about 900 characters that overlap a little and end at a paragraph or sentence. Page numbers are kept.
+words: chunking passages 600 characters bm25 vector database retrieval technical embeddings hybrid semantic keyword search
+Documents are cut into passages of up to 600 characters. A passage never crosses a heading, never cuts a sentence in half, and remembers its headings and page. Table rows keep the names of their columns.
 
-BM25 search then finds the passages that share the most telling words with the claim. It works offline, costs nothing and handles Hindi. It matches words and not meanings, so "holiday" does not find "leave".
+Every passage is stored with a vector, a list of 256 numbers that stands for its meaning. The vectors are made inside this server, so that costs nothing.
 
-The best four passages go to the judge model, which may use only those. Nobody else's documents are ever searched.
+The search is **hybrid**. The semantic search compares meanings, so "vacation" finds "holiday entitlement". The keyword search (BM25) finds exact names, codes and numbers. Passages that are high in both lists come first.
+
+The best five passages go to the judge model, which may use only those. Our code then checks its answer against them. Nobody else's documents are ever searched.
+
+The semantic search knows English only. Hindi documents are found by their words, and a fact in another language is translated first.

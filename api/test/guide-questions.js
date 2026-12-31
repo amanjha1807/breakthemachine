@@ -75,6 +75,7 @@ export const QUESTIONS = [
   ['how many claims are checked at most', 'limits-of-the-hallucination-check'],
   ['what is the knowledge base for', 'what-the-knowledge-base-is'],
   ['how do I upload a PDF', 'add-documents'],
+  ['how do I check a fact against my own document', 'check-a-fact'],
   ['how are my documents split into chunks', 'how-document-search-works'],
   ['What is citation check?', 'what-the-citation-check-is'],
   ['how to check a citation', 'how-to-check-a-citation'],
