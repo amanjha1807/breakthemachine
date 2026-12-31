@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { h, icon, toast, alertBox, statusBadge } from './dom.js';
 import { richText } from './richtext.js';
 import { go, loadMeta, pageName } from './app.js';
+import { giveCode } from './codeHandoff.js';
 import { connectForm } from './connectForm.js';
 
 // The AI guide: one chat, shown on its own page and in a panel on every other page.
@@ -43,7 +44,7 @@ export function guideChat() {
   let timer;
   const cards = new Map(); // run id -> elements of its card
   const log = h('div.guide-log', { role: 'log', 'aria-live': 'polite', 'aria-label': t('Conversation'), tabindex: '0' });
-  const box = h('textarea.guide-box', { rows: 1, maxlength: 1000, 'aria-label': t('Message to the guide') });
+  const box = h('textarea.guide-box', { rows: 1, maxlength: 20000, 'aria-label': t('Message to the guide') });
   const sendBtn = h('button.btn', { type: 'submit', 'aria-label': t('Send') }, icon('arrow'));
   const model = h('select', { 'aria-label': t('AI model that answers'), title: t('AI model that answers') });
   const language = h('select', { 'aria-label': t('Language of the chat'), title: t('Language of the chat') }, LANGS.map(([id, name]) => h('option', { value: id }, name)));
@@ -196,10 +197,14 @@ export function guideChat() {
     log.append(wait);
     toEnd();
     try {
-      const { message: answer } = await api('/guide/messages', { method: 'POST', body: { text: message, lang: language.value, ...(model.value ? { modelId: model.value } : {}), ...(targetId ? { targetId } : {}) } });
+      const { message: answer, open, code } = await api('/guide/messages', { method: 'POST', body: { text: message, lang: language.value, ...(model.value ? { modelId: model.value } : {}), ...(targetId ? { targetId } : {}) } });
       wait.remove();
       add(answer);
       setLanguage(answer.lang);
+      if (open) {
+        if (code) giveCode(code);
+        go(open);
+      }
       if (answer.runs?.length) {
         followRuns();
         window.dispatchEvent(new Event('btm:runs')); // the red-team lab updates its list

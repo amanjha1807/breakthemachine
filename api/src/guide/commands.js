@@ -66,6 +66,17 @@ export const wantsAdvice = text => /\b(?:improv\w*|better|fix\w*|increase|raise|
 const QUESTION = /^\s*(?:how|what|why|which|when|where|who|does|do i|is|are|explain|describe|tell me (?:about|how|what)|can i|should i)\b|\b(?:kya|kaise|kyon|kyun|kaun)\b|क्या|कैसे|क्यों/i;
 export const isQuestion = text => QUESTION.test(text);
 
+// "Is my last test better?", "why did question 3 fail": worth reading the details for.
+export const aboutResults = text => suitesIn(text).length > 0
+  || /\b(?:tests?|tested|runs?|results?|scores?|fail\w*|pass\w*|wrong|mistakes?|questions?|checks?|audits?|claims?|last|latest|recent\w*|previous|yesterday|today|compare\w*|why)\b/i.test(text);
+
+// "Run my code", "mera code check karo". Questions about the feature are not meant.
+const DO_CODE = String.raw`\b(?:run|execute|check|audit|scan|review|test|debug|fix|correct|analy[sz]e|open|start|chala\w*|theek|sudhar\w*)\b|चला|जाँच|जांच|चेक|ठीक|सुधार`;
+const CODE = String.raw`(?:^|[^\p{L}])(?:code|program|script|snippet|repo|repository|कोड|प्रोग्राम)(?:$|[^\p{L}])`;
+const WANTS_CODE = new RegExp(`(?:${DO_CODE}).*${CODE}|${CODE}.*(?:${DO_CODE})|\\b(?:explain|samjha\\w*)\\b.*\\b(?:my|this) (?:code|program|script)\\b`, 'iu');
+const ABOUT_CODE = /^\s*(?:how|what|why|which|when|where|who|does|is|are)\b|\bkya (?:hai|hota)\b|\bkaise\b|क्या (?:है|होता)|कैसे|\b(?:results?|last|latest|recent|previous)\b/i;
+export const wantsCodeAudit = text => WANTS_CODE.test(text) && !ABOUT_CODE.test(text) && !suitesIn(text).length;
+
 const RUN = /\b(?:run|re-?run|start|launch|execute|perform|chala\w*|shuru)\b|^\s*(?:please |now |ok |okay )*(?:test|check|attack)\b|चला|शुरू/i;
 
 export function understand(text, targets = []) {
@@ -80,7 +91,7 @@ export function understand(text, targets = []) {
       ...(judge ? { marker: /\bonly\b/i.test(text) ? 'judge' : 'both' } : {}),
     };
   }
-  if (/\b(?:show|see|list|give|what (?:is|are|was|were)|how did)\b.*\b(?:my|last|latest|recent)\b.*\b(?:results?|runs?|scores?|do|did)\b/i.test(text) && !/\bhow (?:do|can) i\b/i.test(text)) {
+  if (/\b(?:show|see|list|give|what (?:is|are|was|were)|how did)\b.*\b(?:my|last|latest|recent)\b.*\b(?:results?|runs?|scores?|tests?|do|did)\b/i.test(text) && !/\bhow (?:do|can) i\b/i.test(text)) {
     return { action: 'show_results', suites };
   }
   if (/\b(?:show|list|which|what)\b.*\b(?:my|connected)\b.*\b(?:models?|llms?)\b/i.test(text) && !/\bhow\b/i.test(text)) return { action: 'list_models' };

@@ -5,6 +5,7 @@ import { findLine, parseReply, teachCode } from '../src/codeaudit/teach.js';
 import { detectLanguage, languageId } from '../public/js/detectLanguage.js';
 import { lineDiff } from '../public/js/pages/codeLesson.js';
 import { CODE_MARK } from '../src/prompts.js';
+import { codeReplyLang, isHinglish } from '../src/replyLanguage.js';
 import { CodeAuditCreate } from '../src/schemas.js';
 
 const SNIPPETS = {
@@ -94,6 +95,33 @@ describe('the lesson', () => {
     const js = 'const a = 1;\nconsole.log(a);';
     const r = await teachCode(js, { ask: ai(reply([], 'const a = ;').replace('"Python"', '"JavaScript"')) });
     expect(r.lesson.check.broken).toBe(true);
+  });
+  describe('in Hinglish', () => {
+    const hing = { wrong: 'User ka text seedha query mein jaata hai, isliye query badal sakti hai.', impact: 'Attacker saara data padh sakta hai.', fix: 'Ab value alag se bheji jaati hai.' };
+    const eng = { wrong: 'The text of the user goes straight into the query, so it can change the query.', impact: 'An attacker can read all of the data.' };
+    it('asks once more when the AI answered in English', async () => {
+      const ask = vi.fn().mockResolvedValueOnce({ text: reply([issue(eng)]), snapshot: 'm' }).mockResolvedValueOnce({ text: reply([issue(hing)]), snapshot: 'm' });
+      const r = await teachCode(CODE, { ask, replyLang: 'hinglish' });
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect(r.findings[0].wrong).toBe(hing.wrong);
+    });
+    it('uses one request when the answer is right, and keeps an English lesson when the second try fails', async () => {
+      const good = ai(reply([issue(hing)]));
+      await teachCode(CODE, { ask: good, replyLang: 'hinglish' });
+      expect(good).toHaveBeenCalledTimes(1);
+      const ask = vi.fn().mockResolvedValueOnce({ text: reply([issue(eng)]), snapshot: 'm' }).mockRejectedValueOnce(new Error('limit'));
+      expect((await teachCode(CODE, { ask, replyLang: 'hinglish' })).findings[0].wrong).toBe(eng.wrong);
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+    it('is for the Hindi site too, and English stays English', () => {
+      const from = l => codeReplyLang({ get: () => l });
+      expect(['hi', 'hinglish', 'en', undefined].map(from)).toEqual(['hinglish', 'hinglish', 'en', 'en']);
+    });
+    it('tells Hinglish from English and Hindi', () => {
+      expect(isHinglish(hing.wrong)).toBe(true);
+      expect(isHinglish(eng.wrong)).toBe(false);
+      expect(isHinglish('लूप 1 से शुरू होता है, इसलिए पहला आइटम छूट जाता है।')).toBe(false);
+    });
   });
   it('is written in the language of the site', async () => {
     const ask = ai(reply([]));

@@ -1,8 +1,9 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { SUITES } from '../redteam/suites/index.js';
 import { canJudge } from '../redteam/judge.js';
-import { isConnect, isNo, isOtherModel, isQuestion, isYes, matchModels, modelsIn, suiteName, suitesIn, understand, wantsAdvice } from './commands.js';
+import { aboutResults, isConnect, isNo, isOtherModel, isQuestion, isYes, matchModels, modelsIn, suiteName, suitesIn, understand, wantsAdvice, wantsCodeAudit } from './commands.js';
 import { buildPrompt, readDecision, readRewrite, readTranslation, rewritePrompt, translatePrompt } from './prompt.js';
+import { codeIn } from './codeInChat.js';
 import { languageOf, ownWords, reply as button, words, wrongLanguage } from './language.js';
 
 // The AI guide as a LangGraph workflow. One message goes through it once:
@@ -10,9 +11,11 @@ import { languageOf, ownWords, reply as button, words, wrongLanguage } from './l
 //   START ─► translate (finds the language; Hindi and Hinglish to English)
 //          ┌─ (the person approves, or picks a model) ───────────► plan ─┬─► run ─► END
 //          ├─ (wants to connect a model) ─► connect ─► END         ▲     └─► END (asks for approval)
+//          ├─ (code to run or check) ─► code_audit ─► END
 //          └─► search ─► decide ─┬─► answer ─► END                 │
 //                                ├─► results ─► END                │
 //                                ├─► models ─► END                 │
+//                                ├─► code_audit ─► END             │
 //                                └─► run_tests ────────────────────┘
 //
 // No test starts without the person's approval. A request always ends in a question
@@ -40,6 +43,7 @@ const State = Annotation.Root({
   // Filled in on the way.
   own: last(), // the message, with a suggested reply turned into English
   english: last(), // the message in English
+  pasted: last(), // code in the message: { code, prose }
   notes: last(),
   decision: last(),
   latest: last(), // the person's latest results, when they ask for advice
@@ -61,7 +65,8 @@ const namesModel = (text, targets) => {
 const requestsFor = (suite, { seed, count }) => SUITES[suite].build({ seed, count }).cases.length;
 
 // deps: { index, ask(prompt) or null, judges(), runsLeft(), start(jobs, targetIds), recentRuns(suites),
-//         results(): the person's latest results, described: [{ suite, failed, text, tips }] }
+//         results(): the person's latest results, described: [{ id, suite, failed, text, say }],
+//         recent({ detail, suites }): what they did lately, see recent.js }
 // They come from routes/guide.js, and from the tests.
 export function buildGuide(deps) {
   const howTo = () => ({ sources: [source({ section: deps.index.get('connect-your-llm-how-to-connect-a-model-step-by-step') })] });
@@ -74,13 +79,16 @@ export function buildGuide(deps) {
 
   // ---------- translate: everything after this works on English ----------
   async function translate({ message, lang: chatLang, history, pending, picked, targets }) {
+    // Pasted code goes to the Code security audit as it is, without any AI.
+    const pasted = picked ? null : codeIn(message);
+    if (pasted) return { pasted, lang: languageOf(pasted.prose) ?? chatLang, own: message, english: `${pasted.prose} (pasted code)`.trim() };
     const own = ownWords(message) ?? message;
     // The person's language is the one they just wrote in. A model's name, "ok" or
     // a click goes on in the language of the question it answers.
     const reply = pending && (picked || isYes(message) || isNo(message) || namesModel(message, targets));
     const lang = (picked || (reply && languageOf(message) !== 'hi') ? pending?.lang : languageOf(message)) ?? chatLang;
     // Suggested replies, a yes or no, and names of models are understood as they are.
-    const clear = lang === 'en' || own !== message || isYes(message) || isNo(message) || (pending && matchModels([message], targets).chosen.length);
+    const clear = lang === 'en' || own !== message || isYes(message) || isNo(message) || wantsCodeAudit(message) || (pending && matchModels([message], targets).chosen.length);
     if (clear || !deps.ask) return { lang, own, english: own };
     try {
       return { lang, own, english: readTranslation(await deps.ask(translatePrompt({ message, history: history ?? [], targets }))) ?? own };
@@ -98,12 +106,15 @@ export function buildGuide(deps) {
   // ---------- decide: a question, or something to do? ----------
   async function decide({ own, english: message, lang, problem: down, history, notes, targets }) {
     const plain = understand(message, targets); // what simple rules make of it
-    const results = wantsAdvice(message) && deps.results ? await deps.results() : [];
+    const [results, recent] = await Promise.all([
+      wantsAdvice(message) && deps.results ? deps.results() : [],
+      deps.ask && !down && deps.recent ? deps.recent({ detail: aboutResults(message), suites: suitesIn(message) }) : null,
+    ]);
     let decision = null;
     let problem = down;
     if (deps.ask && !down) {
       try {
-        decision = readDecision(await deps.ask(buildPrompt({ message, history: history ?? [], notes, targets, results: results.map(r => r.text), lang })));
+        decision = readDecision(await deps.ask(buildPrompt({ message, history: history ?? [], notes, targets, results: results.filter(r => !recent?.runIds.includes(r.id)).map(r => r.text), recent, lang })));
         if (!decision) problem = 'The AI model did not reply in the form it was asked for.';
       } catch (err) {
         problem = err.userMessage ?? 'The AI model could not be reached.';
@@ -128,7 +139,7 @@ export function buildGuide(deps) {
     // A name that got lost in the translation.
     if (decision?.action === 'run_tests' && !decision.models.length && own !== message) decision = { ...decision, models: modelsIn(own, targets) };
     decision ??= plain ?? { action: 'answer', text: '', sources: [] };
-    const what = { answer: 'answer a question', run_tests: 'run a test', show_results: 'show results', list_models: 'list models' }[decision.action];
+    const what = { answer: 'answer a question', run_tests: 'run a test', show_results: 'show results', list_models: 'list models', open_code_audit: 'open the code audit' }[decision.action];
     return { decision, problem, latest: results, steps: [`Decided to ${what}${problem ? ' (without AI)' : ''}`] };
   }
 
@@ -286,15 +297,23 @@ export function buildGuide(deps) {
     return say(t.models(targets.length, targets.map(m => `- **${m.label}** (${m.model})${m.mine ? '' : `, ${t.onServer}`}`).join('\n')), { options: buttons(lang, 'reasoning') });
   }
 
+  // ---------- code: the guide runs no code, the Code security audit reads it ----------
+  async function codeAudit({ pasted, lang }) {
+    const t = words(lang);
+    const about = deps.index.get('code-security-audit-what-the-code-security-audit-is');
+    return { ...say(pasted ? t.codeMoved : t.codeOpened, { sources: [source({ section: about })], open: '/code', code: pasted?.code }), steps: ['Opened the Code security audit'] };
+  }
+
   // ---------- wiring ----------
   const keepWaiting = node => async state => {
     const out = await node(state);
     return { ...out, reply: stillWaiting(out.reply, state.pending, state.lang) };
   };
 
-  function begin({ own, english, pending, picked, targets }) {
+  function begin({ own, english, pasted, pending, picked, targets }) {
     const says = test => test(own) || test(english);
     if (picked) return 'plan';
+    if (pasted || says(wantsCodeAudit)) return 'code';
     if (says(isConnect) && !understand(english, targets)) return 'connect';
     if (!pending) return 'search';
     if (says(isNo)) return 'cancel';
@@ -313,17 +332,19 @@ export function buildGuide(deps) {
     .addNode('run', run)
     .addNode('results', keepWaiting(results))
     .addNode('models', keepWaiting(models))
+    .addNode('code_audit', keepWaiting(codeAudit))
     .addNode('connect', connect)
     .addNode('cancel', async s => ({ ...say(words(s.lang).cancelled), pending: null }))
     .addEdge(START, 'translate')
-    .addConditionalEdges('translate', begin, { search: 'search', plan: 'make_plan', connect: 'connect', cancel: 'cancel' })
+    .addConditionalEdges('translate', begin, { search: 'search', plan: 'make_plan', connect: 'connect', cancel: 'cancel', code: 'code_audit' })
     .addEdge('search', 'decide')
-    .addConditionalEdges('decide', s => s.decision.action, { answer: 'answer', run_tests: 'make_plan', show_results: 'results', list_models: 'models' })
+    .addConditionalEdges('decide', s => s.decision.action, { answer: 'answer', run_tests: 'make_plan', show_results: 'results', list_models: 'models', open_code_audit: 'code_audit' })
     .addConditionalEdges('make_plan', s => (s.plan ? 'run' : 'done'), { run: 'run', done: END })
     .addEdge('answer', END)
     .addEdge('run', END)
     .addEdge('results', END)
     .addEdge('models', END)
+    .addEdge('code_audit', END)
     .addEdge('connect', END)
     .addEdge('cancel', END)
     .compile();

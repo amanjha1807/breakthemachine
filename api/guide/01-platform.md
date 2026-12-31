@@ -76,7 +76,7 @@ If the server has no judge model, or there is no model to test, a warning at the
 words: hindi hinglish english bhasha language translate multilingual support indian languages site change switch menu buttons भाषा हिंदी
 The whole site works in **English, Hindi and Hinglish**. Click the language you want at the top of any page: **English**, **हिंदी** or **Hinglish**. All menus, buttons, help texts, reports and error messages change at once, and your choice is remembered in this browser.
 
-- **Reports**: an explanation that an AI writes, for example why a claim is wrong, is written in the language the site had when you started the check, audit or run. Older reports keep theirs.
+- **Reports**: an explanation that an AI writes, for example why a claim is wrong, is written in the language the site had when you started the check, audit or run. Explanations of code are the exception: on the Hindi site they are in Hinglish. Older reports keep theirs.
 - **Checking facts**: the text can be English, Hindi or Hinglish. Evidence comes from English or Hindi Wikipedia, or your own documents.
 - **Testing models**: the tests use English, Hindi and Hinglish questions. The questions and the model's answers are never translated, because they are the evidence.
 - **AI guide**: it replies in the language of your question.

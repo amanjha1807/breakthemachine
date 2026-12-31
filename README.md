@@ -66,9 +66,11 @@ Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any p
 - **What it can run:** the ten red-team tests, on your connected models. It explains the hallucination, citation and code checks but does not run them.
 - **Your approval:** no test starts by itself. The guide asks which LLM to test: one that is already connected, or a new one you connect in the chat. After that the test starts. A job of more than 60 requests or 3 runs needs one more yes.
 - **Languages:** the guide replies in the language of the question: English, Hindi or Hinglish.
+- **Recent tests:** it knows your last 10 red-team tests, 5 hallucination checks and 5 code audits, so you can ask "What was my last test?" or "Which questions failed?"
+- **Code:** paste code or say "Check my code", and it opens the Code security audit with the code filled in. The guide never runs code.
 - **Advice:** when a run started in the chat has failures, the result shows how to improve the model. You can also ask "How do I improve my maths score?"
 - **Limits:** one AI request per message, or two in Hindi and Hinglish (the first one translates). Messages answered by the server's own model are limited to 40 a day per user (`DAILY_GUIDE_MESSAGES_PER_USER`); your own model has no such limit. Without any AI, it shows the matching passage and still follows simple commands.
-- **Privacy:** your messages go to the model chosen in the chat. The answers of tested models are not sent to it. Chats are deleted after 7 days.
+- **Privacy:** your messages go to the model chosen in the chat. It also gets a summary of your recent tests: numbers, failed questions, and the short value that the marking read. The full answers of tested models, your code and your documents are not sent to it. Chats are deleted after 7 days.
 
 ## Languages
 

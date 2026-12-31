@@ -3,7 +3,7 @@ import { chatJson } from '../../services/llm.js';
 import { makeTools } from './tools.js';
 import { staticScan, merge, summarizeFindings } from '../audit.js';
 import { quotesLine } from '../aiReview.js';
-import { inLanguage } from '../../replyLanguage.js';
+import { explainIn } from '../../replyLanguage.js';
 
 export const AGENT_VERSION = 'appsec-agent-v1';
 const MAX_STEPS = 14;
@@ -85,8 +85,8 @@ const short = v => {
 export async function runAgent(code, language, { onStep = async () => {}, maxSteps = MAX_STEPS, replyLang = 'en' } = {}) {
   const { tools, lines } = makeTools(code, language);
   const numbered = lines.map((l, i) => `${i + 1}: ${l}`).join('\n');
-  const messages = [{ role: 'user', content: JSON.stringify({ task: 'Audit this code for security vulnerabilities.', language, code_untrusted: numbered }) }];
-  const system = inLanguage(AGENT_PROMPT, replyLang, 'thought, title, why, exploit and summary');
+  const messages = [{ role: 'user', content: JSON.stringify({ task: 'Audit this code for security vulnerabilities.', ...(replyLang === 'hinglish' ? { reply_language: 'Hinglish' } : {}), language, code_untrusted: numbered }) }];
+  const system = explainIn(AGENT_PROMPT, replyLang, 'thought, title, why, exploit and summary');
   const reported = [];
   let rejected = 0;
   let summary = '';

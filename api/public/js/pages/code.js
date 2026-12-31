@@ -2,7 +2,9 @@ import { t, ts } from '../i18n.js';
 import { api, saveJson } from '../api.js';
 import { h, icon, busy, toast, alertBox, empty, severityBadge, SEVERITY, statusBadge, when, bytes } from '../dom.js';
 import { go, onLeave } from '../app.js';
+import { takeCode } from '../codeHandoff.js';
 import { detectLanguage, LANGUAGE_NAMES } from '../detectLanguage.js';
+import { tsCode } from '../codeText.js';
 import { languageLabel, renderLesson } from './codeLesson.js';
 
 const SAMPLES = {
@@ -130,7 +132,18 @@ function auditForm(meta) {
     const id = code.value.trim().length < 10 ? null : detectLanguage(code.value);
     found.replaceChildren(icon('code'), h('span', id ? t`Language found: ${LANGUAGE_NAMES[id]}` : t('We find the language on our own. Just paste your code.')));
   };
-  sync();
+  // Code that the AI guide sends here from its chat.
+  const receive = () => {
+    const given = takeCode();
+    if (given) {
+      code.value = given;
+      if (source !== 'paste') tabs.firstChild.click();
+    }
+    sync();
+  };
+  receive();
+  window.addEventListener('btm:code', receive);
+  onLeave(() => window.removeEventListener('btm:code', receive));
   code.addEventListener('input', sync);
   code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
   code.addEventListener('keydown', e => {
@@ -339,6 +352,18 @@ async function readEntries(entries, prefix = '') {
   return out;
 }
 
+// An older lesson keeps the language it was written in. This writes it again.
+async function explainAgain(code, button) {
+  busy(button, true, t('Reading your code…'));
+  try {
+    const { id } = await api('/code/audits', { method: 'POST', body: { code, mode: 'teach' } });
+    go(`/code/${id}`);
+  } catch (err) {
+    toast(err.message, 'error');
+    busy(button, false);
+  }
+}
+
 // Polls an audit; while it runs, the agent's steps appear live.
 async function follow(col, id) {
   const list = h('ol.trace');
@@ -358,7 +383,7 @@ async function follow(col, id) {
     }
     if (stopped) return;
     const status = a.status ?? 'completed';
-    if (status === 'completed') return col.replaceChildren(a.mode === 'teach' ? renderLesson(a) : renderReport(a));
+    if (status === 'completed') return col.replaceChildren(a.mode === 'teach' ? renderLesson(a, explainAgain) : renderReport(a));
     if (status === 'failed') return col.replaceChildren(alertBox('critical', t('The audit failed'), ts(a.error) ?? t('Unknown error')), a.trace?.length ? traceCard(a.trace, true) : null);
     if (!shown) { col.replaceChildren(live); shown = true; }
     list.replaceChildren(...traceItems(a.trace ?? []), h('li.step-item.running', h('span.step-ico', h('span.spinner')),
@@ -377,8 +402,8 @@ function traceItems(trace) {
         h('div.row', { style: { gap: '8px' } }, h('b', s.tool === 'open' ? s.file : label), s.tool !== 'open' ? h('code.tool', s.tool) : null,
           s.file && s.tool !== 'open' ? h('span.tiny.muted.mono', s.file) : null,
           h('span.tiny.muted', `#${s.n}${s.ms ? ` · ${(s.ms / 1000).toFixed(1)} s` : ''}`)),
-        s.thought ? h('div.small.muted', ts(s.thought)) : null,
-        s.result ? h('div.step-result', ts(s.result)) : null));
+        s.thought ? h('div.small.muted', tsCode(s.thought)) : null,
+        s.result ? h('div.step-result', tsCode(s.result)) : null));
   });
 }
 
@@ -512,7 +537,7 @@ function renderReport(r) {
 function findingCard(f, lines, file) {
   const fx = f.fixCheck ? FIX[f.fixCheck.status] : null;
   return h('div.finding',
-    h('div.finding-head', severityBadge(f.severity), h('span.finding-title', ts(f.title)),
+    h('div.finding-head', severityBadge(f.severity), h('span.finding-title', tsCode(f.title)),
       f.cwe ? h('a.badge.outline', { href: `https://cwe.mitre.org/data/definitions/${f.cwe.replace('CWE-', '')}.html`, target: '_blank', rel: 'noopener noreferrer' }, f.cwe) : null,
       file ? h('span.file-tag', `${file}:${f.line}`) : h('span.small.muted', t`Line ${f.line}`),
       h('span.row', { style: { marginLeft: 'auto', gap: '6px' } },
@@ -520,11 +545,11 @@ function findingCard(f, lines, file) {
     h('div.finding-body',
       h('pre', [-2, -1, 0, 1, 2].map(o => lines[f.line - 1 + o] === undefined ? null
         : h(`div${o === 0 ? '.hl' : ''}`, h('span.ln', String(f.line + o)), lines[f.line - 1 + o]))),
-      f.why ? h('p', h('b', t('Why it matters: ')), ts(f.why)) : null,
-      f.exploit ? h('p.mt-s', h('b', t('How it could be attacked: ')), ts(f.exploit)) : null,
-      f.fix && !f.patch ? h('p.mt-s', h('b', t('How to fix it: ')), ts(f.fix)) : null,
+      f.why ? h('p', h('b', t('Why it matters: ')), tsCode(f.why)) : null,
+      f.exploit ? h('p.mt-s', h('b', t('How it could be attacked: ')), tsCode(f.exploit)) : null,
+      f.fix && !f.patch ? h('p.mt-s', h('b', t('How to fix it: ')), tsCode(f.fix)) : null,
       f.patch ? h('div.mt', h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, h('b.small', t('Proposed patch')), fx ? h(`span.badge.${fx[0]}`, icon(fx[0] === 'good' ? 'check' : 'alert'), fx[1]) : null),
-        diffView(lines, f.patch), f.fixCheck?.note ? h('p.tiny.muted', ts(f.fixCheck.note)) : null) : null));
+        diffView(lines, f.patch), f.fixCheck?.note ? h('p.tiny.muted', tsCode(f.fixCheck.note)) : null) : null));
 }
 
 const fact = (k, v) => h('div.fact', h('div.tiny.muted', k), h('div.small', h('b', v)));
