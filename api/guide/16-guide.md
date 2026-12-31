@@ -6,11 +6,12 @@ words: chatbot assistant you who are you what can you do help bot agent tum kaun
 I am the **AI guide**, the chat of BreakTheMachine. I do two things:
 
 - **Explain**: ask me about any page, test, word or result. For example "What is the Red-team lab?", "Which test fits a banking chatbot?" or "Why did my run fail?"
+- **Know your tests**: ask about your recent tests, checks and code audits. For example "What was my last test?" or "Which questions did my model fail?"
 - **Run tests**: tell me what to run. I ask which LLM to test, and start only after you approve. For example "Run the maths test on my model with 10 questions".
 
 I also show the results of your runs and list your models.
 
-I answer from a knowledge base about this platform, and show which parts I used. If something is not in it, I say so. I do not check facts, links or code in this chat; use the Hallucination check, Citation check or Code security audit for that.
+I answer from a knowledge base about this platform, and show which parts I used. If something is not in it, I say so. I do not check facts, links or code in this chat; use the Hallucination check, Citation check or Code security audit for that. Paste code here or ask me to check it, and I take you to the Code security audit.
 
 ## Tell the guide to run a test
 words: agent command instruction run start automatic agentic example commands launch natural language order
@@ -65,6 +66,27 @@ Ask "Show my latest results" or "How did my model do in the safety test?" I list
 You can also ask "My LLM got a low score in maths, how do I improve it?" I look at your latest results and suggest steps.
 
 The numbers come straight from the finished runs. They are not written by an AI.
+
+## Ask about your recent tests
+words: recent tests history last test previous yesterday which questions failed compare did my model get better my tests pichhla test mera last test audit check
+I can see what you did on the website lately: your last 10 red-team tests and your last 5 hallucination checks and code audits. Ask for example:
+
+- "What was my last test and how did it go?"
+- "Which questions did my model fail in the maths test?"
+- "Did my model get better since the last run?"
+- "What did my last code audit find?"
+
+I see the numbers, the questions that failed, and the short answer that our marking read. I do not see the full answers of your model, your pasted code or your documents. To read a full answer, open the run.
+
+A Citation check is not saved, so I cannot see it later. I only see your own tests, never those of other people.
+
+## Run or check code from the chat
+words: run my code execute code check code paste code program script chat code auditor chala do mera code debug fix explain code
+Paste your code in the chat, or say "Check my code". I take you straight to the **Code security audit**, with your code already filled in. Press the start button there.
+
+It shows what is wrong, explains why, and gives you better code. Neither I nor the audit runs your code: it is only read. Nothing starts until you press the button.
+
+Pasted code is not sent to the AI model of this chat.
 
 ## How the AI guide works
 words: langgraph workflow architecture rag graph nodes technical agent retrieval internals built knowledge base vector embedding semantic search bm25

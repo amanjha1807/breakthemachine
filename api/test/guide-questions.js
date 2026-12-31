@@ -116,6 +116,8 @@ export const QUESTIONS = [
   ['my model refuses safe requests, how do I fix it', 'improve-the-safety-score'],
   ['how do I reduce the bias of my LLM', 'improve-a-bias-result'],
   ['how can I make my LLM better', 'improve-'],
+  ['can you see my recent tests', 'ask-about-your-recent-tests'],
+  ['can you run my code', 'run-or-check-code'],
   // Hinglish and Hindi
   ['red team lab kya hai', 'what-the-red-team-lab-is'],
   ['mera model kaise connect kare', 'how-to-connect-a-model'],

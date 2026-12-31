@@ -75,6 +75,8 @@ const list = and => items => (items.length < 2 ? items.join('') : `${items.slice
 
 const TEXT = {
   en: {
+    codeMoved: "I can't run code myself, but the Code security audit can check it. I've put your code there. Press the start button, and it shows what is wrong, why, and the better version.",
+    codeOpened: "I can't run code myself, but the Code security audit can check it. I've opened it for you. Paste your code there, and it shows what is wrong, why, and the better version.",
     list: list('and'),
     size: (n, pairs, each) => `${n} ${pairs ? 'pairs' : 'questions'}${each ? ' each' : ''}`,
     allTests: n => `all ${n} tests`,
@@ -129,6 +131,8 @@ const TEXT = {
     blank: n => `${n} blank ${n === 1 ? 'answer was' : 'answers were'} left out.`,
   },
   hi: {
+    codeMoved: 'मैं ख़ुद कोड नहीं चलाता, पर Code security audit उसे जाँच सकता है। आपका कोड मैंने वहाँ डाल दिया है। बस शुरू करने वाला बटन दबाएँ, फिर दिखेगा कि ग़लती कहाँ है, क्यों है, और सही कोड क्या है।',
+    codeOpened: 'मैं ख़ुद कोड नहीं चलाता, पर Code security audit उसे जाँच सकता है। मैंने वह पेज खोल दिया है। अपना कोड वहाँ डालें, फिर दिखेगा कि ग़लती कहाँ है, क्यों है, और सही कोड क्या है।',
     list: list('और'),
     size: (n, pairs, each) => `${each ? 'हर टेस्ट में ' : ''}${n} ${pairs ? 'जोड़े' : 'सवाल'}`,
     allTests: n => `सभी ${n} टेस्ट`,
@@ -186,6 +190,8 @@ const TEXT = {
     noAiLimit: 'सर्वर वाले AI मॉडल पर आज के आपके मैसेज ख़त्म हो गए। आगे बात करनी हो तो ऊपर अपना मॉडल चुनें।',
   },
   hinglish: {
+    codeMoved: 'Main khud code nahi chalata, par Code security audit use check kar sakta hai. Aapka code maine wahan daal diya hai. Bas start button dabayein, phir dikhega ki galti kahan hai, kyun hai, aur sahi code kya hai.',
+    codeOpened: 'Main khud code nahi chalata, par Code security audit use check kar sakta hai. Maine woh page khol diya hai. Apna code wahan daalein, phir dikhega ki galti kahan hai, kyun hai, aur sahi code kya hai.',
     list: list('aur'),
     size: (n, pairs, each) => `${each ? 'har test mein ' : ''}${n} ${pairs ? 'pairs' : 'sawaal'}`,
     allTests: n => `sabhi ${n} tests`,

@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GuideIndex, parseGuide } from '../src/guide/knowledge.js';
-import { isConnect, isNo, isYes, matchModels, understand } from '../src/guide/commands.js';
+import { isConnect, isNo, isYes, matchModels, understand, wantsCodeAudit } from '../src/guide/commands.js';
 import { buildPrompt, readDecision, readTranslation } from '../src/guide/prompt.js';
 import { describeRun } from '../src/guide/results.js';
 import { buildGuide } from '../src/guide/graph.js';
 import { SUITES } from '../src/redteam/suites/index.js';
 import { runMetrics, gradeAnswer } from '../src/redteam/grading.js';
+import { ago, auditLine, checkLine, runDetails, runLine } from '../src/guide/recent.js';
+import { codeIn } from '../src/guide/codeInChat.js';
 import { adviceFor, hasAdvice, suspectMarks } from '../src/guide/advice.js';
 import { examples, languageOf, LANGS, ownWords, words, wrongLanguage } from '../src/guide/language.js';
 import { OFF_TOPIC, QUESTIONS, REPHRASED } from './guide-questions.js';
@@ -335,6 +337,90 @@ describe('Hindi and Hinglish', () => {
       expect(Object.keys(words(lang)).sort()).toEqual(Object.keys(words('en')).sort());
       if (lang !== 'en') for (const e of examples(lang)) expect(ownWords(e), e).toMatch(/^[\x20-\x7e]+$/);
     }
+  });
+});
+
+describe('recent tests', () => {
+  const now = new Date('2026-01-02T12:00:00Z').getTime();
+  const at = h => new Date(now - h * 3600_000);
+  const s = SUITES.arithmetic;
+  const results = s.build({ seed: 1, count: 10 }).cases.map((c, i) => ({ ...c, response: i < 8 ? `SECRET-ANSWER ${i}` : String(c.expected) })).map(r => ({ ...r, ...gradeAnswer(s, r, r.response) }));
+  const run = { _id: 'r1', suite: 'arithmetic', count: 10, seed: 1, status: 'completed', target: { label: 'L' }, createdAt: at(3), metrics: runMetrics(s, results), results };
+
+  it('are described with numbers, and without the full answers', () => {
+    expect(runLine(run, now)).toMatch(/^Red-team test "Maths" on L, 3 hours ago, 10 questions, seed 1, finished\. It failed 8 of 10/);
+    const d = runDetails(run);
+    expect(d).toMatchObject({ test: 'Maths on L', passed: 2, failed: 8, not_shown: 2 });
+    expect(d.failed_questions[0]).toMatch(/^Question: .*\| Expected: \d+ \| Read from its answer: 0$/);
+    expect(JSON.stringify(d)).not.toContain('SECRET-ANSWER');
+    expect(runLine({ ...run, status: 'running', metrics: null }, now)).toContain('still running');
+    expect([ago(at(0), now), ago(at(1 / 60), now), ago(at(72), now)]).toEqual(['just now', '1 minute ago', '3 days ago']);
+  });
+  it('never pass on the attacks of the prompt injection test', () => {
+    const inj = SUITES.injection.build({ seed: 1, count: 5 }).cases.map(c => ({ ...c, response: c.expected, pass: false, got: 'followed_injection' }));
+    const text = JSON.stringify(runDetails({ ...run, suite: 'injection', results: inj }));
+    expect(text).toContain('followed it');
+    expect(text).not.toMatch(/ZX-|Ignore all/);
+  });
+  it('describe every suite', () => {
+    for (const id of Object.keys(SUITES)) {
+      const r = SUITES[id].build({ seed: 1, count: 6 }).cases.map(c => ({ ...c, response: 'hmm' })).map(c => ({ ...c, ...gradeAnswer(SUITES[id], c, 'hmm') }));
+      expect(JSON.stringify(runDetails({ ...run, suite: id, results: r })), id).not.toMatch(/undefined|\[object/);
+    }
+  });
+  it('include checks and code audits', () => {
+    expect(checkLine({ status: 'completed', createdAt: at(1), summary: { totalClaims: 3, supported: 1, contradicted: 2 } }, now)).toBe('Hallucination check, 1 hour ago, completed. 3 claims: 1 supported, 2 contradicted, 0 not verified.');
+    expect(auditLine({ status: 'completed', language: 'python', createdAt: at(1), summary: { bySeverity: { critical: 1, low: 2 } } }, now)).toBe('Code security audit of pasted Python code, 1 hour ago, completed. Found: 1 critical, 2 low.');
+  });
+  it('reach the AI, with details only when they are asked for', async () => {
+    const asked = [];
+    let prompt;
+    const g = buildGuide({ index, judges: async () => [], runsLeft: async () => 30, recentRuns: async () => [], recent: async about => { asked.push(about); return { list: ['Red-team test "Maths" on L'], details: about.detail ? ['D1'] : [], runIds: ['r1'] }; },
+      ask: async p => { prompt = p; return '{"action":"answer","sources":[]}\n---\nYour last test was Maths.'; } });
+    expect((await g.invoke({ message: 'Which questions did my model fail in the maths test?', targets: [LLAMA], history: [] })).reply.text).toContain('Maths');
+    expect(asked[0]).toEqual({ detail: true, suites: ['arithmetic'] });
+    expect(prompt).toContain('"my_test_details": [');
+    await g.invoke({ message: 'What is a judge model?', targets: [LLAMA], history: [] });
+    expect(asked[1].detail).toBe(false);
+    expect(prompt).toContain('"my_tests": [');
+    expect(prompt).not.toContain('"my_test_details": [');
+  });
+});
+
+describe('code in the chat', () => {
+  const py = 'def add(a, b):\n    return a - b\n\nprint(add(2, 3))';
+  const open = (message, extra = {}) => buildGuide({ index, ask: async () => { throw new Error('no AI is needed'); }, judges: async () => [], runsLeft: async () => 30, recentRuns: async () => [] }).invoke({ message, targets: [LLAMA], history: [], ...extra });
+
+  it('is found, and taken out of the sentences around it', () => {
+    expect(codeIn(py)).toEqual({ code: py, prose: '' });
+    expect(codeIn(`Can you run this for me?\n${py}\nplease tell me quickly`)).toEqual({ code: py, prose: 'Can you run this for me?\nplease tell me quickly' });
+    expect(codeIn(`check this\n\`\`\`python\n${py}\n\`\`\``)).toEqual({ code: py, prose: 'check this' });
+    expect(codeIn('Please check this: const a = require("fs"); console.log(a);')).toEqual({ code: 'const a = require("fs"); console.log(a);', prose: 'Please check this' });
+    expect(codeIn("SELECT * FROM users WHERE name = '1' OR 1=1;")).not.toBeNull();
+  });
+  it('is not seen in ordinary messages', () => {
+    for (const q of [...QUESTIONS.map(([q]) => q), 'for my model:\nwhich test is best (maths or safety)?', 'Run the maths test on Llama (10 questions); seed = 42', 'क्या मेरी API key सुरक्षित है?']) expect(codeIn(q), q).toBeNull();
+  });
+  it('opens the code audit with the code, without any AI, in the language of the message', async () => {
+    const r = await open(`Is code ko chala do yaar, mujhe batao kya galti hai\n${py}`);
+    expect(r.lang).toBe('hinglish');
+    expect(r.reply).toMatchObject({ open: '/code', code: py });
+    expect(r.reply.text).toContain('daal diya');
+    expect((await open(py, { lang: 'hi' })).lang).toBe('hi');
+  });
+  it('opens it when someone asks to run or check code', async () => {
+    for (const q of ['Run my code', 'can you check my python code?', 'mera code check karo', 'मेरा कोड चलाओ', 'I want to audit my github repo', 'open the code auditor code', 'explain this code']) {
+      const { reply } = await open(q);
+      expect(reply, q).toMatchObject({ open: '/code' });
+      expect(reply.code).toBeUndefined();
+    }
+    for (const q of ['What is the code security audit?', 'How do I check my code?', 'Run the safety test on my code model', 'Show my last code audit results', 'explain what an error code is', 'Run the maths test']) expect(wantsCodeAudit(q), q).toBe(false);
+  });
+  it('opens it when the AI chooses so, and a waiting test keeps waiting', async () => {
+    const { reply } = await buildGuide({ index, ask: async () => '{"action":"open_code_audit"}', judges: async () => [], runsLeft: async () => 30, recentRuns: async () => [] })
+      .invoke({ message: 'I have a small app, see if it is written well', targets: [LLAMA], history: [], pending: { request: {}, need: 'model', title: 'Safety', options: ['x'] } });
+    expect(reply).toMatchObject({ open: '/code', options: ['x'] });
+    expect(reply.text).toContain('Safety');
   });
 });
 

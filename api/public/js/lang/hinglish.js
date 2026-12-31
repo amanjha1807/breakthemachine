@@ -1291,6 +1291,7 @@ export const server = {
   'Too many connection attempts. Wait 15 minutes and try again.': 'Bahut baar try ho gaya. 15 minute rukkar phir connect karein.',
   'Too many requests, please try again later.': 'Bahut saari requests ho gayi. Thodi der baad try karein.',
   'Too many messages. Wait a few minutes and try again.': 'Bahut saare messages ho gaye. Kuch minute rukkar phir bhejein.',
+  'Your message is too long. Keep it under 1,000 characters.': 'Message bahut lamba hai. Ise 1,000 characters se kam rakhein.',
   'I am still working on your last message.': 'Abhi aapke pichhle message par kaam kar raha hoon.',
   'The AI model is busy and took too long.': 'AI model abhi busy hai, isliye bahut der lag gayi.',
   'The model could not be reached.': 'Model se connect nahi ho paaya.',

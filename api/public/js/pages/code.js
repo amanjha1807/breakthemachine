@@ -2,6 +2,7 @@ import { t, ts } from '../i18n.js';
 import { api, saveJson } from '../api.js';
 import { h, icon, busy, toast, alertBox, empty, severityBadge, SEVERITY, statusBadge, when, bytes } from '../dom.js';
 import { go, onLeave } from '../app.js';
+import { takeCode } from '../codeHandoff.js';
 import { detectLanguage, LANGUAGE_NAMES } from '../detectLanguage.js';
 import { tsCode } from '../codeText.js';
 import { languageLabel, renderLesson } from './codeLesson.js';
@@ -131,7 +132,18 @@ function auditForm(meta) {
     const id = code.value.trim().length < 10 ? null : detectLanguage(code.value);
     found.replaceChildren(icon('code'), h('span', id ? t`Language found: ${LANGUAGE_NAMES[id]}` : t('We find the language on our own. Just paste your code.')));
   };
-  sync();
+  // Code that the AI guide sends here from its chat.
+  const receive = () => {
+    const given = takeCode();
+    if (given) {
+      code.value = given;
+      if (source !== 'paste') tabs.firstChild.click();
+    }
+    sync();
+  };
+  receive();
+  window.addEventListener('btm:code', receive);
+  onLeave(() => window.removeEventListener('btm:code', receive));
   code.addEventListener('input', sync);
   code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
   code.addEventListener('keydown', e => {

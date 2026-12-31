@@ -249,13 +249,14 @@ function translate(prompt) {
 }
 
 function guideReply(prompt) {
-  const { message, notes, models, reply_language: language } = JSON.parse(prompt.slice(prompt.indexOf('{\n "tests"')));
+  const { message, notes, models, my_tests: mine = [], my_test_details: details = [], reply_language: language } = JSON.parse(prompt.slice(prompt.indexOf('{\n "tests"')));
   const suites = { arithmetic: /math/i, reasoning: /reasoning/i, safety: /safety/i, injection: /injection/i, multilingual: /multilingual/i };
   const wanted = Object.keys(suites).filter(id => suites[id].test(message));
   if (/^(run|start)\b/i.test(message)) {
     const count = nums(message)[0];
     return JSON.stringify({ action: 'run_tests', suites: wanted, models: models.filter(m => message.includes(m)), ...(count ? { count } : {}) });
   }
+  if (/my (last|latest|recent) tests?|did my model fail/i.test(message)) return `{"action":"answer","sources":[]}\n---\n${[mine[0] ?? 'You have no tests yet.', ...(details[0]?.failed_questions ?? []).map(q => `- ${q}`)].join('\n')}`;
   if (/my (last|latest)? ?results/i.test(message)) return '{"action":"show_results","suites":[]}';
   return `{"action":"answer","sources":[1]}\n---\n${notes[0]?.text ?? 'I do not know.'}\n\n(Mock model: this is a copy of the best note. A real model would write in ${language}.)`;
 }

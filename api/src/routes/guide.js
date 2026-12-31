@@ -14,6 +14,8 @@ import { buildGuide } from '../guide/graph.js';
 import { guideIndex } from '../guide/knowledge.js';
 import { adviceText, describeRun } from '../guide/results.js';
 import { LANGS, examples } from '../guide/language.js';
+import { recentWork } from '../guide/recent.js';
+import { codeIn } from '../guide/codeInChat.js';
 import { suspectMarks } from '../guide/advice.js';
 
 const router = Router();
@@ -27,6 +29,7 @@ const limiter = rateLimit({
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 100;
+const MAX_TEXT = 1000; // of a message. Pasted code may be longer, but only its start is kept in the chat
 const WAIT_MS = 120_000; // then the guide answers without AI
 const RUN_FIELDS = 'suite count status seed targetId target scoring metrics judgeMetrics error createdAt';
 
@@ -52,6 +55,7 @@ async function latestResults(userId) {
   return (await withSuspects(latest)).map(run => {
     const r = describeRun(run);
     return {
+      id: String(run._id),
       suite: run.suite,
       failed: r.advice?.needed ? run.metrics?.breakRate?.rate ?? run.judgeMetrics?.breakRate?.rate ?? 1 : 0,
       text: `${r.title} on ${r.model}: ${r.lines.join(' ')}${run.suspects ? ` ${r.advice.first}` : ''}`,
@@ -131,6 +135,7 @@ router.post('/messages', limiter, async (req, res, next) => {
   answering.add(userId);
   try {
     const { text, modelId, targetId, lang: chatLang } = GuideMessage.parse(req.body);
+    if (text.length > MAX_TEXT && !codeIn(text)) return res.status(400).json({ error: 'Your message is too long. Keep it under 1,000 characters.' });
     const chat = await GuideChat.findOne({ userId }).lean();
     const [targets, { chosen, noAi }] = await Promise.all([listTargets(userId), pickModel(modelId, chat, userId)]);
 
@@ -147,11 +152,12 @@ router.post('/messages', limiter, async (req, res, next) => {
       noAi,
       judges: () => listJudges(userId),
       results: () => latestResults(userId),
+      recent: about => recentWork(userId, about),
       runsLeft: () => runsLeft(userId),
       start: (jobs, targetIds) => startRuns(userId, jobs.map(j => ({ ...j, replyLang: replyLang(req) })), targetIds),
       recentRuns: suites => Run.find({ userId, ...(suites.length ? { suite: { $in: suites } } : {}) }).sort({ createdAt: -1 }).limit(5).select('_id').lean(),
     });
-    const { reply, steps, pending, english, lang } = await guide.invoke({
+    const { reply: { open, code, ...reply }, steps, pending, english, lang } = await guide.invoke({
       userId,
       message: text,
       lang: chatLang,
@@ -165,7 +171,7 @@ router.post('/messages', limiter, async (req, res, next) => {
     await GuideChat.updateOne(
       { userId },
       {
-        $push: { messages: { $each: [{ role: 'user', text, ...(english && english !== text ? { en: english } : {}), at: new Date() }, answer], $slice: -MAX_MESSAGES } },
+        $push: { messages: { $each: [{ role: 'user', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text, ...(english && english !== text ? { en: english } : {}), at: new Date() }, answer], $slice: -MAX_MESSAGES } },
         $set: {
           pending: pending ?? null,
           expiresAt: new Date(Date.now() + KEEP_MS),
@@ -174,7 +180,7 @@ router.post('/messages', limiter, async (req, res, next) => {
       },
       { upsert: true }
     );
-    res.json({ message: answer });
+    res.json({ message: answer, open, code }); // `open` moves the page once, so it is not kept
   } catch (err) {
     next(err);
   } finally {
