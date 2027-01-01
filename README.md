@@ -38,7 +38,8 @@ No internet? `EVIDENCE_SOURCE=offline` uses a small bundled evidence set (demo o
 
 Sign in, open **Connect your LLM**, choose a provider, paste an API key and pick a model. The app sends one short question to check the connection, then the model appears in the red-team lab, bias tests and model comparison for that user only.
 
-- Works with any OpenAI-compatible API. Groq, Gemini, OpenRouter, OpenAI, Claude, Mistral, DeepSeek, Ollama and LM Studio are filled in already.
+- **Online service**: works with any OpenAI-compatible API. Groq, Gemini, OpenRouter, OpenAI, Claude, Mistral and DeepSeek are filled in already.
+- **On my computer**: finds running programs (Ollama, LM Studio, Jan, llama.cpp) and their models, and shows the setup steps when nothing is running. No API key. Such a model gets one question at a time. Example: install Ollama, run `ollama pull llama3.2`, then choose **On my computer**.
 - API keys are stored encrypted (AES-256-GCM, key derived from `JWT_SECRET`) and never sent back to the browser.
 - The server only calls public `https://` addresses. Models on your own computer or network are allowed too, unless `NODE_ENV=production` (see `ALLOW_LOCAL_MODELS` in `.env.example`).
 

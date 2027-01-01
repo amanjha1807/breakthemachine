@@ -29,14 +29,15 @@ const realSleep = ms => new Promise(r => setTimeout(r, ms));
 
 // One limiter per model. After a 429 every caller pauses, then calls go out one
 // at a time until the provider has been calm for a minute.
-export function createLimiter({ sleep = realSleep, now = Date.now } = {}) {
+// maxParallel: a model on someone's own computer answers one question at a time.
+export function createLimiter({ sleep = realSleep, now = Date.now, maxParallel = Infinity } = {}) {
   let active = 0;
   let resumeAt = 0;
   let lastLimited = -Infinity;
   let tickets = 0;
   const queue = []; // [ticket, start], oldest call first
 
-  const slots = () => (now() - lastLimited < CALM_MS ? 1 : Infinity);
+  const slots = () => (now() - lastLimited < CALM_MS ? 1 : maxParallel);
   function release() {
     while (queue.length && active < slots()) {
       active++;
@@ -72,7 +73,7 @@ export function createLimiter({ sleep = realSleep, now = Date.now } = {}) {
           if (++limited > MAX_LIMITED) throw err;
           lastLimited = now();
           resumeAt = Math.max(resumeAt, now() + wait + 250);
-        } else if (isTransient(err) && transient++ < MAX_TRANSIENT) {
+        } else if (!err?.permanent && isTransient(err) && transient++ < MAX_TRANSIENT) {
           await sleep(1000 * transient);
         } else {
           throw err;

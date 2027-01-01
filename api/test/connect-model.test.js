@@ -95,3 +95,41 @@ describe('calling a connected model', () => {
     await expect(llm.tryTarget({ baseUrl: 'http://127.0.0.1:18999/v1', apiKey: '', model: 'm' })).rejects.toMatchObject({ userMessage: expect.stringMatching(/Nothing is running/) });
   });
 });
+
+describe('models on this computer', () => {
+  const listen = handler => new Promise(resolve => {
+    const s = http.createServer(handler).listen(0, '127.0.0.1', () => resolve([s, `http://localhost:${s.address().port}/v1`]));
+  });
+  const reply = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+
+  it('finds the programs that are running, and ignores other servers', async () => {
+    const servers = await Promise.all([
+      listen((req, res) => reply(res, 200, { data: [{ id: 'llama3.2:latest' }, { id: 'nomic-embed-text' }] })),
+      listen((req, res) => reply(res, 200, { data: null })),
+      listen((req, res) => reply(res, 401, {})),
+      listen((req, res) => res.end('<h1>A website</h1>')),
+    ]);
+    const urls = [...servers.map(([, url]) => url), 'http://localhost:18999/v1'];
+    const found = await llm.findLocalPrograms(urls.map((baseUrl, i) => ({ id: `p${i}`, baseUrl })));
+    servers.forEach(([s]) => s.close());
+    expect(found).toEqual([
+      { id: 'p0', baseUrl: urls[0], models: ['llama3.2:latest'] },
+      { id: 'p1', baseUrl: urls[1], models: [] },
+      { id: 'p2', baseUrl: urls[2], models: [], needsKey: true },
+    ]);
+  });
+
+  it('gets one question at a time', async () => {
+    let active = 0;
+    let most = 0;
+    const [server, baseUrl] = await listen((req, res) => {
+      most = Math.max(most, ++active);
+      setTimeout(() => { active--; reply(res, 200, { choices: [{ message: { content: 'ok' } }] }); }, 15);
+    });
+    const target = { id: 'my-local', mine: true, baseUrl, apiKey: '', model: 'm' };
+    const answers = await Promise.all([1, 2, 3, 4, 5].map(n => llm.askTarget({ target, user: `q${n}`, maxTokens: 10 })));
+    server.close();
+    expect(answers.map(a => a.text)).toEqual(Array(5).fill('ok'));
+    expect(most).toBe(1);
+  });
+});

@@ -7,7 +7,7 @@ import { ConnectedModel } from '../models/ConnectedModel.js';
 import { config } from '../config.js';
 import { cleanModelUrl } from '../net/modelUrl.js';
 import { UnsafeUrlError } from '../net/safeFetch.js';
-import { listModels, tryTarget } from '../services/llm.js';
+import { findLocalPrograms, listModels, tryTarget } from '../services/llm.js';
 import { connectedId, listTargets } from '../services/targets.js';
 import { seal } from '../util/secretBox.js';
 
@@ -17,11 +17,13 @@ const router = Router();
 router.use(authenticate);
 
 // Each of these calls makes the server contact another one, so limit them per user.
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false,
+const perUser = limit => rateLimit({
+  windowMs: 15 * 60 * 1000, limit, standardHeaders: true, legacyHeaders: false,
   keyGenerator: req => req.userId,
   message: { error: 'Too many connection attempts. Wait 15 minutes and try again.' },
 });
+const limiter = perUser(40);
+const localLimiter = perUser(60);
 
 // 422, never the provider's own status: a 401 here must not look like an expired sign-in.
 const providerProblem = (res, err) => res.status(422).json({ error: err.userMessage ?? 'The model could not be reached.' });
@@ -43,6 +45,16 @@ router.get('/', async (req, res, next) => {
     const items = await ConnectedModel.find({ userId: req.userId }).sort({ createdAt: 1 }).lean();
     const shared = (await listTargets(req.userId)).filter(t => !t.mine);
     res.json({ items: items.map(publicModel), shared, allowLocal: config.allowLocalModels, max: MAX_PER_USER });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Programs such as Ollama that are running on this computer, with their models.
+// The addresses are fixed, and a public server never looks.
+router.get('/local', localLimiter, async (req, res, next) => {
+  try {
+    res.json({ programs: config.allowLocalModels ? await findLocalPrograms() : [] });
   } catch (err) {
     next(err);
   }

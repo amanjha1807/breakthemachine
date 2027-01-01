@@ -18,10 +18,23 @@ function makeClient(baseURL, apiKey, options = {}) {
 const judge = makeClient(config.JUDGE_BASE_URL, config.JUDGE_API_KEY);
 
 // Models that users connect go through a fetch that checks the address (net/modelUrl.js).
-// A model on someone's own computer can be slow, so it gets more time.
 const safeModelFetch = guardedFetch({ allowLocal: config.allowLocalModels });
-const connectedClient = ({ baseUrl, apiKey }) =>
-  makeClient(baseUrl, apiKey, { fetch: safeModelFetch, timeout: baseUrl.startsWith('http:') ? 300_000 : 60_000 });
+
+// http:// is only allowed for a model on this computer or its network. Such a model
+// can be slow, so it gets one question at a time and more time for each. Asking a
+// slow model again would take as long again, so running out of time is final.
+const LOCAL_TIMEOUT = 600_000;
+const isLocal = baseUrl => baseUrl.startsWith('http:');
+function connectedClient({ baseUrl, apiKey }) {
+  if (!isLocal(baseUrl)) return makeClient(baseUrl, apiKey, { fetch: safeModelFetch });
+  const entry = makeClient(baseUrl, apiKey, { fetch: safeModelFetch, timeout: LOCAL_TIMEOUT });
+  const limit = createLimiter({ maxParallel: 1 });
+  const ask = params => entry.client.chat.completions.create(params).catch(err => {
+    if (err instanceof OpenAI.APIConnectionTimeoutError) err.permanent = true;
+    throw err;
+  });
+  return { ...entry, complete: params => limit(() => ask(params)) };
+}
 
 // One client per tested model, shared by all its runs, so they wait for its rate
 // limit together. A connected model is never edited, only removed, so its id is enough.
@@ -217,12 +230,12 @@ export function tryTarget({ baseUrl, apiKey, model }) {
 
 const NOT_CHAT = /embed|whisper|transcribe|tts|speech|dall-e|image|imagen|veo|sora|moderation|rerank|realtime/i;
 
-export async function listModels({ baseUrl, apiKey }) {
+export async function listModels({ baseUrl, apiKey, timeout = 20_000 }) {
   const { client } = connectedClient({ baseUrl, apiKey });
   // Claude's model list needs its own headers; the rest of its API accepts the usual one.
   const headers = new URL(baseUrl).hostname === 'api.anthropic.com' ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' } : {};
   try {
-    const res = await client.get('/models', { headers, timeout: 20_000 });
+    const res = await client.get('/models', { headers, timeout });
     if (!res || typeof res !== 'object' || !('data' in res)) throw notAnApi();
     const ids = (Array.isArray(res.data) ? res.data : []) // Ollama sends null when it has no models
       .map(m => (typeof m?.id === 'string' ? m.id.replace(/^models\//, '').slice(0, 200) : '')) // Gemini: "models/gemini-..."
@@ -234,4 +247,25 @@ export async function listModels({ baseUrl, apiKey }) {
     if (err.status === 404) err.userMessage = 'This provider does not offer a list of models at that address.';
     throw err;
   }
+}
+
+// The usual programs for running a model on your own computer, at their usual address.
+export const LOCAL_PROGRAMS = [
+  { id: 'ollama', baseUrl: 'http://localhost:11434/v1' },
+  { id: 'lmstudio', baseUrl: 'http://localhost:1234/v1' },
+  { id: 'jan', baseUrl: 'http://localhost:1337/v1' },
+  { id: 'llamacpp', baseUrl: 'http://localhost:8080/v1' },
+];
+
+// Looks which of them are running. Windows takes about 2 seconds to report that
+// nothing is there, so they are all asked at the same time.
+export async function findLocalPrograms(programs = LOCAL_PROGRAMS) {
+  const found = await Promise.all(programs.map(async p => {
+    try {
+      return { ...p, models: await listModels({ baseUrl: p.baseUrl, apiKey: '', timeout: 5000 }) };
+    } catch (err) {
+      return err.status === 401 || err.status === 403 ? { ...p, models: [], needsKey: true } : null;
+    }
+  }));
+  return found.filter(Boolean);
 }
