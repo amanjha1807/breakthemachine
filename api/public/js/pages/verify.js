@@ -103,7 +103,7 @@ function howItWorks() {
   const step = (n, title, d) => h('div', h('div.badge.info', t`Step ${n}`), h('h3.mt-s', title), h('p.small.muted.mt-s', d));
   return h('div.card.card-pad',
     h('h2', t('How we check')),
-    h('div.grid.g4.mt', step(1, t('Find the facts'), t('The AI reads the whole text and works out the facts in it, also the fact behind each piece of advice. Opinions are set aside, because nobody can prove those.')),
+    h('div.grid.g4.mt', step(1, t('Find the facts'), t('The AI reads the whole text and picks out only the facts, also the fact behind each piece of advice. Only these are searched. The other lines are shown separately.')),
       step(2, t('Look for proof'), t('We search Wikipedia first. If the answer isn\'t there, we look in your documents, then in medical, research, fact-check and web sources. The judge can use only what we find.')),
       step(3, t('Decide'), t('The judge compares each claim with that proof. No proof, no verdict.')),
       step(4, t('Double-check'), t('Our code then looks for weak verdicts, such as a number that isn\'t in the source, and marks them as not verified.')))
@@ -191,7 +191,7 @@ function renderResult(c) {
   const facts = c.claims.filter(cl => cl.type === 'factual');
   const others = c.claims.filter(cl => cl.type !== 'factual');
   const claims = h('div.stack', { style: { gap: '10px' } },
-    h('h2', t('Facts in this text')),
+    h('h2', t`Facts we searched (${facts.length})`),
     facts.length ? facts.map(cl => h(`div.claim.${cl.verdict}`,
       h('div.row', { style: { justifyContent: 'space-between' } }, h('div.claim-text', cl.text), verdictBadge(cl.verdict)),
       cameFrom(cl),
@@ -208,10 +208,10 @@ function renderResult(c) {
       cl.searched?.length && cl.verdict === 'INSUFFICIENT_EVIDENCE' ? h('div.tiny.muted.mt-s', t`Also searched: ${cl.searched.join(', ')}`) : null,
       cl.notReached?.length ? h('div.tiny.muted.mt-s', t`Could not be reached: ${cl.notReached.join(', ')}`) : null
     )) : empty('help', t('There are no facts to check in this text.')),
-    others.length ? h('details.card.card-pad', { open: !facts.length },
-      h('summary', t`Not checked: ${others.length} sentence${others.length === 1 ? '' : 's'} without a fact`),
-      h('p.small.muted.mt-s', t('These are opinions, predictions, questions or too vague. Nobody can look them up.')),
-      others.map(cl => h('p.small.mt-s', `“${cl.text}”`))) : null
+    others.length ? h('div.card.card-pad.mt',
+      h('h2', t`Other lines, not searched (${others.length})`),
+      h('p.small.muted.mt-s', t('The AI found no fact to look up in these lines, for example an opinion, a greeting or a general remark.')),
+      h('ul.small', others.map(cl => h('li.mt-s', cl.text)))) : null
   );
 
   const cites = c.citations.length

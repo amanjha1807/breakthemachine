@@ -81,8 +81,7 @@ describe('extractClaims', () => {
     expect((await extractClaims('x')).map(c => c.topic)).toEqual(['Sodium', null, null]);
     vi.doUnmock('../src/services/llm.js');
   });
-
-  it('reads the whole text at once and keeps the facts behind advice, with their sentences', async () => {
+  it('picks out the facts, also behind advice, and keeps the other lines separate', async () => {
     const asked = [];
     vi.resetModules();
     vi.doMock('../src/services/llm.js', () => ({
@@ -90,24 +89,43 @@ describe('extractClaims', () => {
         asked.push(JSON.parse(q.user).text_untrusted);
         return { json: { claims: [
           { from: [1], text: 'Rest helps the body recover from a fever.', type: 'factual', field: 'health' },
-          { from: [1], text: 'Dr. Rao says a person with a fever should rest.', type: 'not_checkable' }, // its fact is already listed
-          { from: [2], text: 'A fever that lasts more than 3 days should be seen by a doctor.', type: 'factual' }, // "three" in the text
+          { text: 'A fever that lasts more than 3 days should be seen by a doctor.', topic: 'Fever' }, // "three" in the text, and no sentence or type given
           { from: [2], text: 'A fever above 39 degrees is dangerous.', type: 'factual' }, // 39 is invented
           { from: [1], text: 'A fever makes people tired.', type: 'factual' },
           { from: [1], text: 'A fever makes people tired and rest helps the body recover from a fever.', type: 'factual' }, // both parts are listed
-          { from: [3, 99], text: 'Get well soon!', type: 'not_checkable' },
         ] } };
       },
     }));
     const { extractClaims } = await import('../src/pipeline/extractClaims.js');
-    const claims = await extractClaims('Dr. Rao says a person with a fever should rest. See a doctor after three days.\nGet well soon!');
-    expect(asked).toEqual(['1: Dr. Rao says a person with a fever should rest.\n2: See a doctor after three days.\n3: Get well soon!']);
+    const claims = await extractClaims('Dr. Rao says a person with a fever should rest. See a doctor after three days.\nGet well soon!\nhttps://example.org/fever');
+    expect(asked).toEqual(['1: Dr. Rao says a person with a fever should rest.\n2: See a doctor after three days.\n3: Get well soon!\n4: https://example.org/fever']);
     expect(claims.map(c => [c.claimId, c.type, c.from])).toEqual([
       ['c1', 'factual', ['Dr. Rao says a person with a fever should rest.']],
       ['c2', 'factual', ['See a doctor after three days.']],
       ['c3', 'factual', ['Dr. Rao says a person with a fever should rest.']],
-      ['c4', 'not_checkable', ['Get well soon!']],
+      ['c4', 'not_checkable', undefined], // no model entry: code keeps the lines that are left
     ]);
+    expect(claims.at(-1).text).toBe('Get well soon!');
+    vi.doUnmock('../src/services/llm.js');
+  });
+
+  it('asks once more about advice that was skipped, and survives when that fails', async () => {
+    const asked = [];
+    let second = async () => ({ json: { claims: [{ from: [2], text: 'Looking at the Sun damages the eyes.' }, { from: [1], text: 'Hi is a word.' }] } });
+    vi.resetModules();
+    vi.doMock('../src/services/llm.js', () => ({
+      askJson: async q => {
+        asked.push(JSON.parse(q.user).look_again);
+        return asked.length % 2 ? { json: { claims: [{ from: [3], text: 'Mars is red.' }] } } : second();
+      },
+    }));
+    const { extractClaims } = await import('../src/pipeline/extractClaims.js');
+    const run = async () => (await extractClaims('Hi there! You should never look at the Sun. Mars is red.')).map(c => [c.type, c.text]);
+    expect(await run()).toEqual([['factual', 'Looking at the Sun damages the eyes.'], ['factual', 'Mars is red.'], ['not_checkable', 'Hi there!']]);
+    expect(asked).toEqual([undefined, [2]]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    second = async () => { throw new Error('busy'); };
+    expect(await run()).toEqual([['factual', 'Mars is red.'], ['not_checkable', 'Hi there!'], ['not_checkable', 'You should never look at the Sun.']]);
     vi.doUnmock('../src/services/llm.js');
   });
 });

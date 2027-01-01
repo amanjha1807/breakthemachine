@@ -6,7 +6,7 @@ const LABELS = {
   SUPPORTED: 'Evidence supports · प्रमाण समर्थन करता है',
   CONTRADICTED: 'Evidence conflicts · प्रमाण विरोध करता है',
   INSUFFICIENT_EVIDENCE: 'Couldn\'t verify · पक्का नहीं हो सका',
-  NOT_CHECKABLE: 'Not checkable · जाँच योग्य नहीं',
+  NOT_CHECKABLE: 'Not searched · नहीं खोजा गया',
 };
 
 const $ = id => document.getElementById(id);

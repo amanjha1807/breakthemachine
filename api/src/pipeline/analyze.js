@@ -117,7 +117,7 @@ export async function analyzeText(text, lang = 'en', { mode = 'wikipedia', kb = 
   // Four at a time: fast, and still polite to Wikipedia.
   const results = await mapLimit(plan, 4, async ({ claim, run }) => {
     if (claim.type !== 'factual') {
-      return { ...claim, verdict: 'NOT_CHECKABLE', explanation: 'This is an opinion, a prediction or too vague to check.', sources: [] };
+      return { ...claim, verdict: 'NOT_CHECKABLE', explanation: 'No fact to look up in this line, so it was not searched.', sources: [] };
     }
     if (!run) {
       return { ...claim, verdict: 'INSUFFICIENT_EVIDENCE', explanation: 'Not checked: limit of 15 claims per check reached.', sources: [] };
