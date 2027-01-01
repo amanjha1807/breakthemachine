@@ -21,6 +21,7 @@ const claimSchema = new Schema(
   {
     claimId: String,
     text: { type: String, required: true },
+    from: { type: [String], default: undefined }, // the sentences of the text that the fact was taken from
     type: { type: String, enum: ['factual', 'opinion', 'prediction', 'not_checkable'] },
     verdict: {
       type: String,

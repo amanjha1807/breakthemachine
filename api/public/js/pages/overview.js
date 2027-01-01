@@ -45,7 +45,7 @@ export async function overviewPage({ el, meta }) {
   const factual = v.supported + v.contradicted + v.insufficient;
 
   const figures = h('div.card.figures',
-    figure(t('AI answers checked'), v.checks, t`${v.claims} claims extracted`, '/verify'),
+    figure(t('AI answers checked'), v.checks, t`${v.claims} facts checked`, '/verify'),
     figure(t('Wrong claims'), v.contradicted, factual ? t`${pct(v.contradicted / factual)} of factual claims` : t('No claims yet'), '/verify', v.contradicted > 0),
     figure(t('Serious code issues'), c.critical + c.high, t`${c.audits} audit${c.audits === 1 ? '' : 's'} · ${c.medium} medium · ${c.low} low`, '/code', c.critical + c.high > 0),
     figure(t('Tests run'), d.redteam.runs, models.length ? t`${models.length} model${models.length === 1 ? '' : 's'} tested` : t('No tests run yet'), '/dashboard'));

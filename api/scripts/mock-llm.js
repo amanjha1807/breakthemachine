@@ -135,17 +135,20 @@ function teach(input, hinglish) {
 // ---------- judge ----------
 function judge(system, user) {
   const input = JSON.parse(user);
-  if (system.includes('You extract factual claims')) {
+  if (system.includes('You read a whole text')) {
     const text = String(input.text_untrusted).replace(/https?:\/\/\S+/g, '');
+    // Keeps to one fact per sentence. Only a real model can find the fact behind advice.
     const claims = text
-      .split(/(?<=[.!?।])\s+/)
-      .map(s => s.replace(/[()[\]]/g, '').trim())
-      .filter(s => s.length > 8)
-      .map(s => ({
+      .split('\n')
+      .map(s => s.replace(/^\d+: /, '').replace(/[()[\]]/g, '').trim())
+      .map((s, i) => [s, i + 1])
+      .filter(([s]) => s.length > 8)
+      .map(([s, n]) => ({
         text: s,
+        from: [n],
         field: /\b(vaccin|disease|virus|cancer|vitamin|medicine|measles|diabetes|malaria)/i.test(s) ? 'health' : /\b(minister|election|parliament|government|party|president)\b/i.test(s) ? 'politics' : /\b(study|paper|journal|researchers?)\b/i.test(s) ? 'science' : 'general',
         search: [...content(s)].filter(w => !/\d/.test(w)).slice(0, 5).join(' '),
-        type: /\b(best|beautiful|i think|i feel|should)\b/i.test(s) ? 'opinion' : /\bwill\b/i.test(s) ? 'prediction' : 'factual',
+        type: /\b(best|beautiful|i think|i feel)\b/i.test(s) ? 'opinion' : /\bwill\b/i.test(s) ? 'prediction' : 'factual',
       }));
     return { claims };
   }

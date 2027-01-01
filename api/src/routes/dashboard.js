@@ -22,7 +22,7 @@ router.get('/', async (req, res, next) => {
           $group: {
             _id: null,
             checks: { $sum: 1 },
-            claims: { $sum: '$summary.totalClaims' },
+            claims: { $sum: '$summary.factual' },
             supported: { $sum: '$summary.supported' },
             contradicted: { $sum: '$summary.contradicted' },
             insufficient: { $sum: '$summary.insufficientEvidence' },

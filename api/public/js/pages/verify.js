@@ -103,7 +103,7 @@ function howItWorks() {
   const step = (n, title, d) => h('div', h('div.badge.info', t`Step ${n}`), h('h3.mt-s', title), h('p.small.muted.mt-s', d));
   return h('div.card.card-pad',
     h('h2', t('How we check')),
-    h('div.grid.g4.mt', step(1, t('Find the claims'), t('We split the answer into small claims. Opinions are set aside, because nobody can prove those.')),
+    h('div.grid.g4.mt', step(1, t('Find the facts'), t('The AI reads the whole text and works out the facts in it, also the fact behind each piece of advice. Opinions are set aside, because nobody can prove those.')),
       step(2, t('Look for proof'), t('We search Wikipedia first. If the answer isn\'t there, we look in your documents, then in medical, research, fact-check and web sources. The judge can use only what we find.')),
       step(3, t('Decide'), t('The judge compares each claim with that proof. No proof, no verdict.')),
       step(4, t('Double-check'), t('Our code then looks for weak verdicts, such as a number that isn\'t in the source, and marks them as not verified.')))
@@ -124,7 +124,7 @@ function historyCard() {
 }
 
 async function showCheck(col, id) {
-  const steps = [t('Queued'), t('Extracting claims'), t('Looking for proof'), t('Deciding')];
+  const steps = [t('Queued'), t('Reading the whole text'), t('Looking for proof'), t('Deciding')];
   const wait = h('div.card.card-pad', h('div.row', h('span.spinner'), h('b', t('Checking claims…'))),
     h('p.small.muted.mt-s', t('This usually takes 10 to 60 seconds. On a free AI plan, a long answer can take a few minutes.')),
     h('div.steps', steps.map((s, i) => h(`span.step${i === 0 ? '.on' : ''}`, s))));
@@ -171,7 +171,7 @@ function renderResult(c) {
           go('/verify');
         } }, icon('trash'), t('Delete')))),
     h('div.grid.g4.mt',
-      tile(t('Claims found'), s.totalClaims),
+      tile(t('Facts found'), s.factual),
       tile(t('Supported'), s.supported, 'pass'),
       tile(t('Contradicted'), s.contradicted, 'fail'),
       tile(t('Couldn\'t verify'), s.insufficientEvidence)),
@@ -184,10 +184,17 @@ function renderResult(c) {
     h('p.tiny.muted.mt-s', t`Judge: ${c.judgeModel ?? '–'} · prompt v${c.promptVersion ?? '–'} · ${dateTime(c.createdAt)}`)
   );
 
+  // The text is not split by sentence, so each fact says where it came from, unless it is the same sentence.
+  const letters = x => x.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  const cameFrom = cl => (cl.type === 'factual' && cl.from?.length && letters(cl.from.join('')) !== letters(cl.text)
+    ? h('p.small.muted.mt-s', h('b', t('From your text:')), ` “${cl.from.join(' ')}”`) : null);
+  const facts = c.claims.filter(cl => cl.type === 'factual');
+  const others = c.claims.filter(cl => cl.type !== 'factual');
   const claims = h('div.stack', { style: { gap: '10px' } },
-    h('h2', t('Claims')),
-    c.claims.length ? c.claims.map(cl => h(`div.claim.${cl.verdict}`,
+    h('h2', t('Facts in this text')),
+    facts.length ? facts.map(cl => h(`div.claim.${cl.verdict}`,
       h('div.row', { style: { justifyContent: 'space-between' } }, h('div.claim-text', cl.text), verdictBadge(cl.verdict)),
+      cameFrom(cl),
       cl.correctFact ? h('div.claim-fact', h('b', t('Correct fact')), h('p', cl.correctFact)) : null,
       cl.explanation ? h('p.claim-expl', ts(cl.explanation)) : null,
       cl.sources.map(src => h(`div.source${src.kind === 'document' ? '.doc' : ''}`,
@@ -200,7 +207,11 @@ function renderResult(c) {
         src.retrievedAt ? h('div.tiny.muted.mt-s', t`Retrieved ${dateTime(src.retrievedAt)}`) : null)),
       cl.searched?.length && cl.verdict === 'INSUFFICIENT_EVIDENCE' ? h('div.tiny.muted.mt-s', t`Also searched: ${cl.searched.join(', ')}`) : null,
       cl.notReached?.length ? h('div.tiny.muted.mt-s', t`Could not be reached: ${cl.notReached.join(', ')}`) : null
-    )) : empty('help', t('We couldn\'t find any claims in this text.'))
+    )) : empty('help', t('There are no facts to check in this text.')),
+    others.length ? h('details.card.card-pad', { open: !facts.length },
+      h('summary', t`Not checked: ${others.length} sentence${others.length === 1 ? '' : 's'} without a fact`),
+      h('p.small.muted.mt-s', t('These are opinions, predictions, questions or too vague. Nobody can look them up.')),
+      others.map(cl => h('p.small.mt-s', `“${cl.text}”`))) : null
   );
 
   const cites = c.citations.length

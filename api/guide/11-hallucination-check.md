@@ -28,13 +28,13 @@ words: could not verify mean verdict meaning label result insufficient evidence 
 - **Supported**: a source says the same.
 - **Contradicted**: a source clearly says something else. The correct fact is shown when the source states it.
 - **Couldn't verify**: no source was found that proves or disproves it. This does not mean that it is false.
-- **Not checkable**: an opinion, a prediction or something too vague, such as "Paris is the most beautiful city".
+- **Not checked**: an opinion, a prediction or something too vague, such as "Paris is the most beautiful city". These are listed below the facts. Advice is checked, through the fact behind it.
 
 There is no single truth score on purpose: one wrong sentence does not make a whole answer false. "Evidence coverage" shows how many facts got a clear verdict.
 
 ## How the Hallucination check works
 words: pipeline technical steps extract claims retrieve evidence wikipedia grade rules architecture internally
-1. **Find the claims**: the judge model splits the text into single facts and marks opinions as not checkable.
+1. **Find the facts**: the judge model reads the whole text and works out the facts in it. It does not just cut it into sentences. Advice is turned into the fact behind it: "rest if you have a fever" becomes "rest helps the body recover from a fever". Each fact shows the sentence it came from. Opinions are set aside. Code drops a fact with a number that is not in your text.
 2. **Look for proof**: the app looks up the Wikipedia article about each claim's subject, and searches for related articles. If that gives no clear answer, it searches your documents and then the other sources.
 3. **Decide**: the judge model compares the claim with those passages only, not with its own memory. It must name the passage it used.
 4. **Double-check**: plain code then checks the verdict and can only make it more careful. For example, "Supported" becomes "Couldn't verify" if a number in the claim is not in the source. For "Contradicted", the judge must copy the wrong words from the claim. If its reason does not fit the claim, it is asked once more, and then the claim becomes "Couldn't verify".

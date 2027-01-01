@@ -53,7 +53,7 @@ export function runDetails(run) {
 
 export function checkLine(c, now) {
   const s = c.summary;
-  const found = s ? `${some(s.totalClaims ?? 0, 'claim')}: ${s.supported ?? 0} supported, ${s.contradicted ?? 0} contradicted, ${s.insufficientEvidence ?? 0} not verified.` : '';
+  const found = s ? `${some(s.factual ?? s.totalClaims ?? 0, 'fact')}: ${s.supported ?? 0} supported, ${s.contradicted ?? 0} contradicted, ${s.insufficientEvidence ?? 0} not verified.` : '';
   return `Hallucination check, ${ago(c.createdAt, now)}, ${c.status}. ${found}`.trim();
 }
 

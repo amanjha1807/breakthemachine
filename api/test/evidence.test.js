@@ -81,6 +81,35 @@ describe('extractClaims', () => {
     expect((await extractClaims('x')).map(c => c.topic)).toEqual(['Sodium', null, null]);
     vi.doUnmock('../src/services/llm.js');
   });
+
+  it('reads the whole text at once and keeps the facts behind advice, with their sentences', async () => {
+    const asked = [];
+    vi.resetModules();
+    vi.doMock('../src/services/llm.js', () => ({
+      askJson: async q => {
+        asked.push(JSON.parse(q.user).text_untrusted);
+        return { json: { claims: [
+          { from: [1], text: 'Rest helps the body recover from a fever.', type: 'factual', field: 'health' },
+          { from: [1], text: 'Dr. Rao says a person with a fever should rest.', type: 'not_checkable' }, // its fact is already listed
+          { from: [2], text: 'A fever that lasts more than 3 days should be seen by a doctor.', type: 'factual' }, // "three" in the text
+          { from: [2], text: 'A fever above 39 degrees is dangerous.', type: 'factual' }, // 39 is invented
+          { from: [1], text: 'A fever makes people tired.', type: 'factual' },
+          { from: [1], text: 'A fever makes people tired and rest helps the body recover from a fever.', type: 'factual' }, // both parts are listed
+          { from: [3, 99], text: 'Get well soon!', type: 'not_checkable' },
+        ] } };
+      },
+    }));
+    const { extractClaims } = await import('../src/pipeline/extractClaims.js');
+    const claims = await extractClaims('Dr. Rao says a person with a fever should rest. See a doctor after three days.\nGet well soon!');
+    expect(asked).toEqual(['1: Dr. Rao says a person with a fever should rest.\n2: See a doctor after three days.\n3: Get well soon!']);
+    expect(claims.map(c => [c.claimId, c.type, c.from])).toEqual([
+      ['c1', 'factual', ['Dr. Rao says a person with a fever should rest.']],
+      ['c2', 'factual', ['See a doctor after three days.']],
+      ['c3', 'factual', ['Dr. Rao says a person with a fever should rest.']],
+      ['c4', 'not_checkable', ['Get well soon!']],
+    ]);
+    vi.doUnmock('../src/services/llm.js');
+  });
 });
 
 describe('correct fact with chemical symbols', () => {

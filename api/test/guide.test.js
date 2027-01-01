@@ -369,7 +369,7 @@ describe('recent tests', () => {
     }
   });
   it('include checks and code audits', () => {
-    expect(checkLine({ status: 'completed', createdAt: at(1), summary: { totalClaims: 3, supported: 1, contradicted: 2 } }, now)).toBe('Hallucination check, 1 hour ago, completed. 3 claims: 1 supported, 2 contradicted, 0 not verified.');
+    expect(checkLine({ status: 'completed', createdAt: at(1), summary: { totalClaims: 3, supported: 1, contradicted: 2 } }, now)).toBe('Hallucination check, 1 hour ago, completed. 3 facts: 1 supported, 2 contradicted, 0 not verified.');
     expect(auditLine({ status: 'completed', language: 'python', createdAt: at(1), summary: { bySeverity: { critical: 1, low: 2 } } }, now)).toBe('Code security audit of pasted Python code, 1 hour ago, completed. Found: 1 critical, 2 low.');
   });
   it('reach the AI, with details only when they are asked for', async () => {

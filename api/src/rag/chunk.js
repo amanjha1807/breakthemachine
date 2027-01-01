@@ -10,7 +10,7 @@ const ABBREVIATION = /(?:^|[\s(])(?:Dr|Mr|Mrs|Ms|Prof|St|No|Rs|Fig|Sec|Art|vs|et
 const BULLET = /^(?:[-*•▪◦‣–]|\d{1,2}[.)]|\(?[a-z]\))\s+/i;
 const MAX_HEADING = 80;
 
-function sentences(text) {
+export function sentences(text) {
   const out = [];
   for (const part of text.split(/(?<=[.!?।]["')\]”’]*)\s+/)) {
     if (out.length && ABBREVIATION.test(out.at(-1))) out[out.length - 1] += ` ${part}`;
