@@ -3,6 +3,7 @@ import { api, saveJson } from '../api.js';
 import { h, icon, toast, busy, alertBox, empty, verdictBadge, statusBadge, when, pct, VERDICT } from '../dom.js';
 import { verdictBar } from '../charts.js';
 import { go, onLeave } from '../app.js';
+import { binButton } from '../history.js';
 
 const SAMPLES = [
   {
@@ -51,10 +52,10 @@ export async function verifyPage({ el, params, meta }) {
   const side = h('div.stack');
   layout.append(mainCol, side);
   el.append(layout);
-  side.append(historyCard());
+  side.append(historyCard(id));
   if (id) {
     await showCheck(mainCol, id);
-    side.replaceChildren(historyCard());
+    side.replaceChildren(historyCard(id));
     return;
   }
 
@@ -110,16 +111,18 @@ function howItWorks() {
   );
 }
 
-function historyCard() {
+function historyCard(openId) {
   const list = h('div', h('div.card-body', h('div.skeleton')));
   const card = h('div.card', h('div.card-head', h('h2', t('Your checks'))), list);
-  api('/checks?limit=12').then(({ items }) => {
+  const load = () => api('/checks?limit=12').then(({ items }) => {
     list.replaceChildren(items.length
       ? h('div.table-wrap', h('table', h('tbody', items.map(c => h('tr.clickable', { onclick: () => go(`/verify/${c._id}`) },
           h('td', statusBadge(c.status), h('div.tiny.muted.mt-s', `${MODE_LABEL[c.evidenceMode] ?? 'Wikipedia'} · ${when(c.createdAt)}`)),
-          h('td.small.num', c.summary ? h('div', h('span.fail', c.summary.contradicted), ' / ', c.summary.factual) : '–'))))))
+          h('td.small.num', c.summary ? h('div', h('span.fail', c.summary.contradicted), ' / ', c.summary.factual) : '–'),
+          h('td.bin-cell', binButton(`/checks/${c._id}`, t('Hallucination check'), () => (c._id === openId ? go('/verify') : load()))))))))
       : h('div.card-body', empty('shieldCheck', t('No checks yet'))));
   }).catch(() => list.replaceChildren(h('div.card-body.muted.small', t('Could not load history.'))));
+  load();
   return card;
 }
 

@@ -14,6 +14,7 @@ import replayRouter from './routes/replay.js';
 import codeRouter from './routes/code.js';
 import benchmarksRouter from './routes/benchmarks.js';
 import dashboardRouter from './routes/dashboard.js';
+import historyRouter from './routes/history.js';
 import guideRouter from './routes/guide.js';
 import knowledgeRouter from './routes/knowledge.js';
 import { sourceStatus } from './services/sources.js';
@@ -82,6 +83,7 @@ export function createApp() {
   app.use('/api/v1/code', codeRouter);
   app.use('/api/v1/benchmarks', benchmarksRouter);
   app.use('/api/v1/dashboard', dashboardRouter);
+  app.use('/api/v1/history', historyRouter);
 
   // Unknown API paths get JSON, not the dashboard page.
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

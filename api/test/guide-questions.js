@@ -102,6 +102,8 @@ export const QUESTIONS = [
   ['is there a chrome extension', 'chrome-extension'],
   ['what tech stack is used', 'technology-used'],
   ['what happens to my data', 'what-happens-to-my-data'],
+  ['how do I clear all my history', 'what-happens-to-my-data'],
+  ['can I delete a recent test', 'what-happens-to-my-data'],
   ['is the audited code executed', 'how-the-platform-protects-itself'],
   ['how many checks can I do per day', 'daily-limits'],
   ['cannot reach the server', 'common-problems'],

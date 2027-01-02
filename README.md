@@ -142,7 +142,8 @@ A replay file holds both numbers. Checking it builds the questions and the known
 
 ## Privacy and safety
 
-- Checks and code audits are deleted after 7 days. Knowledge-base documents are private to each account and kept until the user deletes them; only extracted text is stored.
+- Checks and code audits are deleted after 7 days. Users can delete any run, check or audit sooner, or all of them with **Clear all history** on the Overview. Deleted items still count for the daily limits.
+- Knowledge-base documents are private to each account and kept until the user deletes them; only extracted text is stored.
 - Code is parsed, never executed.
 - Link fetching is limited to public internet addresses.
 - The red-team lab tests only the models listed in `.env` and those the user connected. An AI judge receives the questions and the tested model's answers.

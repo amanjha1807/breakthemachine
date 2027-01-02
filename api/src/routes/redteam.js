@@ -5,6 +5,7 @@ import { CustomRun, JudgeRun, RunBatch, RunCreate } from '../schemas.js';
 import { Run } from '../models/Run.js';
 import { replyLang } from '../replyLanguage.js';
 import { SUITES } from '../redteam/suites/index.js';
+import { removeItems } from '../services/history.js';
 import { listJudges, listTargets } from '../services/targets.js';
 import { recommendFor, suspectMarks } from '../guide/advice.js';
 import { catchMistakes, catchOf } from '../redteam/catchRate.js';
@@ -156,6 +157,17 @@ router.get('/runs/:id', async (req, res, next) => {
     const advice = recommendFor({ ...run, suspects: run.suite === 'arithmetic' ? suspectMarks(run.results) : 0 }, replyLang(req));
     const { known: _, ...rest } = withHeadline(run);
     res.json({ ...rest, advice, catchRate: catchOf(run), catchMistakes: catchMistakes(run) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Also stops a run that is still going: see stillWanted in redteam/runSuite.js.
+router.delete('/runs/:id', async (req, res, next) => {
+  try {
+    const filter = ownRun(req);
+    if (!filter || !(await removeItems(Run, filter))) return res.status(404).json({ error: 'Not found' });
+    res.status(204).end();
   } catch (err) {
     next(err);
   }

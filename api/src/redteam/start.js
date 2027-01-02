@@ -1,5 +1,6 @@
 import { Run } from '../models/Run.js';
 import { config } from '../config.js';
+import { usedInDay } from '../services/history.js';
 import { listJudges, listTargets } from '../services/targets.js';
 import { canJudge } from './judge.js';
 import { suiteTitle } from './scoring.js';
@@ -10,9 +11,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 
 // How many more runs this user may start in the current 24 hours.
 export async function runsLeft(userId) {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const used = await Run.countDocuments({ userId, createdAt: { $gte: since } });
-  return Math.max(0, config.DAILY_RUNS_PER_USER - used);
+  return Math.max(0, config.DAILY_RUNS_PER_USER - (await usedInDay(Run, userId)));
 }
 export async function checkQuota(userId, adding) {
   if ((await runsLeft(userId)) < adding) throw fail(429, 'Daily limit reached. Try again later.');

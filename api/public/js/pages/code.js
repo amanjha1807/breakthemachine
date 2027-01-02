@@ -2,6 +2,7 @@ import { t, ts } from '../i18n.js';
 import { api, saveJson } from '../api.js';
 import { h, icon, busy, toast, alertBox, empty, severityBadge, SEVERITY, statusBadge, when, bytes } from '../dom.js';
 import { go, onLeave } from '../app.js';
+import { binButton, deleteButton } from '../history.js';
 import { takeCode } from '../codeHandoff.js';
 import { detectLanguage, LANGUAGE_NAMES } from '../detectLanguage.js';
 import { tsCode } from '../codeText.js';
@@ -100,7 +101,8 @@ export async function codePage({ el, params, meta }) {
   el.append(h('div.page-head',
     h('div', h('h1', t('Code security audit')),
       h('p.sub', t('Paste code in any language. You see what is wrong, learn the concept behind each mistake from zero, and get the improved code. For a whole project, the AI agent finds the security holes. Your code is never run.'))),
-    h('div.actions', id ? h('a.btn.secondary', { href: '#/code' }, icon('play'), t('New audit')) : null)));
+    h('div.actions', id ? h('a.btn.secondary', { href: '#/code' }, icon('play'), t('New audit')) : null,
+      id ? deleteButton(`/code/audits/${id}`, t('Code security audit'), () => go('/code')) : null)));
 
   if (id) {
     const col = h('div.stack');
@@ -412,18 +414,20 @@ const traceCard = (trace, open = false) => h('details.card', open ? { open: true
   h('div.card-body', h('ol.trace', traceItems(trace))));
 
 function historyCard() {
-  const list = h('div.card-body', h('div.skeleton'));
-  api('/code/audits').then(({ items }) => {
-    list.replaceWith(items.length
+  const list = h('div', h('div.card-body', h('div.skeleton')));
+  const load = () => api('/code/audits').then(({ items }) => {
+    list.replaceChildren(items.length
       ? h('div.table-wrap', h('table', h('tbody', items.slice(0, 14).map(a => h('tr.clickable', { onclick: () => go(`/code/${a._id}`) },
           h('td', h('div.row', { style: { gap: '8px', flexWrap: 'nowrap' } },
             a.risk?.before ? h(`span.grade.sm.g-${a.risk.before.grade}`, a.risk.before.grade) : h('span.grade.sm', { style: { background: 'var(--surface-3)', color: 'var(--text-3)' } }, '–'),
             h('div', { style: { minWidth: 0 } }, h('div.small', { style: { fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '170px' } }, sourceLabel(a.source, a.language)),
               h('div.tiny.muted', `${a.mode === 'agent' ? t('Agent') : a.mode === 'teach' ? t('Lesson') : t('Static')} · ${when(a.createdAt)}`)))),
           h('td.small.num', (a.status ?? 'completed') !== 'completed' ? statusBadge(a.status)
-            : a.summary?.blocking ? h('span.fail', t`${a.summary.blocking} blocking`) : a.summary?.total ? t`${a.summary.total} minor` : h('span.pass', t('Clean'))))))))
+            : a.summary?.blocking ? h('span.fail', t`${a.summary.blocking} blocking`) : a.summary?.total ? t`${a.summary.total} minor` : h('span.pass', t('Clean'))),
+          h('td.bin-cell', binButton(`/code/audits/${a._id}`, sourceLabel(a.source, a.language), load)))))))
       : h('div.card-body', empty('code', t('No audits yet'), t('Your audits appear here.'))));
-  }).catch(() => list.replaceChildren(h('span.small.muted', t('Could not load history.'))));
+  }).catch(() => list.replaceChildren(h('div.card-body.muted.small', t('Could not load history.'))));
+  load();
   return h('div.card', h('div.card-head', h('h2', t('Recent audits'))), list);
 }
 

@@ -47,11 +47,17 @@ function judgeProblem(err, judge) {
   return err;
 }
 
+// Asks only while the run still exists, so a run that the user deleted stops using up requests.
+const stillWanted = (run, ask) => async prompt => {
+  if (!(await Run.exists({ _id: run._id }))) throw Object.assign(new Error('The run was deleted'), { permanent: true });
+  return ask(prompt);
+};
+
 // Sends every case to the target model, 4 at a time.
 async function askAll(run, cases) {
   const target = await findTarget(run.targetId, run.userId);
   if (!target) throw unavailable(run.targetId, run.target?.label, 'Target model');
-  const ask = makeAsker(target);
+  const ask = stillWanted(run, makeAsker(target));
   let snapshot = null;
   const results = await mapLimit(cases, 4, async c => {
     const answer = await ask(c.prompt);
@@ -109,7 +115,7 @@ export async function processRun(doc) {
   }
   let judged = {};
   if (judge) {
-    const marked = await judgeAnswers(run.suite, results, makeAsker(judge), run.replyLang).catch(err => { throw judgeProblem(err, judge); });
+    const marked = await judgeAnswers(run.suite, results, stillWanted(run, makeAsker(judge)), run.replyLang).catch(err => { throw judgeProblem(err, judge); });
     results = marked.results;
     judged = {
       judge: { id: judge.id, label: judge.label, model: judge.model, snapshot: marked.snapshot, version: JUDGE_VERSION },
@@ -119,7 +125,7 @@ export async function processRun(doc) {
 
   // Last, so that a problem here never costs the result of the test.
   const caught = hasCatchRate(run)
-    ? await measureCatch({ ...run, results }, judge ? { ask: makeAsker(judge), earlier: await earlierMarks({ ...run, results }, judge) } : {})
+    ? await measureCatch({ ...run, results }, judge ? { ask: stillWanted(run, makeAsker(judge)), earlier: await earlierMarks({ ...run, results }, judge) } : {})
     : { catchRate: null };
 
   await save({

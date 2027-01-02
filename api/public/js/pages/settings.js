@@ -27,7 +27,7 @@ export async function settingsPage({ el }) {
       h('div.card', h('div.card-head', h('h2', t('Privacy & safety'))), h('div.card-body.stack', { style: { gap: '10px' } },
         [
           ['lock', t('You decide what gets sent'), t('We only use the text or code you paste. The browser extension sends only what you select, and only when you click Verify.')],
-          ['clock', t`Deleted after ${meta.retentionDays} days`, t('Checks and code audits are deleted on their own. You can delete a check sooner if you like.')],
+          ['clock', t`Deleted after ${meta.retentionDays} days`, t('Checks and code audits are deleted on their own. You can delete anything sooner yourself.')],
           ['shield', t('Links are opened safely'), t('We open only public web addresses, never private networks.')],
           ['target', t('Your models are yours alone'), t('Your API keys are encrypted and never shown again. Nobody else can use the models you connect.')],
           ['users', t('Made for everyone'), t('Works with a keyboard and screen reader, has a dark mode, and speaks English, Hindi and Hinglish.')],

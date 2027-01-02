@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { authenticate } from '../middleware/auth.js';
 import { dailyQuota } from '../middleware/quota.js';
 import { Check } from '../models/Check.js';
+import { removeChecks } from '../services/history.js';
 import { CheckCreate } from '../schemas.js';
 import { config } from '../config.js';
 import { replyLang } from '../replyLanguage.js';
@@ -66,15 +67,10 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-// Deleting wipes the content at once. The empty record stays until its TTL so
-// the daily quota still counts it.
 router.delete('/:id', async (req, res, next) => {
   try {
     const filter = ownCheck(req);
-    const result = filter && (await Check.updateOne(filter, {
-      $set: { status: 'deleted', text: '[deleted]', claims: [], citations: [], summary: null },
-    }));
-    if (!result?.matchedCount) return res.status(404).json({ error: 'Not found' });
+    if (!filter || !(await removeChecks(filter))) return res.status(404).json({ error: 'Not found' });
     res.status(204).end();
   } catch (err) {
     next(err);

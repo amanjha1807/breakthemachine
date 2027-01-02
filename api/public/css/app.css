@@ -892,6 +892,9 @@ a.figure:hover { background: var(--surface-2); }
 .figure .value, .result-tile .value { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .figure .foot, .result-tile .foot { font-size: 12.5px; color: var(--text-3); }
 .figure.bad .value { color: var(--critical-text); }
+.bin-cell { width: 1%; padding-left: 0; }
+.bin { background: transparent; border-color: transparent; color: var(--text-3); margin-left: auto; }
+.bin:hover, .bin:focus-visible { background: var(--critical-soft); color: var(--critical-text); }
 .row-link { color: var(--text); font-weight: 600; }
 table.roomy td { padding-top: 11px; padding-bottom: 11px; vertical-align: middle; }
 .activity { display: flex; align-items: center; gap: 12px; }

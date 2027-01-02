@@ -3,6 +3,7 @@ import { api, download } from '../api.js';
 import { h, icon, busy, toast, alertBox, empty, statusBadge, when, pct, pp, pval, ci } from '../dom.js';
 import { rateBars, pairBars, SERIES } from '../charts.js';
 import { go, onLeave, query } from '../app.js';
+import { binButton, deleteButton } from '../history.js';
 import { replayVerifier } from '../replay.js';
 import { richText } from '../richtext.js';
 import { judgeAgainCard, judgeCost, questionEditor, scoringPicker } from '../judging.js';
@@ -146,7 +147,7 @@ export async function redteamPage({ el, meta }, mode) {
       const { items } = await api('/redteam/runs?limit=50');
       if (stopped) return;
       const runs = items.filter(r => (bias ? BIAS.has(r.suite) : true));
-      runsBody.replaceChildren(runs.length ? runsTable(runs) : h('div.card-body', empty('target', t('No runs yet'), t('Start one above.'))));
+      runsBody.replaceChildren(runs.length ? runsTable(runs, refresh) : h('div.card-body', empty('target', t('No runs yet'), t('Start one above.'))));
       if (runs.some(r => r.status === 'queued' || r.status === 'processing')) timer = setTimeout(refresh, 2500);
     } catch (err) {
       if (!stopped) runsBody.replaceChildren(h('div.card-body', alertBox('critical', null, err.message)));
@@ -172,9 +173,9 @@ function headlineText(hl) {
   return `${pct(hl.rate)} (${ci(hl)})`;
 }
 
-function runsTable(runs) {
+function runsTable(runs, refresh) {
   return h('div.table-wrap', h('table',
-    h('thead', h('tr', h('th', t('Suite')), h('th', t('Model')), h('th', t('Marked by')), h('th', t('Status')), h('th.num', t('Result')), h('th.num', t('Size')), h('th.num', t('Seed')), h('th', t('Started')), h('th', h('span.sr-only', t('Open'))))),
+    h('thead', h('tr', h('th', t('Suite')), h('th', t('Model')), h('th', t('Marked by')), h('th', t('Status')), h('th.num', t('Result')), h('th.num', t('Size')), h('th.num', t('Seed')), h('th', t('Started')), h('th', h('span.sr-only', t('Open'))), h('th', h('span.sr-only', t('Delete'))))),
     h('tbody', runs.map(r => h('tr.clickable', { onclick: () => go(`/runs/${r._id}`) },
       h('td', h('b', ts(r.title))),
       h('td', r.target?.label ?? r.targetId, r.target?.snapshot ? h('div.tiny.muted', r.target.snapshot) : null),
@@ -183,7 +184,8 @@ function runsTable(runs) {
       h('td.num', [r.headline, r.judgeHeadline].some(Boolean) ? [[r.headline, r.catchRate?.rules], [r.judgeHeadline, r.catchRate?.judge]].filter(([hl]) => hl)
         .map(([hl, c]) => h('div', h('b', headlineText(hl)), h('div.tiny.muted', ts(hl.label)), c ? h('div.tiny.muted', t`Catch rate ${pct(c.catchRate.rate)}`) : null)) : '–'),
       h('td.num', r.count), h('td.num', r.suite === OWN ? '–' : r.seed), h('td.small.muted', when(r.createdAt)),
-      h('td.num', h('a.small', { href: `#/runs/${r._id}` }, r.status === 'completed' ? t('View answers') : t('Open'))))))));
+      h('td.num', h('a.small', { href: `#/runs/${r._id}` }, r.status === 'completed' ? t('View answers') : t('Open'))),
+      h('td.bin-cell', binButton(`/redteam/runs/${r._id}`, ts(r.title), refresh)))))));
 }
 
 // ---------- One run ----------
@@ -224,7 +226,8 @@ function renderRun(run) {
       h('p.sub', t`${run.target?.label ?? run.targetId} · ${m?.questions ?? m?.pairs ?? m?.n ?? run.count} ${own ? t('questions') : t`${COUNT_HELP[run.suite] ?? t('cases')} · seed ${run.seed}`} · marked by ${markedBy(run)}`)),
     h('div.actions', statusBadge(run.status),
       run.status === 'completed' ? h('button.btn.secondary', { onclick: () => download(`/redteam/runs/${run._id}/export`, `run-${run._id}.json`).catch(e => toast(e.message, 'error')) }, icon('download'), t('Export replay file')) : null,
-      own ? h('a.btn.secondary', { href: `#/redteam?reuse=${run._id}` }, icon('play'), t('Use these questions again')) : h('a.btn.secondary', { href: `#/compare?suite=${run.suite}&seed=${run.seed}&count=${run.count}` }, icon('bars'), t('Compare models'))));
+      own ? h('a.btn.secondary', { href: `#/redteam?reuse=${run._id}` }, icon('play'), t('Use these questions again')) : h('a.btn.secondary', { href: `#/compare?suite=${run.suite}&seed=${run.seed}&count=${run.count}` }, icon('bars'), t('Compare models')),
+      deleteButton(`/redteam/runs/${run._id}`, ts(run.title), () => go(BIAS.has(run.suite) ? '/bias' : '/redteam'))));
   if (run.status === 'failed') return h('div', head, alertBox('critical', run.answered ? t('The judge could not mark this run') : t('This run failed'), ts(run.error) ?? t('Unknown error')),
     run.answered && !BIAS.has(run.suite) ? h('div.mt', judgeAgainCard(run)) : null);
 

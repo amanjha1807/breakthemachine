@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { authenticate } from '../middleware/auth.js';
 import { dailyQuota } from '../middleware/quota.js';
 import { CodeAudit } from '../models/CodeAudit.js';
+import { removeItems } from '../services/history.js';
 import { CodeAuditCreate, GithubImport } from '../schemas.js';
 import { importGithub, GithubError } from '../codeaudit/project/github.js';
 import { languageOf, skipReason, safePath } from '../codeaudit/project/files.js';
@@ -110,8 +111,7 @@ router.get('/audits/:id', async (req, res, next) => {
 router.delete('/audits/:id', async (req, res, next) => {
   try {
     const filter = own(req);
-    const r = filter && (await CodeAudit.deleteOne(filter));
-    if (!r?.deletedCount) return res.status(404).json({ error: 'Not found' });
+    if (!filter || !(await removeItems(CodeAudit, filter))) return res.status(404).json({ error: 'Not found' });
     res.status(204).end();
   } catch (err) {
     next(err);
