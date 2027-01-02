@@ -3,7 +3,7 @@ link: #/proof
 
 ## What the Benchmarks page is
 words: benchmark proof accuracy of platform catch rate false positive precision reliable trust how accurate praman
-The **Benchmarks & proof** page (**Proof** in the menu) tests our own checkers. A tool that judges AI must show how accurate it is.
+The **Benchmarks** page tests our own checkers. A tool that judges AI must show how accurate it is.
 
 It uses examples whose right answer is known:
 - **Code security auditor**: 24 vulnerable and 12 clean code snippets, measured live each time you open the page.
@@ -19,7 +19,7 @@ words: verify replay reproduce export run proof judges public page mismatch repr
 To prove that a red-team result is real:
 
 1. Open a finished run and click **Export replay file**.
-2. Upload the file under **Proof**, or on the public page **/#/replay**, where no account is needed.
+2. Upload the file under **Benchmarks**, or on the public page **/#/replay**, where no account is needed.
 3. The server makes the questions again from the seed, checks the dataset fingerprint and marks the stored answers again.
 
 **REPRODUCED** means that everything matches. **MISMATCH** means that something was changed or the test has a newer version.

@@ -21,42 +21,37 @@ import { languageSwitch } from './languageSwitch.js';
 const root = document.getElementById('root');
 export const state = { meta: null };
 
-// The menu. An entry with a group is a section that opens and closes; the others are
-// single links. A line is drawn above an entry with `line`.
 const NAV = [
-  { items: [{ path: '/', label: t('Overview'), icon: 'home' }] },
-  { line: true, items: [{ path: '/models', label: t('Connect your LLM'), icon: 'sparkle' }] },
+  { group: t('Workspace'), items: [{ path: '/', label: t('Overview'), hi: 'सारांश', icon: 'home' }, { path: '/models', label: t('Connect your LLM'), hi: 'अपना मॉडल जोड़ें', icon: 'sparkle' }, { path: '/guide', label: t('AI guide'), hi: 'मार्गदर्शक', icon: 'help' }] },
   {
-    line: true,
     group: t('Verify'),
-    icon: 'shieldCheck',
     items: [
-      { path: '/verify', label: t('Hallucination check'), icon: 'shieldCheck' },
-      { path: '/knowledge', label: t('Knowledge base'), icon: 'database' },
-      { path: '/citations', label: t('Citation check'), icon: 'link' },
-      { path: '/code', label: t('Code security audit'), icon: 'code' },
+      { path: '/verify', label: t('Hallucination check'), hi: 'तथ्य जाँच', icon: 'shieldCheck' },
+      { path: '/knowledge', label: t('Knowledge base'), hi: 'दस्तावेज़', icon: 'database' },
+      { path: '/citations', label: t('Citation check'), hi: 'स्रोत जाँच', icon: 'link' },
+      { path: '/code', label: t('Code security audit'), hi: 'कोड जाँच', icon: 'code' },
     ],
   },
   {
     group: t('Attack'),
-    icon: 'target',
     items: [
-      { path: '/redteam', label: t('Red-team lab'), icon: 'target' },
-      { path: '/bias', label: t('Bias & fairness'), icon: 'scale' },
-      { path: '/compare', label: t('Model comparison'), icon: 'bars' },
-      { path: '/dashboard', label: t('Model dashboard'), icon: 'gauge' },
+      { path: '/dashboard', label: t('Model dashboard'), hi: 'मॉडल डैशबोर्ड', icon: 'gauge' },
+      { path: '/redteam', label: t('Red-team lab'), hi: 'परीक्षण', icon: 'target' },
+      { path: '/bias', label: t('Bias & fairness'), hi: 'निष्पक्षता', icon: 'scale' },
+      { path: '/compare', label: t('Model comparison'), hi: 'तुलना', icon: 'bars' },
     ],
   },
-  { items: [{ path: '/proof', label: t('Proof'), icon: 'flask', keywords: 'benchmarks' }] },
+  {
+    group: t('Proof'),
+    items: [
+      { path: '/proof', label: t('Benchmarks'), hi: 'प्रमाण', icon: 'flask' },
+      { path: '/settings', label: t('Settings'), hi: 'सेटिंग', icon: 'cog' },
+    ],
+  },
 ];
-// Pages that are not in the list: the guide has its own button on every page, and
-// Settings is the gear at the bottom of the menu.
-const GUIDE = { path: '/guide', label: t('AI guide'), icon: 'help' };
-const SETTINGS = { path: '/settings', label: t('Settings'), icon: 'cog' };
-const PAGES = [...NAV.flatMap(g => g.items.map(i => ({ ...i, group: g.group }))), GUIDE, SETTINGS];
 
 // The menu name of a page, or undefined if there is no such page.
-export const pageName = path => PAGES.find(i => i.path === path)?.label;
+export const pageName = path => NAV.flatMap(g => g.items).find(i => i.path === path)?.label;
 
 const ROUTES = [
   [/^\/$/, overviewPage, t('Overview')],
@@ -90,30 +85,18 @@ function setTheme(t) {
 
 let shell;
 function buildShell() {
-  const link = (i, withIcon = true) => h('a', { href: `#${i.path}`, dataset: { path: i.path } }, withIcon ? icon(i.icon) : null, h('span', i.label));
-  const sections = []; // only one is open at a time, so that the menu stays short
-  const openSection = section => {
-    for (const s of sections) {
-      s.button.setAttribute('aria-expanded', String(s === section));
-      s.list.hidden = s !== section;
-    }
-  };
-  const nav = h('nav.nav', { 'aria-label': t('Main') }, NAV.map((g, n) => {
-    const line = g.line ? '.line' : '';
-    if (!g.group) return h(`div.nav-group${line}`, g.items.map(i => link(i)));
-    const list = h('div.nav-sub', { id: `nav-${n}`, hidden: true }, g.items.map(i => link(i, false)));
-    const button = h('button.nav-toggle', { type: 'button', 'aria-controls': `nav-${n}`, 'aria-expanded': 'false', onclick: () => openSection(list.hidden ? section : null) },
-      icon(g.icon), h('span', g.group), icon('chevron'));
-    const section = { button, list };
-    sections.push(section);
-    return h(`div.nav-group${line}`, button, list);
-  }));
+  const nav = h('nav.nav', { 'aria-label': t('Main') },
+    NAV.map(g =>
+      h('div.nav-group', h('div.nav-label', g.group),
+        g.items.map(i => h('a', { href: `#${i.path}`, dataset: { path: i.path } }, icon(i.icon), h('span', i.label)))
+      )
+    )
+  );
   const sidebar = h('aside.sidebar',
     h('a.brand', { href: '#/' }, h('div.brand-mark', icon('logo')), h('div', h('div.brand-name', 'BreakTheMachine'), h('div.brand-sub', t('Check AI before you trust it')))),
     nav,
     h('div.sidebar-foot',
       h('div.user', h('span.avatar', (session.email ?? '?').slice(0, 1).toUpperCase()), h('span', session.email ?? '')),
-      h('a.icon-btn', { href: `#${SETTINGS.path}`, dataset: { path: SETTINGS.path }, 'aria-label': SETTINGS.label, title: SETTINGS.label }, icon(SETTINGS.icon)),
       h('button.icon-btn', { 'aria-label': t('Sign out'), title: t('Sign out'), onclick: logout }, icon('logout'))
     )
   );
@@ -135,7 +118,7 @@ function buildShell() {
   const topbar = h('header.topbar', menuBtn, title, h('div.spacer'), cmdBtn, status, languageSwitch(), themeBtn);
   const guide = guideLauncher();
   root.replaceChildren(h('div.shell', sidebar, h('div.main', topbar, content), guide.el));
-  shell = { guide, sidebar, sections, openSection, title, content, status };
+  shell = { guide, sidebar, nav, title, content, status };
   renderStatus();
 }
 
@@ -152,7 +135,7 @@ function renderStatus() {
 
 // Everything the command palette can do.
 function commands() {
-  const pages = PAGES.map(i => ({ label: i.label, group: i.group ?? t('Workspace'), icon: i.icon, keywords: `${i.path} ${i.keywords ?? ''}`, run: () => go(i.path) }));
+  const pages = NAV.flatMap(g => g.items.map(i => ({ label: i.label, group: g.group, icon: i.icon, keywords: i.path, run: () => go(i.path) })));
   return [
     ...pages,
     { label: t('Check an AI answer'), group: t('Action'), icon: 'shieldCheck', keywords: 'verify hallucination new', run: () => go('/verify') },
@@ -196,24 +179,20 @@ async function route() {
   const match = ROUTES.find(([re]) => re.test(path));
   shell.guide.onPage(path);
   const navPath = path.startsWith('/runs/') ? '/redteam' : '/' + (path.split('/')[1] ?? '');
-  for (const a of shell.sidebar.querySelectorAll('a[data-path]')) {
+  for (const a of shell.nav.querySelectorAll('a')) {
     if (a.dataset.path === navPath) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  // Show where you are: open the section of this page, close the others.
-  const here = shell.sections.find(s => s.list.querySelector('[aria-current]'));
-  for (const s of shell.sections) s.button.classList.toggle('here', s === here);
-  shell.openSection(here);
   if (!match) {
     shell.title.replaceChildren(h('b', t('Not found')));
     clear(shell.content).append(alertBox('warning', t('Page not found'), h('a', { href: '#/' }, t('Go to the overview'))));
     return;
   }
   const [re, page, title] = match;
-  const group = PAGES.find(i => i.path === navPath)?.group;
+  const group = NAV.find(g => g.items.some(i => i.path === navPath))?.group;
   shell.title.replaceChildren(
     h('span.grp', t('Workspace')),
-    ...(group ? [h('span.sep', '/'), h('span.grp', group)] : []),
+    ...(group && group !== NAV[0].group ? [h('span.sep', '/'), h('span.grp', group)] : []),
     h('span.sep', '/'), h('b', title));
   document.title = t`${title} · BreakTheMachine`;
   clear(shell.content);

@@ -13,7 +13,7 @@ Only you can see and use the models you connect. You can connect up to 10.
 
 ## How to connect a model step by step
 words: steps how to add model api key groq gemini openai configure setup kaise jode connect karna
-1. Open **Connect your LLM** in the menu on the left.
+1. Open **Connect your LLM** in the menu, right below Overview.
 2. **Where does your model run?** Choose the provider, for example Groq or Google Gemini.
 3. **Give access.** Paste your API key. A link shows where to create one.
 4. **Choose the model.** Click "See available models" and pick one, or type its exact name. You can also give it a display name.

@@ -24,6 +24,7 @@ export const texts = {
   'Bias & fairness': 'भेदभाव जाँच',
   'Model comparison': 'मॉडलों की तुलना',
   'Proof': 'सबूत',
+  'Benchmarks': 'बेंचमार्क',
   'Settings': 'सेटिंग',
   'Red-team run': 'रेड-टीम रन',
   'Benchmarks & proof': 'बेंचमार्क और सबूत',
