@@ -22,9 +22,9 @@ words: website features list modules components pages menu all tools what can i 
 - **Red-team lab**: run ten ready-made tests, or your own questions, on a model.
 - **Bias & fairness**: see whether a model treats people differently because of their name.
 - **Model comparison**: put several models side by side on the same test.
-- **Benchmarks**: see how accurate our own checkers are, and verify replay files.
+- **Proof** (benchmarks): see how accurate our own checkers are, and verify replay files.
 - **AI guide**: this chat. It explains the platform and starts tests for you.
-- **Settings**: see what this server is set up to do.
+- **Settings** (the gear at the bottom of the menu): see what this server is set up to do.
 
 There is also a Chrome extension for checking text on any web page.
 

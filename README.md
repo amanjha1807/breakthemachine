@@ -61,7 +61,7 @@ In the **Red-team lab**, "Who marks the answers?" has three choices:
 
 ## AI guide (RAG chatbot and agent)
 
-Open **AI guide** in the menu, or **Ask the guide** at the bottom right of any page. Ask *"What is the Red-team lab?"* or say *"Run the maths test on my model with 10 questions"*.
+Press **Ask the guide** at the bottom right of any page. The arrow in its panel opens it on a full page. Ask *"What is the Red-team lab?"* or say *"Run the maths test on my model with 10 questions"*.
 
 - **Knowledge base:** 19 Markdown files in [`api/guide/`](api/guide/README.md). Each `##` heading is one passage. It is found by meaning, with a small vector model that runs inside the server (`api/embeddings/`), together with BM25 word search. To change what the guide knows, edit a file and restart.
 - **Workflow:** a LangGraph graph (`api/src/guide/graph.js`) translates Hindi and Hinglish to English behind the scenes, searches the knowledge base, decides whether you want an answer or a test, then answers with its source, or asks for your approval, starts the run and shows the result in the chat.
